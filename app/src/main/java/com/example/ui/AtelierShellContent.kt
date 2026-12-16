@@ -78,7 +78,6 @@ import com.example.R
 import com.example.data.model.AiCuratedOutfit
 import com.example.data.model.FeedbackVote
 import com.example.data.model.InventoryItem
-import com.example.util.OutfitDesignArtworkHelper
 import com.example.data.model.SavedOutfit
 import com.example.data.model.StyleProfile
 import com.example.ui.screens.BoutiqueInventoryScreen
@@ -89,6 +88,8 @@ import com.example.ui.viewmodel.DailyEditUiState
 import com.example.ui.viewmodel.DataUiState
 import com.example.ui.viewmodel.GarmentScanUiState
 import com.example.ui.viewmodel.StylistUiState
+import com.example.util.ExactSizeStockAlertState
+import com.example.util.OutfitDesignArtworkHelper
 import com.example.util.OutfitShareHelper
 import kotlinx.coroutines.launch
 
@@ -139,11 +140,13 @@ internal fun AtelierShellContent(
     dailyFeedbackVotes: Map<String, FeedbackVote>,
     submittingFeedbackTitles: Set<String>,
     savedOutfitsCount: Int,
+    sizeMatchAlertState: ExactSizeStockAlertState = ExactSizeStockAlertState(),
     statusMessage: String?,
     isSavingProfile: Boolean,
     incomingDeepLinkUri: Uri?,
     onConsumeDeepLink: () -> Unit,
     onDismissStatusMessage: () -> Unit,
+    onAcknowledgeSizeMatchAlerts: () -> Unit = {},
     onRefreshDailyEdit: () -> Unit,
     onGenerateOutfits: (occasion: String, season: String, customNote: String) -> Unit,
     onSaveOutfit: (AiCuratedOutfit) -> Unit,
@@ -237,7 +240,8 @@ internal fun AtelierShellContent(
                                     ClosetBadgeIcon(
                                         dest = dest,
                                         selected = selected,
-                                        savedOutfitsCount = savedOutfitsCount
+                                        savedOutfitsCount = savedOutfitsCount,
+                                        newExactSizeStockCount = sizeMatchAlertState.unreadCount
                                     )
                                 },
                                 label = { Text(stringResource(dest.labelRes)) },
@@ -266,7 +270,8 @@ internal fun AtelierShellContent(
                                     ClosetBadgeIcon(
                                         dest = dest,
                                         selected = selected,
-                                        savedOutfitsCount = savedOutfitsCount
+                                        savedOutfitsCount = savedOutfitsCount,
+                                        newExactSizeStockCount = sizeMatchAlertState.unreadCount
                                     )
                                 },
                                 label = { Text(stringResource(dest.labelRes)) },
@@ -289,6 +294,7 @@ internal fun AtelierShellContent(
                             dailyFeedbackVotes = dailyFeedbackVotes,
                             submittingFeedbackTitles = submittingFeedbackTitles,
                             savedOutfitsCount = savedOutfitsCount,
+                            sizeMatchAlertState = sizeMatchAlertState,
                             isAuthenticated = isAuthenticated,
                             onSignInClick = onSignInClick,
                             onRefreshDailyEdit = onRefreshDailyEdit,
@@ -296,6 +302,7 @@ internal fun AtelierShellContent(
                             onSaveOutfit = onSaveOutfit,
                             onShareOutfit = shareOutfit,
                             onDailyOutfitFeedback = onDailyOutfitFeedback,
+                            onAcknowledgeSizeMatchAlerts = onAcknowledgeSizeMatchAlerts,
                             onSeedStarterInventory = onSeedStarterInventory,
                             onNavigateToProfile = { currentTab = AtelierDestination.PROFILE },
                             onNavigateToInventory = { currentTab = AtelierDestination.INVENTORY },
@@ -306,6 +313,8 @@ internal fun AtelierShellContent(
                             inventoryState = inventoryState,
                             garmentScanState = garmentScanState,
                             defaultDistrict = currentDistrict,
+                            sizeMatchAlertState = sizeMatchAlertState,
+                            onAcknowledgeSizeMatchAlerts = onAcknowledgeSizeMatchAlerts,
                             onAddItem = onAddInventoryItem,
                             onToggleStock = onToggleInventoryStock,
                             onDeleteItem = onDeleteInventoryItem,
@@ -316,6 +325,8 @@ internal fun AtelierShellContent(
 
                         AtelierDestination.LOOKBOOK -> MyClosetScreen(
                             savedOutfitsState = savedOutfitsState,
+                            styleProfile = (profileState as? DataUiState.Success)?.data,
+                            inventoryItems = (inventoryState as? DataUiState.Success)?.data.orEmpty(),
                             isAuthenticated = isAuthenticated,
                             onSignInClick = onSignInClick,
                             onToggleFavorite = onToggleOutfitFavorite,
@@ -506,26 +517,53 @@ private fun SharedModestLookDialog(
 private fun ClosetBadgeIcon(
     dest: AtelierDestination,
     selected: Boolean,
-    savedOutfitsCount: Int
+    savedOutfitsCount: Int,
+    newExactSizeStockCount: Int = 0
 ) {
     val iconVector = if (selected) dest.selectedIcon else dest.unselectedIcon
-    if (dest == AtelierDestination.LOOKBOOK && savedOutfitsCount > 0) {
-        BadgedBox(
-            badge = {
-                Badge {
-                    Text(if (savedOutfitsCount > 99) "99+" else savedOutfitsCount.toString())
+    when {
+        dest == AtelierDestination.INVENTORY && newExactSizeStockCount > 0 -> {
+            BadgedBox(
+                badge = {
+                    Badge(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                        modifier = Modifier.testTag("inventory_notification_badge")
+                    ) {
+                        Text(if (newExactSizeStockCount > 99) "99+" else newExactSizeStockCount.toString())
+                    }
                 }
+            ) {
+                Icon(
+                    imageVector = iconVector,
+                    contentDescription = "${stringResource(dest.labelRes)} — $newExactSizeStockCount ${stringResource(R.string.cd_stock_alert_bell)}"
+                )
             }
-        ) {
+        }
+
+        dest == AtelierDestination.LOOKBOOK && savedOutfitsCount > 0 -> {
+            BadgedBox(
+                badge = {
+                    Badge(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    ) {
+                        Text(if (savedOutfitsCount > 99) "99+" else savedOutfitsCount.toString())
+                    }
+                }
+            ) {
+                Icon(
+                    imageVector = iconVector,
+                    contentDescription = stringResource(dest.labelRes)
+                )
+            }
+        }
+
+        else -> {
             Icon(
                 imageVector = iconVector,
                 contentDescription = stringResource(dest.labelRes)
             )
         }
-    } else {
-        Icon(
-            imageVector = iconVector,
-            contentDescription = stringResource(dest.labelRes)
-        )
     }
 }

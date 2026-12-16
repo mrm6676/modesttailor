@@ -1,7 +1,9 @@
 const STORAGE_KEYS = {
   profile: "modest_tailor_profile_v1",
   closet: "modest_tailor_closet_v1",
-  feedback: "modest_tailor_feedback_v1"
+  feedback: "modest_tailor_feedback_v1",
+  inventory: "modest_tailor_inventory_v1",
+  stockAlerts: "modest_tailor_stock_alerts_v1"
 };
 
 const CATALOG = {
@@ -73,6 +75,15 @@ const CATALOG = {
     "Teens L"
   ],
   closetFilters: ["All", "Favorites", "Ladies", "Girls", "Teens"],
+  inventoryFilters: ["All", "Exact Size Match", "Ladies", "Girls", "Teens"],
+  garmentCategories: [
+    "Top",
+    "Bottom",
+    "Dress & Abaya",
+    "Outerwear",
+    "Set & Co-ord",
+    "Headwear & Accessory"
+  ],
   quickStyleTags: [
     "Summer",
     "Formal",
@@ -273,14 +284,19 @@ const state = {
   profile: loadProfile(),
   closet: loadCloset(),
   feedback: loadFeedback(),
+  inventory: loadInventory(),
+  stockAlerts: { newMatchingItems: [], unreadCount: 0, newItemIds: new Set() },
   dailyRotationSeed: 0,
   dailyEdit: null,
   selectedOccasion: CATALOG.occasions[0],
   selectedSeason: CATALOG.seasons[0],
   customNote: "",
   composerResult: null,
+  inventoryFilter: "All",
   closetFilter: "All",
   closetSearch: "",
+  closetExactSizeOnly: false,
+  closetAnalyticsExpanded: true,
   activeDetailOutfitId: null,
   editingOutfitId: null,
   draftColors: [],
@@ -288,6 +304,7 @@ const state = {
 };
 
 let toastTimer = null;
+let rechartsClosetRoot = null;
 
 function loadProfile() {
   try {
@@ -340,6 +357,52 @@ function loadFeedback() {
 function saveFeedbackToStorage(feedback) {
   try {
     localStorage.setItem(STORAGE_KEYS.feedback, JSON.stringify(feedback));
+  } catch {
+    // ignore
+  }
+}
+
+function loadInventory() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.inventory);
+    if (raw === null) {
+      return STARTER_BOUTIQUE_ITEMS.map((item) => ({ ...item, inStock: true }));
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.map((item) => ({ ...item, inStock: item.inStock !== false }))
+      : [];
+  } catch {
+    return STARTER_BOUTIQUE_ITEMS.map((item) => ({ ...item, inStock: true }));
+  }
+}
+
+function saveInventoryToStorage(inventory) {
+  try {
+    localStorage.setItem(STORAGE_KEYS.inventory, JSON.stringify(inventory));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function loadStockAlertSnapshot() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.stockAlerts);
+    if (!raw) return { initialized: false, acknowledgedIds: [], pendingAlertIds: [] };
+    const parsed = JSON.parse(raw);
+    return {
+      initialized: Boolean(parsed?.initialized),
+      acknowledgedIds: Array.isArray(parsed?.acknowledgedIds) ? parsed.acknowledgedIds : [],
+      pendingAlertIds: Array.isArray(parsed?.pendingAlertIds) ? parsed.pendingAlertIds : []
+    };
+  } catch {
+    return { initialized: false, acknowledgedIds: [], pendingAlertIds: [] };
+  }
+}
+
+function saveStockAlertSnapshot(snapshot) {
+  try {
+    localStorage.setItem(STORAGE_KEYS.stockAlerts, JSON.stringify(snapshot));
   } catch {
     // ignore
   }
@@ -496,10 +559,78 @@ function matchesItemCoverageRequirements(item, profile) {
   return true;
 }
 
+function getInStockInventory() {
+  return (state.inventory || []).filter((item) => item.inStock !== false);
+}
+
 function getSizeMatchedInventory(profile) {
-  return STARTER_BOUTIQUE_ITEMS.filter(
+  return getInStockInventory().filter(
     (item) => matchesItemSavedSizes(item, profile) && matchesItemCoverageRequirements(item, profile)
   );
+}
+
+function evaluateExactSizeStockAlerts(inventoryItems = state.inventory, profile = state.profile) {
+  const snapshot = loadStockAlertSnapshot();
+  const inStockItems = (inventoryItems || []).filter((item) => item.inStock !== false && item.id);
+  const inStockIds = inStockItems.map((item) => item.id);
+  const inStockIdSet = new Set(inStockIds);
+
+  const exactSizeMatchingItems = inStockItems.filter((item) => matchesItemSavedSizes(item, profile));
+  const exactSizeMatchIds = new Set(exactSizeMatchingItems.map((item) => item.id));
+
+  if (!snapshot.initialized) {
+    if (inStockIds.length === 0) {
+      saveStockAlertSnapshot({
+        initialized: true,
+        acknowledgedIds: [],
+        pendingAlertIds: []
+      });
+      return { newMatchingItems: [], unreadCount: 0, newItemIds: new Set() };
+    }
+    saveStockAlertSnapshot({
+      initialized: true,
+      acknowledgedIds: inStockIds,
+      pendingAlertIds: []
+    });
+    return { newMatchingItems: [], unreadCount: 0, newItemIds: new Set() };
+  }
+
+  // Keep only IDs that remain in stock so restocking an item triggers a fresh alert
+  const activeAcknowledged = snapshot.acknowledgedIds.filter((id) => inStockIdSet.has(id));
+  const activeAcknowledgedSet = new Set(activeAcknowledged);
+
+  const existingPending = snapshot.pendingAlertIds.filter((id) => exactSizeMatchIds.has(id));
+  const newlyEnteredIds = exactSizeMatchingItems
+    .map((item) => item.id)
+    .filter((id) => !activeAcknowledgedSet.has(id) && !existingPending.includes(id));
+
+  const combinedPending = [...existingPending, ...newlyEnteredIds];
+  saveStockAlertSnapshot({
+    initialized: true,
+    acknowledgedIds: activeAcknowledged,
+    pendingAlertIds: combinedPending
+  });
+
+  const combinedPendingSet = new Set(combinedPending);
+  const alertedItems = exactSizeMatchingItems.filter((item) => combinedPendingSet.has(item.id));
+  return {
+    newMatchingItems: alertedItems,
+    unreadCount: alertedItems.length,
+    newItemIds: new Set(alertedItems.map((item) => item.id))
+  };
+}
+
+function acknowledgeExactSizeStockAlerts() {
+  const snapshot = loadStockAlertSnapshot();
+  const inStockIds = getInStockInventory().map((item) => item.id).filter(Boolean);
+  const nextAck = Array.from(new Set([...snapshot.acknowledgedIds, ...snapshot.pendingAlertIds, ...inStockIds]));
+  saveStockAlertSnapshot({
+    initialized: true,
+    acknowledgedIds: nextAck,
+    pendingAlertIds: []
+  });
+  renderAll();
+  showToast("Marked exact-size stock notifications as seen.");
 }
 
 function formatSizeSummary(profile) {
@@ -560,6 +691,128 @@ function scoreOutfitWithFeedbackAndProfile(outfit, profile, feedbackMap) {
   return score;
 }
 
+function detectAudienceForNote(profile, customNote) {
+  const noteLower = String(customNote || "").toLowerCase();
+  if (/\b(girls|girl|daughter|youth|kid|children)\b/.test(noteLower)) return "Girls";
+  if (/\b(teen|teens|campus|college|high school)\b/.test(noteLower)) return "Teens";
+  const pref = (profile.audience || "Ladies & Girls").toLowerCase();
+  if (pref === "girls") return "Girls";
+  if (pref === "teens") return "Teens";
+  return "Ladies";
+}
+
+function buildCustomNoteEnsemble(profile, occasion, season, customNote) {
+  const note = String(customNote || "").trim();
+  if (!note) return null;
+
+  const lower = note.toLowerCase();
+  const audience = detectAudienceForNote(profile, note);
+  const topSize = profile.topSize;
+  const bottomSize = profile.bottomSize;
+  const lengthIn = profile.dressAbayaLength;
+  const youthSize = profile.girlsSize !== "Not Needed" ? profile.girlsSize : "Girls 10-12";
+  const hijabPiece = profile.hijabFriendly ? "Tonal Modal & Chiffon Hijab Wrap" : null;
+  const district = profile.cityOrArea || "Oakbrook & Promenade";
+
+  if (audience === "Girls" || /(pastel|floral|tiered|flower)/.test(lower)) {
+    return {
+      title: `Atelier Note Edit: Pastel Floral Spring Look`,
+      audience: "Girls",
+      occasion: occasion || "Weekend Garden Brunch",
+      trendHighlight: "Custom Note • Pastel Tiered",
+      coverageVerification: `Full wrist sleeves, high ruffled neckline, and ankle-length opaque tiers sized for ${youthSize} (${profile.hemlineRule}).`,
+      stylingNotes: `Crafted directly from your styling note ("${note}") for ${season || "Warm Sunlit Spring"} around ${district}.`,
+      matchedPieces: [
+        `Soft Sage & Blush Floral Tiered Maxi Dress (${youthSize})`,
+        `Ivory Soft Knit Modest Cardy Layer (${youthSize})`
+      ],
+      boutiqueSources: ["Little Cedar Modest Kids"]
+    };
+  }
+
+  if (/(champagne|gold|pearl|kaftan|eid|festive|wedding|gala|celebration)/.test(lower)) {
+    return {
+      title: `Atelier Note Edit: Champagne Pearl Celebration Kaftan`,
+      audience,
+      occasion: occasion || "Festive & Celebration",
+      trendHighlight: "Custom Note • Champagne Silk",
+      coverageVerification: `${lengthIn}" floor-sweeping silk slip beneath a draped pearl-cuff kaftan honoring ${profile.necklineRule} & ${profile.sleeveRule}.`,
+      stylingNotes: `Tailored around your styling note ("${note}") for shimmering yet fluid ${occasion || "Festive & Celebration"} movement.`,
+      matchedPieces: [
+        `Champagne Pearl-Embroidered Silk Kaftan (${lengthIn}" Length)`,
+        ...(hijabPiece ? [`Pearl Ivory Silk Headscarf`] : [])
+      ],
+      boutiqueSources: ["Dar Al-Harir"]
+    };
+  }
+
+  if (/(mauve|blush|lilac|pink|plum|accordion|romantic)/.test(lower)) {
+    return {
+      title: `Atelier Note Edit: Dusty Mauve Pleats & Draped Silk`,
+      audience,
+      occasion: occasion || "Work & Studio",
+      trendHighlight: "Custom Note • Dusty Mauve Satin",
+      coverageVerification: `High-drape rosewood-mauve bishop sleeves (${topSize}) paired with opaque accordion pleats (${bottomSize}) and ${profile.fitRule} ease.`,
+      stylingNotes: `Bespoke colorway pairing tailored to your note ("${note}") for ${season || "Crisp Autumn Layering"}.`,
+      matchedPieces: [
+        `Dusty Mauve Accordion Pleated Maxi Skirt (${bottomSize})`,
+        `Soft Mauve Bishop-Sleeve Silk Blouse (${topSize})`,
+        ...(hijabPiece ? ["Mauve Chiffon Hijab Wrap"] : [])
+      ],
+      boutiqueSources: ["Atelier Noor"]
+    };
+  }
+
+  if (/(monochrome|ivory|cream|linen|quiet luxury|minimal|palazzo)/.test(lower)) {
+    return {
+      title: `Atelier Note Edit: Quiet Luxury Ivory Linen Co-ord`,
+      audience,
+      occasion: occasion || "Everyday Chic",
+      trendHighlight: "Custom Note • Monochrome Ivory",
+      coverageVerification: `Opaque lined silk-ivory longline tunic (${topSize}) with wide-leg palazzo drape (${bottomSize}) meeting ${profile.necklineRule}.`,
+      stylingNotes: `Monochrome minimalism composed from your note ("${note}") for sunlit effortless drape around ${district}.`,
+      matchedPieces: [
+        `Monochrome Silk Ivory Longline Linen Tunic (${topSize})`,
+        `Ivory Wide-Leg Palazzo Trousers (${bottomSize})`,
+        ...(hijabPiece ? ["Cream Modal Headscarf"] : [])
+      ],
+      boutiqueSources: ["Olive & Loom Boutique", "Atelier Noor"]
+    };
+  }
+
+  if (/(winter|knit|cable|cashmere|cozy|sweater|cold)/.test(lower)) {
+    return {
+      title: `Atelier Note Edit: Cozy Winter Cable-Knit Layers`,
+      audience,
+      occasion: occasion || "Everyday Chic",
+      trendHighlight: "Custom Note • Cozy Winter Knit",
+      coverageVerification: `Longline taupe cable-knit overcoat (${topSize}) over an opaque ribbed cream wool column skirt (${bottomSize}) at ${profile.hemlineRule}.`,
+      stylingNotes: `Insulated modest layering built around your note ("${note}") for ${season || "Cozy Winter Layers"}.`,
+      matchedPieces: [
+        `Espresso-Taupe Chunky Cable-Knit Longline Cardigan (${topSize})`,
+        `Cream Ribbed Wool Column Maxi Skirt (${bottomSize})`,
+        ...(hijabPiece ? ["Oatmeal Cashmere Scarf Wrap"] : [])
+      ],
+      boutiqueSources: ["Olive & Loom Boutique"]
+    };
+  }
+
+  return {
+    title: `Atelier Note Edit: Warm Camel Tailored Overcoat`,
+    audience,
+    occasion: occasion || "Work & Studio",
+    trendHighlight: "Custom Note • Tailored Camel",
+    coverageVerification: `Tailored ${topSize} warm camel wool overcoat layered over a high mock-neck knit (${profile.necklineRule}) and ${bottomSize} wide trousers.`,
+    stylingNotes: `Bespoke ensemble inspired by your note ("${note}") for ${occasion || "Work & Studio"} during ${season || "Crisp Autumn Layering"}.`,
+    matchedPieces: [
+      `Warm Camel Tailored Wool Longline Coat (${topSize})`,
+      `Silk Ivory Ribbed Turtleneck & Pleated Trousers (${bottomSize})`,
+      ...(hijabPiece ? ["Soft Sand Chiffon Hijab"] : [])
+    ],
+    boutiqueSources: ["Atelier Noor", "Olive & Loom Boutique"]
+  };
+}
+
 function buildCuratedCandidatePool(profile, matchedInventory, occasion, season, customNote) {
   const hasItem = (id) => matchedInventory.some((i) => i.id === id);
   const topSize = profile.topSize;
@@ -571,6 +824,91 @@ function buildCuratedCandidatePool(profile, matchedInventory, occasion, season, 
   const customTag = customNote && customNote.trim() ? ` Tailored note: "${customNote.trim()}".` : "";
 
   const candidates = [
+    // Bespoke Studio Ensembles beyond the 5 suggested starter samples
+    {
+      title: "Warm Camel Tailored Wool Coat & Ivory Knit Look",
+      audience: "Ladies",
+      occasion: occasion || "Work & Studio",
+      trendHighlight: "Camel Tailored Wool",
+      coverageVerification: `${profile.necklineRule} & ${profile.sleeveRule} met via opaque ivory ribbed turtleneck, tailored camel overcoat (${topSize}), and wide-leg trousers (${bottomSize}).`,
+      stylingNotes: `Structured architectural camel layering tuned for ${season || "Crisp Autumn Layering"} around ${district}.${customTag}`,
+      matchedPieces: [
+        `Warm Camel Tailored Wool Longline Coat (${topSize})`,
+        `Silk Ivory Ribbed Knit & Pleated Trousers (${bottomSize})`,
+        ...(hijabPiece ? ["Soft Sand Chiffon Hijab"] : [])
+      ],
+      boutiqueSources: ["Atelier Noor", "Olive & Loom Boutique"]
+    },
+    {
+      title: "Quiet Luxury Monochrome Silk Ivory Linen Edit",
+      audience: "Ladies",
+      occasion: occasion || "Everyday Chic",
+      trendHighlight: "Monochrome Ivory Linen",
+      coverageVerification: `Double-lined opaque ivory tunic (${topSize}) and ankle-skimming palazzo trousers (${bottomSize}) honoring ${profile.fitRule}.`,
+      stylingNotes: `Head-to-toe warm cream minimalism curated for breathable sunlit studio days.${customTag}`,
+      matchedPieces: [
+        `Monochrome Silk Ivory Longline Linen Tunic (${topSize})`,
+        `Ivory Wide-Leg Palazzo Trousers (${bottomSize})`,
+        ...(hijabPiece ? ["Cream Modal Headscarf"] : [])
+      ],
+      boutiqueSources: ["Olive & Loom Boutique"]
+    },
+    {
+      title: "Dusty Mauve Pleated Satin & Bishop Blouse Look",
+      audience: "Ladies",
+      occasion: occasion || "Work & Studio",
+      trendHighlight: "Dusty Mauve Pleats",
+      coverageVerification: `High softly-gathered neckline, full buttoned bishop cuffs (${topSize}), and flowing pleated maxi drape (${bottomSize}).`,
+      stylingNotes: `Romantic tonal mauve silhouette with luminous satin sheen tailored to ${profile.hemlineRule}.${customTag}`,
+      matchedPieces: [
+        `Dusty Mauve Accordion Pleated Satin Skirt (${bottomSize})`,
+        `Rosewood-Mauve Bishop Sleeve Silk Blouse (${topSize})`,
+        ...(hijabPiece ? ["Dusty Mauve Chiffon Hijab"] : [])
+      ],
+      boutiqueSources: ["Atelier Noor"]
+    },
+    {
+      title: "Champagne Gold Pearl-Cuff Celebration Kaftan",
+      audience: "Ladies",
+      occasion: occasion || "Festive & Celebration",
+      trendHighlight: "Champagne Silk Kaftan",
+      coverageVerification: `Custom ${lengthIn}" opaque silk slip under a modest pearl-embroidered celebration kaftan (${profile.sleeveRule}).`,
+      stylingNotes: `Luminous champagne gold celebration piece proportioned cleanly for ${lengthIn}" length.${customTag}`,
+      matchedPieces: [
+        `Champagne Pearl-Embroidered Celebration Kaftan (${lengthIn}" Length)`,
+        ...(hijabPiece ? ["Pearl Ivory Silk Headscarf"] : [])
+      ],
+      boutiqueSources: ["Dar Al-Harir"]
+    },
+    {
+      title: "Cozy Winter Cable-Knit Longline & Column Knit Look",
+      audience: "Ladies",
+      occasion: occasion || "Everyday Chic",
+      trendHighlight: "Winter Cable-Knit Layers",
+      coverageVerification: `Espresso-taupe chunky knit coat (${topSize}) layered over an opaque cream ribbed wool skirt (${bottomSize}) with cashmere wrap.`,
+      stylingNotes: `Warm cold-weather textures tailored for cozy layering without bulk.${customTag}`,
+      matchedPieces: [
+        `Espresso-Taupe Cable-Knit Longline Cardigan (${topSize})`,
+        `Cream Ribbed Wool Column Maxi Skirt (${bottomSize})`,
+        ...(hijabPiece ? ["Oatmeal Cashmere Scarf Wrap"] : [])
+      ],
+      boutiqueSources: ["Olive & Loom Boutique", "Atelier Noor"]
+    },
+    {
+      title: "Girls' Pastel Floral Tiered Spring Maxi Dress",
+      audience: "Girls",
+      occasion: occasion || "Weekend Garden Brunch",
+      trendHighlight: "Pastel Floral Tiered",
+      coverageVerification: `High ruffled neckline, elastic modest cuffs, and ankle-length cotton tiers in ${youthSize}.`,
+      stylingNotes: `Soft sage and blush botanical print made for joyful movement and spring gatherings.${customTag}`,
+      matchedPieces: [
+        `Girls' Sage & Blush Floral Tiered Maxi Dress (${youthSize})`,
+        `Girls' Cream Soft-Knit Bolero Layer (${youthSize})`
+      ],
+      boutiqueSources: ["Little Cedar Modest Kids"]
+    },
+
+    // Starter Local Boutique Catalog Ensembles
     {
       title: "Rosewood Pleated Satin & Ivory Studio Look",
       audience: "Ladies",
@@ -642,7 +980,13 @@ function buildCuratedCandidatePool(profile, matchedInventory, occasion, season, 
 
   // Filter strictly by audience focus unless custom request widens it
   const audiencePref = (profile.audience || "Ladies & Girls").toLowerCase();
+  const noteLower = (customNote || "").toLowerCase();
+  const mentionsGirls = /\b(girls|girl|daughter)\b/.test(noteLower);
+  const mentionsTeens = /\b(teens|teen|campus)\b/.test(noteLower);
+
   const filtered = candidates.filter((c) => {
+    if (mentionsGirls && c.audience === "Girls") return true;
+    if (mentionsTeens && c.audience === "Teens") return true;
     if (audiencePref === "ladies") return c.audience === "Ladies";
     if (audiencePref === "girls") return c.audience === "Girls";
     if (audiencePref === "teens") return c.audience === "Teens" || c.audience === "Ladies";
@@ -686,28 +1030,55 @@ function generateDailyEdit(profile, feedbackMap, rotationOffset = 0) {
 function generateBespokeRecommendation(profile, feedbackMap, occasion, season, customNote) {
   const matchedInventory = getSizeMatchedInventory(profile);
   const pool = buildCuratedCandidatePool(profile, matchedInventory, occasion, season, customNote);
+  const customEnsemble = buildCustomNoteEnsemble(profile, occasion, season, customNote);
   const keywords = `${occasion} ${season} ${customNote}`.toLowerCase().split(/\s+/).filter(Boolean);
 
-  const ranked = pool
+  const rankedPool = pool
     .map((outfit) => {
       let score = scoreOutfitWithFeedbackAndProfile(outfit, profile, feedbackMap);
       const text = `${outfit.title} ${outfit.trendHighlight} ${outfit.matchedPieces.join(" ")} ${outfit.stylingNotes}`.toLowerCase();
       keywords.forEach((kw) => {
-        if (kw.length > 2 && text.includes(kw)) score += 4;
+        if (kw.length > 2 && text.includes(kw)) score += 5;
       });
-      if (occasion === "Festive & Celebration" && outfit.trendHighlight.includes("Abaya")) score += 6;
-      if (occasion === "Work & Studio" && (outfit.trendHighlight.includes("Trench") || outfit.trendHighlight.includes("Pleated"))) score += 6;
-      if (occasion === "Weekend Garden Brunch" && outfit.trendHighlight.includes("Cottagecore")) score += 6;
-      if (occasion === "School & Campus" && outfit.trendHighlight.includes("Campus")) score += 6;
+      if (occasion === "Festive & Celebration" && (outfit.trendHighlight.includes("Abaya") || outfit.trendHighlight.includes("Kaftan"))) score += 7;
+      if (occasion === "Work & Studio" && (outfit.trendHighlight.includes("Trench") || outfit.trendHighlight.includes("Pleat") || outfit.trendHighlight.includes("Camel") || outfit.trendHighlight.includes("Satin"))) score += 6;
+      if (occasion === "Weekend Garden Brunch" && (outfit.trendHighlight.includes("Cottagecore") || outfit.trendHighlight.includes("Floral") || outfit.trendHighlight.includes("Mauve"))) score += 6;
+      if (occasion === "School & Campus" && (outfit.trendHighlight.includes("Campus") || outfit.trendHighlight.includes("Linen"))) score += 6;
+      if (season === "Cozy Winter Layers" && (outfit.trendHighlight.includes("Winter") || outfit.trendHighlight.includes("Camel"))) score += 6;
+      if (season === "Breezy Summer Drape" && (outfit.trendHighlight.includes("Ivory") || outfit.trendHighlight.includes("Floral"))) score += 6;
+      // Favor rich bespoke designs beyond the starter sample silhouettes
+      if (!outfit.matchedPieces.some((p) => (state.inventory || []).some((s) => p.includes(s.name)))) {
+        score += 3;
+      }
       return { outfit, score };
     })
     .sort((a, b) => b.score - a.score)
-    .slice(0, 2)
     .map((r) => ({ ...r.outfit, occasion }));
 
+  const chosen = [];
+  const seenTrends = new Set();
+  if (customEnsemble) {
+    chosen.push(customEnsemble);
+    seenTrends.add(customEnsemble.trendHighlight.toLowerCase());
+  }
+  for (const candidate of rankedPool) {
+    if (chosen.length >= 3) break;
+    const key = candidate.trendHighlight.toLowerCase();
+    if (customEnsemble && (key.includes("camel") && seenTrends.has("custom note • tailored camel"))) continue;
+    if (customEnsemble && (key.includes("ivory") && seenTrends.has("custom note • monochrome ivory"))) continue;
+    if (customEnsemble && (key.includes("mauve") && seenTrends.has("custom note • dusty mauve satin"))) continue;
+    if (customEnsemble && (key.includes("kaftan") && seenTrends.has("custom note • champagne silk"))) continue;
+    if (customEnsemble && (key.includes("winter") && seenTrends.has("custom note • cozy winter knit"))) continue;
+    if (customEnsemble && (key.includes("pastel") && seenTrends.has("custom note • pastel tiered"))) continue;
+    chosen.push(candidate);
+  }
+
   return {
-    editorialSummary: `Curated ${ranked.length} bespoke modest ensembles for ${occasion} (${season}) matched to ${formatSizeSummary(profile)}.`,
-    outfits: ranked
+    editorialSummary: customEnsemble
+      ? `Curated ${chosen.length} bespoke modest ensembles honoring your styling note ("${customNote.trim()}") for ${occasion} (${season}) at ${formatSizeSummary(profile)}.`
+      : `Curated ${chosen.length} fresh bespoke modest ensembles beyond starter samples for ${occasion} (${season}) matched to ${formatSizeSummary(profile)}.`,
+    customNote: String(customNote || "").trim(),
+    outfits: chosen
   };
 }
 
@@ -788,7 +1159,151 @@ function toggleTagInQuery(currentQuery, tag) {
   return updated.join(" ");
 }
 
-function matchesClosetFilter(outfit, filterChip, searchQuery) {
+const STOP_PIECE_WORDS_JS = new Set(["set", "and", "with", "the", "for", "open", "long", "trim", "trimmed"]);
+
+function tokenizePieceForMatch(input) {
+  return String(input || "")
+    .toLowerCase()
+    .replace(/'/g, "")
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 3 && !STOP_PIECE_WORDS_JS.has(w));
+}
+
+function findMatchingInventoryItemForPiece(rawPiece) {
+  const cleanPiece = String(rawPiece || "")
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleanPiece) return null;
+  const lowerPiece = cleanPiece.toLowerCase();
+  const catalog = state.inventory || STARTER_BOUTIQUE_ITEMS;
+
+  const exact = catalog.find((i) => i.name.trim().toLowerCase() === lowerPiece);
+  if (exact) return exact;
+
+  const substr = catalog.find((i) => {
+    const li = i.name.trim().toLowerCase();
+    return li && Math.min(li.length, lowerPiece.length) >= 8 && (li.includes(lowerPiece) || lowerPiece.includes(li));
+  });
+  if (substr) return substr;
+
+  const pieceTokens = [...new Set(tokenizePieceForMatch(cleanPiece))];
+  if (pieceTokens.length < 2) return null;
+
+  let bestItem = null;
+  let bestScore = 0;
+  for (const item of catalog) {
+    const itemTokens = new Set(tokenizePieceForMatch(item.name));
+    const overlap = pieceTokens.filter((t) => itemTokens.has(t)).length;
+    const minNeeded = pieceTokens.length <= 2 ? 2 : 3;
+    const ratio = overlap / pieceTokens.length;
+    if (overlap >= minNeeded && ratio >= 0.65 && overlap > bestScore) {
+      bestScore = overlap;
+      bestItem = item;
+    }
+  }
+  return bestItem;
+}
+
+function evaluateLadiesSizeForHintJs(sizeExpr, roleHint) {
+  const hint = String(roleHint || "").toLowerCase();
+  if (/(skirt|bottom|trouser|pant)/.test(hint)) {
+    return matchesLadiesSize(sizeExpr, state.profile.bottomSize);
+  }
+  if (/(blouse|top|shirt|tunic|coat|trench|cardigan|jacket|outerwear)/.test(hint)) {
+    return matchesLadiesSize(sizeExpr, state.profile.topSize);
+  }
+  const item = hint ? findMatchingInventoryItemForPiece(hint) : null;
+  if (item?.category === "Bottom") return matchesLadiesSize(sizeExpr, state.profile.bottomSize);
+  if (item?.category === "Top" || item?.category === "Outerwear") return matchesLadiesSize(sizeExpr, state.profile.topSize);
+  return matchesLadiesSize(sizeExpr, state.profile.topSize) || matchesLadiesSize(sizeExpr, state.profile.bottomSize);
+}
+
+function outfitMatchesExactSizes(outfit, profile) {
+  const outfitAudience = (outfit.audience || "").trim().toLowerCase();
+  const profileAudience = (profile.audience || "").trim().toLowerCase();
+  const girlsPref = (profile.girlsSize || "").trim();
+  const hasYouthPref = Boolean(girlsPref) && girlsPref.toLowerCase() !== "not needed";
+
+  if (outfitAudience === "girls") {
+    if (!hasYouthPref || girlsPref.toLowerCase().startsWith("teens")) return false;
+  } else if (outfitAudience === "teens") {
+    if (!hasYouthPref && profileAudience === "ladies") return false;
+    if (profileAudience === "girls" && !girlsPref.toLowerCase().startsWith("teens")) return false;
+  } else if (outfitAudience === "ladies") {
+    if (profileAudience === "girls") return false;
+  }
+
+  const targetLen = Number((profile.dressAbayaLength || "").match(/\d+/)?.[0] || 0);
+  const texts = [
+    ...(outfit.matchedPieces || []).map((p) => ({ raw: p, ctx: p })),
+    ...(outfit.coverageVerification ? [{ raw: outfit.coverageVerification, ctx: "" }] : [])
+  ];
+
+  for (const { raw, ctx } of texts) {
+    const str = String(raw || "");
+    const lenRangeRe = /\b(50|52|54|56|58|60)\s*[-–—]\s*(50|52|54|56|58|60)\s*(?:"|in(?:ch(?:es)?)?|length)\b/gi;
+    let stripped = str;
+    for (const m of str.matchAll(lenRangeRe)) {
+      if (targetLen) {
+        const low = Math.min(Number(m[1]), Number(m[2]));
+        const high = Math.max(Number(m[1]), Number(m[2]));
+        if (targetLen < low || targetLen > high) return false;
+      }
+      stripped = stripped.replace(m[0], " ");
+    }
+
+    const singleLenRe = /(?:\blength\s*:?\s*(50|52|54|56|58|60)\b|\b(50|52|54|56|58|60)\s*(?:"|inches\b|inch\b|in\.?\b|\s*length\b))/gi;
+    for (const m of stripped.matchAll(singleLenRe)) {
+      const len = Number(m[1] || m[2]);
+      if (targetLen && len && len !== targetLen) return false;
+    }
+
+    for (const m of str.matchAll(/\bgirls\s+(\d+(?:\s*[-–—]\s*\d+)?)\b/gi)) {
+      if (!hasYouthPref || girlsPref.toLowerCase().startsWith("teens")) return false;
+      if (!matchesYouthSize(m[0], girlsPref)) return false;
+    }
+
+    for (const m of str.matchAll(/\bteens\s+(XXS|XS|S|M|L|XL|XXL|\d+(?:\s*[-–—]\s*\d+)?)\b/gi)) {
+      const token = m[1];
+      let ok = false;
+      if (girlsPref.toLowerCase().startsWith("teens")) {
+        ok = matchesLadiesSize(token, girlsPref.replace(/^teens/i, "").trim());
+      } else if (profileAudience === "teens") {
+        ok = matchesLadiesSize(token, profile.topSize) || matchesLadiesSize(token, profile.bottomSize);
+      } else if (profileAudience.includes("girls") && hasYouthPref) {
+        ok = matchesYouthSize(token, girlsPref);
+      }
+      if (!ok) return false;
+    }
+
+    for (const pm of str.matchAll(/\(([^)]+)\)/g)) {
+      const inner = pm[1];
+      const lowerInner = inner.toLowerCase();
+      if (lowerInner.includes("cm") || lowerInner.includes("one size") || lowerInner.includes("girls")) continue;
+      const cleanedInner = inner.replace(/\bteens\s+(XXS|XS|S|M|L|XL|XXL|\d+(?:\s*[-–—]\s*\d+)?)\b/gi, " ");
+      const clauseRe = /(?:^|[\s,/;])((?:Plus\s*)?(?:XXS|XS|S|M|L|XL|XXL|2XL|3XL|1X|2X|3X)(?:\s*[-–—]\s*(?:XXS|XS|S|M|L|XL|XXL|2XL|3XL|1X|2X|3X))?)(?:\s+(top|blouse|shirt|tunic|outerwear|coat|trench|cardigan|jacket|skirt|bottom|trouser|pants|dress|abaya|kaftan|co-ord|set))?(?=$|[\s,/;])/gi;
+      for (const cm of cleanedInner.matchAll(clauseRe)) {
+        const sizeExpr = cm[1].trim();
+        if (!sizeExpr) continue;
+        const roleHint = cm[2] || ctx;
+        if (!evaluateLadiesSizeForHintJs(sizeExpr, roleHint)) return false;
+      }
+    }
+  }
+
+  for (const piece of outfit.matchedPieces || []) {
+    const matchedItem = findMatchingInventoryItemForPiece(piece);
+    if (matchedItem && !matchesItemSavedSizes(matchedItem, profile)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function matchesClosetFilter(outfit, filterChip, searchQuery, exactSizeOnly = false, profile = state.profile) {
+  if (exactSizeOnly && !outfitMatchesExactSizes(outfit, profile)) return false;
   if (filterChip === "Favorites" && !outfit.favorite) return false;
   if (filterChip === "Ladies" && !(outfit.audience || "").toLowerCase().includes("ladies")) return false;
   if (filterChip === "Girls" && !(outfit.audience || "").toLowerCase().includes("girls")) return false;
@@ -811,6 +1326,334 @@ function matchesClosetFilter(outfit, filterChip, searchQuery) {
   ].join(" ").toLowerCase();
 
   return tokens.every((tok) => derivedLower.some((t) => t.includes(tok)) || corpus.includes(tok));
+}
+
+/* Closet Analytics Helper (Feeds Recharts PieChart & BarChart) */
+const ANALYTICS_COLOR_RULES = [
+  { name: "Rosewood", fill: "#6e3b49", keywords: ["rosewood", "burgundy", "plum", "wine", "berry"] },
+  { name: "Silk Ivory", fill: "#e6dfd4", keywords: ["ivory", "cream", "pearl", "ecru", "off-white", "milk"] },
+  { name: "Sage Olive", fill: "#4c6455", keywords: ["sage", "olive", "moss", "forest", "mint", "emerald"] },
+  { name: "Warm Camel", fill: "#c29b6f", keywords: ["camel", "sand", "beige", "taupe", "oat", "khaki", "tan"] },
+  { name: "Dusty Mauve", fill: "#b88a95", keywords: ["mauve", "dusty rose", "blush", "pink", "rose", "lilac"] },
+  { name: "Chambray Blue", fill: "#6c87a3", keywords: ["chambray", "blue", "denim", "navy", "slate", "indigo", "sky"] },
+  { name: "Espresso", fill: "#4a342e", keywords: ["espresso", "chocolate", "mocha", "cocoa", "walnut", "brown"] },
+  { name: "Champagne Gold", fill: "#dec395", keywords: ["champagne", "gold", "brass", "shimmer", "amber"] }
+];
+
+function extractOutfitPaletteColors(outfit) {
+  const colors = new Set();
+
+  (outfit.matchedPieces || []).forEach((piece) => {
+    const matched = findMatchingInventoryItemForPiece(piece);
+    if (matched && matched.color) {
+      const rule = ANALYTICS_COLOR_RULES.find((r) => r.name.toLowerCase() === matched.color.toLowerCase());
+      colors.add(rule ? rule.name : matched.color);
+    }
+  });
+
+  const corpus = [
+    outfit.title,
+    outfit.trendHighlight,
+    outfit.stylingNotes,
+    (outfit.matchedPieces || []).join(" ")
+  ].join(" ").toLowerCase();
+
+  ANALYTICS_COLOR_RULES.forEach((rule) => {
+    if (rule.keywords.some((kw) => new RegExp(`\\b${kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(corpus))) {
+      colors.add(rule.name);
+    }
+  });
+
+  if (colors.size === 0) {
+    colors.add("Warm Neutrals");
+  }
+  return Array.from(colors);
+}
+
+function getAnalyticsColorFill(colorName) {
+  const rule = ANALYTICS_COLOR_RULES.find((r) => r.name.toLowerCase() === String(colorName || "").toLowerCase());
+  return rule ? rule.fill : "#8c7a7e";
+}
+
+function analyzeClosetForCharts(outfits) {
+  if (!outfits || outfits.length === 0) {
+    return { colorDistribution: [], boutiqueBreakdown: [], topColor: null };
+  }
+
+  const colorCounts = new Map();
+  outfits.forEach((outfit) => {
+    extractOutfitPaletteColors(outfit).forEach((color) => {
+      colorCounts.set(color, (colorCounts.get(color) || 0) + 1);
+    });
+  });
+
+  const totalMentions = Array.from(colorCounts.values()).reduce((acc, v) => acc + v, 0) || 1;
+  const colorDistribution = Array.from(colorCounts.entries())
+    .sort((a, b) => (b[1] - a[1]) || a[0].localeCompare(b[0]))
+    .slice(0, 6)
+    .map(([name, value]) => ({
+      name,
+      value,
+      percent: Math.round((value / totalMentions) * 100),
+      fill: getAnalyticsColorFill(name)
+    }));
+
+  const boutiqueMap = new Map();
+  outfits.forEach((outfit) => {
+    const rawSources = (outfit.boutiqueSources || []).map((s) => String(s || "").trim()).filter(Boolean);
+    const uniqueSources = rawSources.length > 0 ? Array.from(new Set(rawSources)) : ["Local Atelier"];
+    uniqueSources.forEach((boutique) => {
+      const prev = boutiqueMap.get(boutique) || { favorite: 0, other: 0 };
+      if (outfit.favorite) {
+        prev.favorite += 1;
+      } else {
+        prev.other += 1;
+      }
+      boutiqueMap.set(boutique, prev);
+    });
+  });
+
+  const boutiqueBreakdown = Array.from(boutiqueMap.entries())
+    .map(([boutique, counts]) => ({
+      boutique,
+      shortName: boutique.length > 18 ? `${boutique.slice(0, 16)}…` : boutique,
+      favorite: counts.favorite,
+      other: counts.other,
+      total: counts.favorite + counts.other
+    }))
+    .sort((a, b) => (b.favorite - a.favorite) || (b.total - a.total) || a.boutique.localeCompare(b.boutique))
+    .slice(0, 6);
+
+  return {
+    colorDistribution,
+    boutiqueBreakdown,
+    topColor: colorDistribution.length > 0 ? colorDistribution[0].name : null
+  };
+}
+
+function renderClosetAnalytics(outfits) {
+  const panel = document.getElementById("closet-analytics-panel");
+  const summaryEl = document.getElementById("closet-analytics-summary");
+  const toggleBtn = document.getElementById("closet-analytics-toggle-btn");
+  const rootEl = document.getElementById("recharts-closet-root");
+  if (!panel || !rootEl) return;
+
+  if (!outfits || outfits.length === 0) {
+    panel.classList.add("hidden");
+    return;
+  }
+  panel.classList.remove("hidden");
+
+  const analytics = analyzeClosetForCharts(outfits);
+  if (summaryEl) {
+    const parts = [`${outfits.length} look${outfits.length === 1 ? "" : "s"}`];
+    if (analytics.topColor) parts.push(`Top color: ${analytics.topColor}`);
+    if (analytics.boutiqueBreakdown.length > 0) {
+      parts.push(`${analytics.boutiqueBreakdown.length} boutique${analytics.boutiqueBreakdown.length === 1 ? "" : "s"}`);
+    }
+    summaryEl.textContent = parts.join(" \u2022 ");
+  }
+
+  const expanded = Boolean(state.closetAnalyticsExpanded);
+  if (toggleBtn) {
+    toggleBtn.textContent = expanded ? "Hide Charts" : "Show Charts";
+    toggleBtn.setAttribute("aria-expanded", expanded ? "true" : "false");
+  }
+  rootEl.classList.toggle("hidden", !expanded);
+  if (!expanded) return;
+
+  const React = window.React;
+  const ReactDOM = window.ReactDOM;
+  const Recharts = window.Recharts;
+  if (!React || !ReactDOM || !Recharts) {
+    rootEl.textContent = "Recharts is loading or unavailable offline.";
+    return;
+  }
+
+  const h = React.createElement;
+  const {
+    ResponsiveContainer,
+    PieChart,
+    Pie,
+    Cell,
+    Tooltip,
+    BarChart,
+    Bar,
+    XAxis,
+    YAxis,
+    CartesianGrid
+  } = Recharts;
+
+  const colorChartCard = h(
+    "div",
+    { className: "chart-card" },
+    h(
+      "div",
+      { className: "chart-card-head" },
+      h("h3", { className: "chart-card-title" }, "Color Distribution"),
+      h(
+        "span",
+        { className: "small muted" },
+        `${analytics.colorDistribution.length} palette tone${analytics.colorDistribution.length === 1 ? "" : "s"}`
+      )
+    ),
+    analytics.colorDistribution.length === 0
+      ? h("p", { className: "chart-empty-note" }, "Save looks to see color distribution.")
+      : h(
+          "div",
+          { className: "chart-body-split" },
+          h(
+            "div",
+            { className: "chart-donut-wrap" },
+            h(
+              ResponsiveContainer,
+              { width: "100%", height: 170 },
+              h(
+                PieChart,
+                null,
+                h(
+                  Pie,
+                  {
+                    data: analytics.colorDistribution,
+                    dataKey: "value",
+                    nameKey: "name",
+                    cx: "50%",
+                    cy: "50%",
+                    innerRadius: 40,
+                    outerRadius: 68,
+                    paddingAngle: 3,
+                    stroke: "#d5c2c5",
+                    strokeWidth: 1
+                  },
+                  analytics.colorDistribution.map((entry) =>
+                    h(Cell, { key: entry.name, fill: entry.fill })
+                  )
+                ),
+                h(Tooltip, {
+                  formatter: (value, name, props) => [`${value} look(s) (${props?.payload?.percent ?? 0}%)`, name],
+                  contentStyle: {
+                    borderRadius: "12px",
+                    border: "1px solid #d5c2c5",
+                    backgroundColor: "#ffffff",
+                    fontSize: "12px"
+                  }
+                })
+              )
+            )
+          ),
+          h(
+            "div",
+            { className: "color-legend-list" },
+            analytics.colorDistribution.map((entry) =>
+              h(
+                "div",
+                { className: "color-legend-item", key: entry.name },
+                h(
+                  "span",
+                  { className: "color-legend-label" },
+                  h("span", { className: "color-legend-dot", style: { backgroundColor: entry.fill } }),
+                  h("span", { className: "color-legend-name" }, entry.name)
+                ),
+                h("span", { className: "color-legend-pct" }, `${entry.percent}%`)
+              )
+            )
+          )
+        )
+  );
+
+  const boutiqueChartCard = h(
+    "div",
+    { className: "chart-card" },
+    h(
+      "div",
+      { className: "chart-card-head" },
+      h("h3", { className: "chart-card-title" }, "Favorite Boutique Breakdown"),
+      h(
+        "div",
+        { className: "chart-legend-inline" },
+        h(
+          "span",
+          { className: "chart-legend-pill" },
+          h("span", { className: "chart-legend-swatch", style: { backgroundColor: "#6e3b49" } }),
+          "Pinned"
+        ),
+        h(
+          "span",
+          { className: "chart-legend-pill" },
+          h("span", { className: "chart-legend-swatch", style: { backgroundColor: "#4c6455" } }),
+          "Saved"
+        )
+      )
+    ),
+    analytics.boutiqueBreakdown.length === 0
+      ? h("p", { className: "chart-empty-note" }, "No boutique sources found yet.")
+      : h(
+          "div",
+          { className: "chart-bar-wrap" },
+          h(
+            ResponsiveContainer,
+            { width: "100%", height: 210 },
+            h(
+              BarChart,
+              {
+                data: analytics.boutiqueBreakdown,
+                layout: "vertical",
+                margin: { top: 4, right: 16, left: 6, bottom: 4 }
+              },
+              h(CartesianGrid, { strokeDasharray: "3 3", stroke: "#eadfe1", horizontal: false }),
+              h(XAxis, {
+                type: "number",
+                allowDecimals: false,
+                tick: { fontSize: 11, fill: "#59484b" },
+                axisLine: { stroke: "#d5c2c5" }
+              }),
+              h(YAxis, {
+                type: "category",
+                dataKey: "shortName",
+                width: 118,
+                tick: { fontSize: 11, fill: "#1f1a1b" },
+                axisLine: false,
+                tickLine: false
+              }),
+              h(Tooltip, {
+                labelFormatter: (_label, payload) => payload?.[0]?.payload?.boutique || _label,
+                contentStyle: {
+                  borderRadius: "12px",
+                  border: "1px solid #d5c2c5",
+                  backgroundColor: "#ffffff",
+                  fontSize: "12px"
+                }
+              }),
+              h(Bar, {
+                dataKey: "favorite",
+                name: "Pinned Favorites",
+                stackId: "boutique",
+                fill: "#6e3b49",
+                radius: [4, 0, 0, 4],
+                barSize: 18
+              }),
+              h(Bar, {
+                dataKey: "other",
+                name: "Other Saved",
+                stackId: "boutique",
+                fill: "#4c6455",
+                radius: [0, 4, 4, 0],
+                barSize: 18
+              })
+            )
+          )
+        )
+  );
+
+  const tree = h("div", { className: "recharts-closet-grid" }, colorChartCard, boutiqueChartCard);
+  if (!rechartsClosetRoot && typeof ReactDOM.createRoot === "function") {
+    rechartsClosetRoot = ReactDOM.createRoot(rootEl);
+  }
+  if (rechartsClosetRoot) {
+    rechartsClosetRoot.render(tree);
+  } else if (typeof ReactDOM.render === "function") {
+    ReactDOM.render(tree, rootEl);
+  }
 }
 
 /* Safe DOM Helpers */
@@ -920,51 +1763,186 @@ function submitDailyFeedback(outfit, vote, dateKey) {
   renderDailyEdit();
 }
 
-function resolveOutfitDesignImage(outfit) {
-  const corpus = [
+const DESIGN_ARTWORK_CATALOG = [
+  {
+    src: "/assets/design-camel-wool-coat.jpg",
+    isStarterSample: false,
+    audienceTags: ["ladies", "teens"],
+    primaryKeywords: ["camel", "warm camel", "wool", "overcoat", "wool coat", "tailored coat", "turtleneck", "tailored", "tan", "oat", "sand", "autumn", "crisp autumn"],
+    secondaryKeywords: ["work", "studio", "office", "trousers", "wide-leg", "layer"]
+  },
+  {
+    src: "/assets/design-monochrome-ivory.jpg",
+    isStarterSample: false,
+    audienceTags: ["ladies", "teens"],
+    primaryKeywords: ["monochrome", "ivory", "silk ivory", "cream", "ecru", "off-white", "white", "linen", "palazzo", "quiet luxury", "minimalist", "co-ord", "tunic"],
+    secondaryKeywords: ["summer", "sunlit", "spring", "breezy", "relaxed", "modal"]
+  },
+  {
+    src: "/assets/design-dusty-mauve-pleats.jpg",
+    isStarterSample: false,
+    audienceTags: ["ladies", "teens"],
+    primaryKeywords: ["mauve", "dusty mauve", "dusty rose", "blush", "lilac", "plum", "pink", "accordion", "bishop", "chiffon", "romantic", "flowy"],
+    secondaryKeywords: ["pleated", "satin", "skirt", "blouse", "brunch", "tea", "spring"]
+  },
+  {
+    src: "/assets/design-champagne-kaftan.jpg",
+    isStarterSample: false,
+    audienceTags: ["ladies"],
+    primaryKeywords: ["champagne", "gold", "pearl", "kaftan", "festive", "celebration", "eid", "wedding", "gala", "ceremony", "embroidered", "shimmer", "evening"],
+    secondaryKeywords: ["silk", "occasion", "draped", "formal", "party"]
+  },
+  {
+    src: "/assets/design-winter-knit-coat.jpg",
+    isStarterSample: false,
+    audienceTags: ["ladies", "teens"],
+    primaryKeywords: ["winter", "knit", "cable-knit", "chunky", "cashmere", "cozy", "taupe", "oatmeal", "ribbed", "sweater", "cardigan", "column", "cold"],
+    secondaryKeywords: ["warm", "layered", "espresso", "cream", "wool"]
+  },
+  {
+    src: "/assets/design-girls-pastel-spring.jpg",
+    isStarterSample: false,
+    audienceTags: ["girls", "teens"],
+    primaryKeywords: ["girl", "girls", "pastel", "floral", "flower", "tiered", "ruffle", "blush", "spring", "sunday", "cotton", "playful", "youth", "daughter"],
+    secondaryKeywords: ["sage", "maxi", "dress", "garden", "brunch", "long-sleeve"]
+  },
+  {
+    src: "/assets/design-rosewood-satin.jpg",
+    isStarterSample: true,
+    audienceTags: ["ladies"],
+    primaryKeywords: ["rosewood", "mock-neck", "burgundy", "wine", "atelier noor"],
+    secondaryKeywords: ["satin", "pleated", "blouse", "skirt", "studio"]
+  },
+  {
+    src: "/assets/design-sage-trench.jpg",
+    isStarterSample: true,
+    audienceTags: ["ladies"],
+    primaryKeywords: ["sage trench", "sage belted", "olive & loom", "utility", "duster", "storm cuff", "olive", "khaki"],
+    secondaryKeywords: ["trench", "sage", "linen", "everyday"]
+  },
+  {
+    src: "/assets/design-espresso-abaya.jpg",
+    isStarterSample: true,
+    audienceTags: ["ladies"],
+    primaryKeywords: ["espresso satin-trimmed", "open abaya", "dar al-harir", "kimono", "abaya", "crepe"],
+    secondaryKeywords: ["espresso", "evening", "festive", "celebration"]
+  },
+  {
+    src: "/assets/design-girls-garden.jpg",
+    isStarterSample: true,
+    audienceTags: ["girls"],
+    primaryKeywords: ["peter-pan", "cottagecore", "pointelle", "little cedar", "chambray tiered"],
+    secondaryKeywords: ["girls", "garden", "cardigan", "chambray", "brunch"]
+  },
+  {
+    src: "/assets/design-teens-denim.jpg",
+    isStarterSample: true,
+    audienceTags: ["teens", "ladies"],
+    primaryKeywords: ["teen", "teens", "denim", "campus", "school", "wide-leg co-ord"],
+    secondaryKeywords: ["chambray", "tunic", "relaxed"]
+  }
+];
+
+function resolveOutfitDesignImage(outfit, options = {}) {
+  const {
+    customNote = "",
+    excludedSrcs = new Set(),
+    preferBespokeNonSample = Boolean(customNote && String(customNote).trim())
+  } = options;
+
+  const noteLower = String(customNote || "").toLowerCase().trim();
+  const outfitCorpus = [
     outfit?.title || "",
     outfit?.audience || "",
     outfit?.occasion || "",
     outfit?.trendHighlight || "",
+    outfit?.stylingNotes || "",
     (outfit?.matchedPieces || []).join(" ")
   ].join(" ").toLowerCase();
+  const combinedCorpus = `${noteLower} ${outfitCorpus}`.trim();
+  const audienceLower = String(outfit?.audience || "").toLowerCase();
 
-  if (/(abaya|kaftan|espresso|evening|gala|eid|festive|celebration)/.test(corpus)) {
-    return "/assets/design-espresso-abaya.jpg";
-  }
-  if (/(trench|sage|olive|linen|utility|duster|khaki)/.test(corpus)) {
-    return "/assets/design-sage-trench.jpg";
-  }
-  if (/(girl|peter-pan|cottagecore|pointelle|cardigan|garden|tiered)/.test(corpus)) {
-    return "/assets/design-girls-garden.jpg";
-  }
-  if (/(teen|denim|campus|wide-leg|tunic|school)/.test(corpus)) {
-    return "/assets/design-teens-denim.jpg";
-  }
-  if (/(rosewood|satin|pleated|bishop|silk|mock-neck|blouse)/.test(corpus)) {
-    return "/assets/design-rosewood-satin.jpg";
-  }
-  const aud = (outfit?.audience || "").toLowerCase();
-  if (aud.includes("girls")) return "/assets/design-girls-garden.jpg";
-  if (aud.includes("teens")) return "/assets/design-teens-denim.jpg";
-  return "/assets/design-rosewood-satin.jpg";
+  const pool = DESIGN_ARTWORK_CATALOG.filter((item) => !excludedSrcs.has(item.src));
+  const candidates = pool.length > 0 ? pool : DESIGN_ARTWORK_CATALOG;
+
+  let best = candidates[0];
+  let bestScore = -Infinity;
+
+  candidates.forEach((tpl) => {
+    let score = 0;
+
+    if (noteLower) {
+      tpl.primaryKeywords.forEach((kw) => {
+        if (noteLower.includes(kw)) score += 9;
+      });
+      tpl.secondaryKeywords.forEach((kw) => {
+        if (noteLower.includes(kw)) score += 4;
+      });
+    }
+
+    tpl.primaryKeywords.forEach((kw) => {
+      if (outfitCorpus.includes(kw)) score += 6;
+    });
+    tpl.secondaryKeywords.forEach((kw) => {
+      if (outfitCorpus.includes(kw)) score += 3;
+    });
+
+    const matchesAud = tpl.audienceTags.some((tag) => audienceLower.includes(tag));
+    if (matchesAud) {
+      score += 6;
+    } else if (audienceLower.includes("girls") && !tpl.audienceTags.includes("girls")) {
+      score -= 10;
+    } else if (audienceLower.includes("ladies") && tpl.audienceTags.length === 1 && tpl.audienceTags[0] === "girls") {
+      score -= 8;
+    }
+
+    const explicitSampleMention = tpl.isStarterSample && tpl.primaryKeywords.some((kw) => combinedCorpus.includes(kw));
+    if (preferBespokeNonSample && !tpl.isStarterSample) {
+      score += 5;
+    } else if (explicitSampleMention) {
+      score += 4;
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      best = tpl;
+    }
+  });
+
+  return best.src;
+}
+
+function resolveOutfitDesignImagesForList(outfits, customNote = "", preferBespokeNonSample = true) {
+  const used = new Set();
+  return (outfits || []).map((outfit) => {
+    const src = resolveOutfitDesignImage(outfit, {
+      customNote,
+      excludedSrcs: used,
+      preferBespokeNonSample
+    });
+    used.add(src);
+    return src;
+  });
 }
 
 /* Reusable Curated Outfit Card Builder */
 function buildOutfitCardElement(outfit, options = {}) {
-  const { index = 0, total = 1, showFeedback = false, dateKey = "" } = options;
+  const { index = 0, total = 1, showFeedback = false, dateKey = "", imageSrc = "" } = options;
   const card = el("article", "outfit-card");
 
   const mediaWrap = el("div", "outfit-design-media");
   const img = el("img", "outfit-design-img");
-  img.src = resolveOutfitDesignImage(outfit);
+  img.src = imageSrc || resolveOutfitDesignImage(outfit);
   img.alt = `${outfit.title || "Curated modest outfit"} design preview`;
   img.loading = "lazy";
 
   const scrim = el("div", "outfit-design-scrim");
   const head = el("div", "outfit-card-head");
+  const audienceLabel = outfit.occasion
+    ? `${outfit.audience || "Ladies"} \u2022 ${outfit.occasion}`
+    : (outfit.audience || "Ladies");
   head.append(
-    el("span", "pill pill-sage", outfit.audience || "Ladies"),
+    el("span", "pill pill-sage", audienceLabel),
     el("span", "pill pill-brass", `Look 0${index + 1}${total > 1 ? ` / 0${total}` : ""}`)
   );
   mediaWrap.append(img, scrim, head);
@@ -1055,27 +2033,95 @@ function buildOutfitCardElement(outfit, options = {}) {
 function switchView(viewName) {
   state.activeView = viewName;
   const studioEl = document.getElementById("view-studio");
+  const inventoryEl = document.getElementById("view-inventory");
   const closetEl = document.getElementById("view-closet");
   const tabStudio = document.getElementById("nav-tab-studio");
+  const tabInventory = document.getElementById("nav-tab-inventory");
   const tabCloset = document.getElementById("nav-tab-closet");
 
+  studioEl.classList.toggle("hidden", viewName !== "studio");
+  inventoryEl.classList.toggle("hidden", viewName !== "inventory");
+  closetEl.classList.toggle("hidden", viewName !== "closet");
+
+  tabStudio.classList.toggle("active", viewName === "studio");
+  tabInventory.classList.toggle("active", viewName === "inventory");
+  tabCloset.classList.toggle("active", viewName === "closet");
+
   if (viewName === "closet") {
-    studioEl.classList.add("hidden");
-    closetEl.classList.remove("hidden");
-    tabStudio.classList.remove("active");
-    tabCloset.classList.add("active");
-  } else {
-    closetEl.classList.add("hidden");
-    studioEl.classList.remove("hidden");
-    tabCloset.classList.remove("active");
-    tabStudio.classList.add("active");
+    // Re-render closet after unhiding so Recharts ResponsiveContainer measures non-zero bounds
+    renderCloset();
+  } else if (viewName === "inventory") {
+    renderInventory();
   }
   window.scrollTo({ top: 0, behavior: "smooth" });
+  requestAnimationFrame(updateScrollNavState);
+}
+
+function updateScrollNavState() {
+  const dock = document.getElementById("scroll-nav-dock");
+  const upBtn = document.getElementById("scroll-up-btn");
+  const downBtn = document.getElementById("scroll-down-btn");
+  if (!dock || !upBtn || !downBtn) return;
+
+  const doc = document.documentElement;
+  const maxScroll = Math.max(0, doc.scrollHeight - window.innerHeight);
+  if (maxScroll <= 40) {
+    dock.classList.add("hidden");
+    return;
+  }
+  dock.classList.remove("hidden");
+  const y = window.scrollY || doc.scrollTop || 0;
+  upBtn.disabled = y <= 12;
+  downBtn.disabled = y >= maxScroll - 12;
+}
+
+function renderStockAlertIndicators() {
+  const alerts = state.stockAlerts || { newMatchingItems: [], unreadCount: 0, newItemIds: new Set() };
+  const unread = alerts.unreadCount || 0;
+  const newItems = alerts.newMatchingItems || [];
+  const previewNames = newItems.slice(0, 2).map((i) => `${i.name} (${i.sizeRange})`).join(" \u2022 ");
+  const extra = newItems.length > 2 ? ` +${newItems.length - 2} more` : "";
+  const titleText = unread === 1
+    ? "1 new item fits your exact sizes"
+    : `${unread} new items fit your exact sizes`;
+  const subtitleText = `${previewNames}${extra} \u2022 ${formatSizeSummary(state.profile)}`;
+
+  const navBadge = document.getElementById("nav-stock-alert-badge");
+  if (navBadge) {
+    navBadge.textContent = unread > 99 ? "99+" : String(unread);
+    navBadge.classList.toggle("hidden", unread <= 0);
+  }
+
+  const metricAlertPill = document.getElementById("metric-stock-alert-pill");
+  if (metricAlertPill) {
+    metricAlertPill.textContent = `${unread} new fit${unread === 1 ? "" : "s"}`;
+    metricAlertPill.classList.toggle("hidden", unread <= 0);
+  }
+
+  const studioBanner = document.getElementById("studio-stock-alert-banner");
+  if (studioBanner) {
+    studioBanner.classList.toggle("hidden", unread <= 0);
+    if (unread > 0) {
+      document.getElementById("studio-stock-alert-title").textContent = titleText;
+      document.getElementById("studio-stock-alert-subtitle").textContent = subtitleText;
+    }
+  }
+
+  const invBanner = document.getElementById("inventory-stock-alert-banner");
+  if (invBanner) {
+    invBanner.classList.toggle("hidden", unread <= 0);
+    if (unread > 0) {
+      document.getElementById("inventory-stock-alert-title").textContent =
+        unread === 1 ? "New Exact-Size Match" : `${unread} New Exact-Size Matches`;
+      document.getElementById("inventory-stock-alert-subtitle").textContent = subtitleText;
+    }
+  }
 }
 
 function renderMastheadAndCharter() {
+  const inStockItems = getInStockInventory();
   const matched = getSizeMatchedInventory(state.profile);
-  const total = STARTER_BOUTIQUE_ITEMS.length;
+  const total = inStockItems.length;
   const matchPercent = total > 0 ? Math.round((matched.length / total) * 100) : 0;
   const savedCount = state.closet.length;
 
@@ -1121,12 +2167,14 @@ function renderDailyEdit() {
   document.getElementById("daily-editorial-summary").textContent = rec.editorialSummary;
 
   const grid = document.getElementById("daily-outfits-grid");
+  const dailyImages = resolveOutfitDesignImagesForList(rec.outfits, "", false);
   const cards = rec.outfits.map((outfit, idx) =>
     buildOutfitCardElement(outfit, {
       index: idx,
       total: rec.outfits.length,
       showFeedback: true,
-      dateKey: rec.dateKey
+      dateKey: rec.dateKey,
+      imageSrc: dailyImages[idx]
     })
   );
   grid.replaceChildren(...cards);
@@ -1175,12 +2223,18 @@ function renderComposerResults() {
   document.getElementById("composer-editorial-note").textContent = state.composerResult.editorialSummary;
 
   const list = document.getElementById("composer-outfits-list");
+  const composerImages = resolveOutfitDesignImagesForList(
+    state.composerResult.outfits,
+    state.composerResult.customNote || state.customNote || "",
+    true
+  );
   list.replaceChildren(
     ...state.composerResult.outfits.map((outfit, idx) =>
       buildOutfitCardElement(outfit, {
         index: idx,
         total: state.composerResult.outfits.length,
-        showFeedback: false
+        showFeedback: false,
+        imageSrc: composerImages[idx]
       })
     )
   );
@@ -1190,6 +2244,8 @@ function renderCloset() {
   const outfits = state.closet;
   const favCount = outfits.filter((o) => o.favorite).length;
   document.getElementById("closet-stats-pill").textContent = `${outfits.length} Saved \u2022 ${favCount} Pinned`;
+
+  renderClosetAnalytics(outfits);
 
   const searchInput = document.getElementById("closet-search-input");
   if (searchInput.value !== state.closetSearch) {
@@ -1228,13 +2284,33 @@ function renderCloset() {
     })
   );
 
-  const filtered = outfits.filter((o) => matchesClosetFilter(o, state.closetFilter, state.closetSearch));
-  const hasFilters = state.closetFilter !== "All" || activeTokens.length > 0;
+  // Exact size filter toggle bar
+  const exactSizeBar = document.getElementById("closet-exact-size-bar");
+  const exactSizeCheckbox = document.getElementById("closet-exact-size-toggle");
+  const exactSizeCountEl = document.getElementById("closet-exact-size-count");
+  const exactSizeSummaryEl = document.getElementById("closet-exact-size-summary");
+  const exactMatches = outfits.filter((o) => outfitMatchesExactSizes(o, state.profile)).length;
+
+  if (exactSizeBar && exactSizeCheckbox) {
+    exactSizeBar.classList.toggle("hidden", outfits.length === 0);
+    exactSizeBar.classList.toggle("is-active", state.closetExactSizeOnly);
+    exactSizeCheckbox.checked = Boolean(state.closetExactSizeOnly);
+    exactSizeCountEl.textContent = `${exactMatches}/${outfits.length} fit`;
+    exactSizeSummaryEl.textContent = state.closetExactSizeOnly
+      ? `Strict match active \u2022 ${formatSizeSummary(state.profile)}`
+      : `Isolate looks fitting ${formatSizeSummary(state.profile)}`;
+  }
+
+  const filtered = outfits.filter((o) =>
+    matchesClosetFilter(o, state.closetFilter, state.closetSearch, state.closetExactSizeOnly, state.profile)
+  );
+  const hasFilters = state.closetExactSizeOnly || state.closetFilter !== "All" || activeTokens.length > 0;
   const matchBar = document.getElementById("closet-match-bar");
   matchBar.classList.toggle("hidden", !(hasFilters && outfits.length > 0));
   if (hasFilters) {
-    document.getElementById("closet-match-count").textContent =
-      `Showing ${filtered.length} of ${outfits.length} saved looks`;
+    document.getElementById("closet-match-count").textContent = state.closetExactSizeOnly
+      ? `Showing ${filtered.length} of ${outfits.length} exact-size looks`
+      : `Showing ${filtered.length} of ${outfits.length} saved looks`;
   }
 
   const grid = document.getElementById("closet-grid");
@@ -1244,9 +2320,13 @@ function renderCloset() {
   if (filtered.length === 0) {
     grid.replaceChildren();
     emptyEl.classList.remove("hidden");
-    emptyMsg.textContent = outfits.length === 0
-      ? "Bookmark curated ensembles from Modest Tailor Studio to keep your favorite modest looks and notes ready anytime."
-      : `No saved outfits match "${state.closetSearch.trim() || state.closetFilter}".`;
+    if (outfits.length === 0) {
+      emptyMsg.textContent = "Bookmark curated ensembles from Modest Tailor Studio to keep your favorite modest looks and notes ready anytime.";
+    } else if (state.closetExactSizeOnly && activeTokens.length === 0 && state.closetFilter === "All") {
+      emptyMsg.textContent = `No saved outfits match your exact size requirements (${formatSizeSummary(state.profile)}).`;
+    } else {
+      emptyMsg.textContent = `No saved outfits match "${state.closetSearch.trim() || state.closetFilter}".`;
+    }
     return;
   }
 
@@ -1324,12 +2404,163 @@ function renderCloset() {
   grid.replaceChildren(...cards);
 }
 
+function renderInventory() {
+  const items = state.inventory || [];
+  const inStockItems = items.filter((i) => i.inStock !== false);
+  const exactInStockCount = inStockItems.filter((i) => matchesItemSavedSizes(i, state.profile)).length;
+  const alertedIds = state.stockAlerts?.newItemIds || new Set();
+
+  const statsPill = document.getElementById("inventory-stats-pill");
+  if (statsPill) {
+    statsPill.textContent = `${exactInStockCount}/${inStockItems.length} Exact Size Match`;
+  }
+  const sizeSummary = document.getElementById("inventory-size-summary");
+  if (sizeSummary) {
+    sizeSummary.textContent = `Saved Sizes: ${formatSizeSummary(state.profile)}`;
+  }
+
+  const filterRow = document.getElementById("inventory-filter-chips");
+  if (filterRow) {
+    filterRow.replaceChildren(
+      ...CATALOG.inventoryFilters.map((filter) => {
+        const btn = el("button", `filter-chip ${state.inventoryFilter === filter ? "active" : ""}`, filter);
+        btn.type = "button";
+        btn.addEventListener("click", () => {
+          state.inventoryFilter = filter;
+          renderInventory();
+        });
+        return btn;
+      })
+    );
+  }
+
+  const filtered = items.filter((item) => {
+    if (state.inventoryFilter === "Exact Size Match") {
+      return item.inStock !== false && matchesItemSavedSizes(item, state.profile);
+    }
+    if (state.inventoryFilter === "Ladies" || state.inventoryFilter === "Girls" || state.inventoryFilter === "Teens") {
+      return (item.audience || "").toLowerCase() === state.inventoryFilter.toLowerCase();
+    }
+    return true;
+  });
+
+  const grid = document.getElementById("inventory-grid");
+  const emptyEl = document.getElementById("inventory-empty-state");
+  if (!grid || !emptyEl) return;
+
+  if (filtered.length === 0) {
+    grid.replaceChildren();
+    emptyEl.classList.remove("hidden");
+    return;
+  }
+
+  emptyEl.classList.add("hidden");
+  const cards = filtered.map((item) => {
+    const isInStock = item.inStock !== false;
+    const isExactMatch = isInStock && matchesItemSavedSizes(item, state.profile);
+    const isNewFitAlert = alertedIds.has(item.id);
+    const card = el(
+      "article",
+      `inventory-card${isNewFitAlert ? " is-new-fit" : ""}${!isInStock ? " is-out-of-stock" : ""}`
+    );
+
+    const topRow = el("div", "inventory-card-top");
+    const badges = el("div", "inventory-card-badges");
+    if (isNewFitAlert) {
+      badges.append(el("span", "new-fit-pill", "\u2605 New Fit"));
+    }
+    badges.append(el("span", "pill pill-sage", `${item.audience || "Ladies"} \u2022 ${item.category || "Garment"}`));
+    if (isExactMatch) {
+      badges.append(el("span", "pill pill-brass", "Exact Size Match"));
+    } else if (!isInStock) {
+      badges.append(el("span", "pill pill-rose", "Out of Stock"));
+    }
+    topRow.append(badges, el("span", "inventory-price", `$${Math.round(Number(item.priceUsd) || 0)}`));
+    card.append(topRow);
+
+    card.append(el("h3", "serif-title inventory-card-title", item.name));
+
+    const metaRow = el("div", "inventory-meta-row");
+    metaRow.append(
+      el("span", "tag-chip", item.boutiqueName || "Local Atelier"),
+      el("span", "tag-chip", `Size: ${item.sizeRange || "One Size"}`),
+      el("span", "tag-chip", item.color || "Neutral")
+    );
+    if (item.trendTag) {
+      metaRow.append(el("span", "tag-chip", item.trendTag));
+    }
+    card.append(metaRow);
+
+    if (item.coverageSummary) {
+      card.append(el("div", "coverage-pill", item.coverageSummary));
+    }
+
+    const footer = el("div", "inventory-card-footer");
+    const statusText = el(
+      "span",
+      `small ${isInStock ? "muted" : ""}`,
+      isInStock ? "In Stock locally" : "Restock to trigger size alert"
+    );
+    const actions = el("div", "inventory-card-actions");
+
+    const toggleBtn = el(
+      "button",
+      `btn btn-sm ${isInStock ? "btn-outline" : "btn-primary"}`,
+      isInStock ? "Mark Out of Stock" : "Restock Item"
+    );
+    toggleBtn.type = "button";
+    toggleBtn.addEventListener("click", () => handleToggleInventoryStock(item.id));
+
+    const delBtn = el("button", "btn btn-sm btn-ghost", "Remove");
+    delBtn.type = "button";
+    delBtn.addEventListener("click", () => handleDeleteInventoryItem(item.id));
+
+    actions.append(toggleBtn, delBtn);
+    footer.append(statusText, actions);
+    card.append(footer);
+    return card;
+  });
+
+  grid.replaceChildren(...cards);
+}
+
+function handleToggleInventoryStock(itemId) {
+  let targetItem = null;
+  state.inventory = (state.inventory || []).map((item) => {
+    if (item.id !== itemId) return item;
+    targetItem = { ...item, inStock: item.inStock === false };
+    return targetItem;
+  });
+  saveInventoryToStorage(state.inventory);
+  renderAll();
+  if (targetItem) {
+    if (targetItem.inStock && matchesItemSavedSizes(targetItem, state.profile)) {
+      showToast(`Restocked "${targetItem.name}" \u2014 fits your exact saved sizes!`);
+    } else if (targetItem.inStock) {
+      showToast(`Restocked "${targetItem.name}".`);
+    } else {
+      showToast(`Marked "${targetItem.name}" out of stock.`);
+    }
+  }
+}
+
+function handleDeleteInventoryItem(itemId) {
+  state.inventory = (state.inventory || []).filter((item) => item.id !== itemId);
+  saveInventoryToStorage(state.inventory);
+  renderAll();
+  showToast("Removed item from Boutique Inventory.");
+}
+
 function renderAll() {
+  state.stockAlerts = evaluateExactSizeStockAlerts(state.inventory, state.profile);
+  renderStockAlertIndicators();
   renderMastheadAndCharter();
   renderDailyEdit();
   renderComposerControls();
   renderComposerResults();
+  renderInventory();
   renderCloset();
+  requestAnimationFrame(updateScrollNavState);
 }
 
 /* Closet Actions */
@@ -1479,6 +2710,24 @@ function closeClosetEditModal() {
   document.getElementById("closet-edit-modal").classList.add("hidden");
 }
 
+function openAddInventoryModal() {
+  populateSelect("inv-category-select", CATALOG.garmentCategories, "Top");
+  populateSelect("inv-audience-select", ["Ladies", "Girls", "Teens"], "Ladies");
+  populateSelect("inv-trend-select", CATALOG.trendTags, CATALOG.trendTags[0]);
+  document.getElementById("inv-name-input").value = "";
+  document.getElementById("inv-boutique-input").value = "Atelier Noor";
+  document.getElementById("inv-size-input").value = state.profile.topSize || "M";
+  document.getElementById("inv-price-input").value = "78";
+  document.getElementById("inv-color-input").value = state.profile.favoriteColors?.[0] || "Rosewood";
+  document.getElementById("inv-coverage-input").value =
+    `${state.profile.necklineRule}, ${state.profile.sleeveRule}, opaque lined drape`;
+  document.getElementById("add-inventory-modal").classList.remove("hidden");
+}
+
+function closeAddInventoryModal() {
+  document.getElementById("add-inventory-modal").classList.add("hidden");
+}
+
 /* Shared Deep-Link Banner */
 function hydrateSharedDeepLink() {
   const params = new URLSearchParams(window.location.search);
@@ -1536,6 +2785,7 @@ document.addEventListener("DOMContentLoaded", () => {
   hydrateSharedDeepLink();
 
   document.getElementById("nav-tab-studio").addEventListener("click", () => switchView("studio"));
+  document.getElementById("nav-tab-inventory").addEventListener("click", () => switchView("inventory"));
   document.getElementById("nav-tab-closet").addEventListener("click", () => switchView("closet"));
   document.getElementById("brand-home-link").addEventListener("click", (e) => {
     e.preventDefault();
@@ -1543,9 +2793,57 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   document.getElementById("nav-open-preferences").addEventListener("click", openPreferencesModal);
 
-  document.getElementById("metric-stock-btn").addEventListener("click", openPreferencesModal);
+  document.getElementById("metric-stock-btn").addEventListener("click", () => switchView("inventory"));
   document.getElementById("metric-closet-btn").addEventListener("click", () => switchView("closet"));
   document.getElementById("charter-summary-btn").addEventListener("click", openPreferencesModal);
+
+  document.getElementById("studio-view-stock-alert-btn").addEventListener("click", () => switchView("inventory"));
+  document.getElementById("studio-dismiss-stock-alert-btn").addEventListener("click", acknowledgeExactSizeStockAlerts);
+  document.getElementById("inventory-dismiss-stock-alert-btn").addEventListener("click", acknowledgeExactSizeStockAlerts);
+  document.getElementById("open-add-piece-btn").addEventListener("click", openAddInventoryModal);
+  document.getElementById("inventory-empty-add-btn").addEventListener("click", openAddInventoryModal);
+  document.getElementById("close-add-inv-btn").addEventListener("click", closeAddInventoryModal);
+  document.getElementById("cancel-add-inv-btn").addEventListener("click", closeAddInventoryModal);
+
+  document.getElementById("add-inventory-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = document.getElementById("inv-name-input").value.trim();
+    const boutiqueName = document.getElementById("inv-boutique-input").value.trim() || "Local Atelier";
+    const category = document.getElementById("inv-category-select").value;
+    const audience = document.getElementById("inv-audience-select").value;
+    const sizeRange = document.getElementById("inv-size-input").value.trim();
+    const priceUsd = Math.max(1, Number(document.getElementById("inv-price-input").value) || 75);
+    const color = document.getElementById("inv-color-input").value.trim() || "Rosewood";
+    const trendTag = document.getElementById("inv-trend-select").value;
+    const coverageSummary = document.getElementById("inv-coverage-input").value.trim();
+    if (!name || !sizeRange) return;
+
+    const newItem = {
+      id: `inv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name,
+      category,
+      audience,
+      boutiqueName,
+      priceUsd,
+      color,
+      sizeRange,
+      coverageSummary,
+      trendTag,
+      occasions: ["Everyday Chic", "Work & Studio"],
+      seasons: [state.selectedSeason],
+      inStock: true
+    };
+    state.inventory = [newItem, ...(state.inventory || [])];
+    saveInventoryToStorage(state.inventory);
+    closeAddInventoryModal();
+    renderAll();
+
+    if (matchesItemSavedSizes(newItem, state.profile)) {
+      showToast(`Alert: "${newItem.name}" added and fits your exact saved sizes!`);
+    } else {
+      showToast(`Added "${newItem.name}" to Boutique Inventory.`);
+    }
+  });
 
   document.getElementById("qa-daily-btn").addEventListener("click", () => {
     document.getElementById("daily-edit-section").scrollIntoView({ behavior: "smooth" });
@@ -1602,10 +2900,19 @@ document.addEventListener("DOMContentLoaded", () => {
     state.closetSearch = "";
     renderCloset();
   });
+  document.getElementById("closet-exact-size-toggle").addEventListener("change", (e) => {
+    state.closetExactSizeOnly = Boolean(e.target.checked);
+    renderCloset();
+  });
   document.getElementById("closet-clear-filters-btn").addEventListener("click", () => {
+    state.closetExactSizeOnly = false;
     state.closetFilter = "All";
     state.closetSearch = "";
     renderCloset();
+  });
+  document.getElementById("closet-analytics-toggle-btn").addEventListener("click", () => {
+    state.closetAnalyticsExpanded = !state.closetAnalyticsExpanded;
+    renderClosetAnalytics(state.closet);
   });
 
   // Preferences Modal
@@ -1679,4 +2986,23 @@ document.addEventListener("DOMContentLoaded", () => {
     renderAll();
     showToast("Updated closet look notes.");
   });
+
+  // Floating quick scroll-up / scroll-down controls
+  const scrollUpBtn = document.getElementById("scroll-up-btn");
+  const scrollDownBtn = document.getElementById("scroll-down-btn");
+  if (scrollUpBtn) {
+    scrollUpBtn.addEventListener("click", () => {
+      const step = Math.round(Math.max(window.innerHeight * 0.78, 360));
+      window.scrollBy({ top: -step, behavior: "smooth" });
+    });
+  }
+  if (scrollDownBtn) {
+    scrollDownBtn.addEventListener("click", () => {
+      const step = Math.round(Math.max(window.innerHeight * 0.78, 360));
+      window.scrollBy({ top: step, behavior: "smooth" });
+    });
+  }
+  window.addEventListener("scroll", updateScrollNavState, { passive: true });
+  window.addEventListener("resize", updateScrollNavState, { passive: true });
+  requestAnimationFrame(updateScrollNavState);
 });

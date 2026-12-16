@@ -4,6 +4,8 @@ import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -31,6 +34,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.AlertDialog
@@ -67,15 +71,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.AiGarmentScanResult
 import com.example.data.model.FashionCatalogConstants
 import com.example.data.model.InventoryItem
+import com.example.ui.components.ScrollControlsDock
 import com.example.ui.viewmodel.DataUiState
 import com.example.ui.viewmodel.GarmentScanUiState
+import com.example.util.ExactSizeStockAlertState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -85,6 +93,8 @@ fun BoutiqueInventoryScreen(
     inventoryState: DataUiState<List<InventoryItem>>,
     garmentScanState: GarmentScanUiState,
     defaultDistrict: String,
+    sizeMatchAlertState: ExactSizeStockAlertState = ExactSizeStockAlertState(),
+    onAcknowledgeSizeMatchAlerts: () -> Unit = {},
     onAddItem: (InventoryItem) -> Unit,
     onToggleStock: (itemId: String, inStock: Boolean) -> Unit,
     onDeleteItem: (itemId: String) -> Unit,
@@ -131,13 +141,17 @@ fun BoutiqueInventoryScreen(
         "Teens" to stringResource(R.string.inventory_filter_teens)
     )
 
+    val listState = rememberLazyListState()
+
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 680.dp)
-                .align(Alignment.TopCenter),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 96.dp),
+                .align(Alignment.TopCenter)
+                .testTag("inventory_lazy_list"),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 180.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
@@ -152,6 +166,76 @@ fun BoutiqueInventoryScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+
+            if (sizeMatchAlertState.unreadCount > 0) {
+                item {
+                    val alertHeadline = if (sizeMatchAlertState.unreadCount == 1) {
+                        stringResource(R.string.stock_alert_banner_title_one)
+                    } else {
+                        stringResource(R.string.stock_alert_banner_title_many, sizeMatchAlertState.unreadCount)
+                    }
+                    val namesSummary = sizeMatchAlertState.newMatchingItems.take(3).joinToString(" • ") {
+                        "${it.name} (${it.sizeRange})"
+                    } + if (sizeMatchAlertState.newMatchingItems.size > 3) {
+                        " +${sizeMatchAlertState.newMatchingItems.size - 3} more"
+                    } else {
+                        ""
+                    }
+                    AnimatedVisibility(visible = true) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.42f)),
+                            shape = MaterialTheme.shapes.large,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("inventory_exact_size_alert_banner")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.error,
+                                    shape = CircleShape,
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.NotificationsActive,
+                                            contentDescription = stringResource(R.string.cd_stock_alert_bell),
+                                            tint = MaterialTheme.colorScheme.onError,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = alertHeadline,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                    Text(
+                                        text = namesSummary,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.88f),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = onAcknowledgeSizeMatchAlerts,
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .testTag("dismiss_stock_alert_button")
+                                ) {
+                                    Text(stringResource(R.string.stock_alert_dismiss_cta))
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -349,6 +433,7 @@ fun BoutiqueInventoryScreen(
                         items(filteredItems, key = { it.id }) { item ->
                             InventoryGarmentCard(
                                 item = item,
+                                isNewExactSizeMatch = item.id in sizeMatchAlertState.newItemIds,
                                 onToggleStock = { checked -> onToggleStock(item.id, checked) },
                                 onDelete = { onDeleteItem(item.id) }
                             )
@@ -357,6 +442,13 @@ fun BoutiqueInventoryScreen(
                 }
             }
         }
+
+        ScrollControlsDock(
+            listState = listState,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 20.dp, bottom = 88.dp)
+        )
 
         FloatingActionButton(
             onClick = {
@@ -460,6 +552,7 @@ private fun DepartmentBannerCard(
 @Composable
 private fun InventoryGarmentCard(
     item: InventoryItem,
+    isNewExactSizeMatch: Boolean = false,
     onToggleStock: (Boolean) -> Unit,
     onDelete: () -> Unit
 ) {
@@ -467,7 +560,12 @@ private fun InventoryGarmentCard(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = if (isNewExactSizeMatch) {
+            BorderStroke(1.5.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.65f))
+        } else {
+            null
+        },
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isNewExactSizeMatch) 4.dp else 2.dp),
         shape = MaterialTheme.shapes.large,
         modifier = Modifier
             .fillMaxWidth()
@@ -482,7 +580,10 @@ private fun InventoryGarmentCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Surface(
                         color = MaterialTheme.colorScheme.primaryContainer,
                         shape = CircleShape
@@ -504,6 +605,20 @@ private fun InventoryGarmentCard(
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
+                    }
+                    if (isNewExactSizeMatch) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.error,
+                            shape = CircleShape,
+                            modifier = Modifier.testTag("new_fit_badge_${item.id}")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.stock_alert_new_fit_pill),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onError,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 }
                 Text(

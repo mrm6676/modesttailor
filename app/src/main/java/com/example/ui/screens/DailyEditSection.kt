@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,11 +56,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.AiCuratedOutfit
@@ -259,6 +262,10 @@ internal fun DailyPersonalizedEditSection(
                     }
 
                     if (outfits.isNotEmpty()) {
+                        val resolvedDailyImages = OutfitDesignArtworkHelper.resolveOutfitImagesForList(
+                            outfits = outfits,
+                            preferBespokeNonSample = false
+                        )
                         HorizontalPager(
                             state = pagerState,
                             contentPadding = PaddingValues(
@@ -281,6 +288,9 @@ internal fun DailyPersonalizedEditSection(
                                 index = index,
                                 totalCount = outfits.size,
                                 outfit = outfit,
+                                designImageRes = resolvedDailyImages.getOrElse(index) {
+                                    OutfitDesignArtworkHelper.resolveOutfitImage(outfit)
+                                },
                                 alreadySaved = alreadySaved,
                                 isSaving = isSaving,
                                 isSharing = isSharing,
@@ -335,6 +345,7 @@ private fun DailyLookbookPagerCard(
     index: Int,
     totalCount: Int,
     outfit: AiCuratedOutfit,
+    @androidx.annotation.DrawableRes designImageRes: Int,
     alreadySaved: Boolean,
     isSaving: Boolean,
     isSharing: Boolean,
@@ -345,19 +356,37 @@ private fun DailyLookbookPagerCard(
     onFeedback: (FeedbackVote) -> Unit,
     onNavigateToCloset: () -> Unit
 ) {
+    val hoverState = rememberStudioCardHoverState(
+        restElevation = 2.dp,
+        hoveredElevation = 10.dp,
+        hoveredScale = 1.018f,
+        hoveredImageScale = 1.045f
+    )
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (hoverState.isHovered) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+            }
+        ),
+        shadowElevation = hoverState.elevation,
         shape = MaterialTheme.shapes.large,
         modifier = Modifier
             .fillMaxWidth()
+            .hoverable(hoverState.interactionSource)
+            .graphicsLayer {
+                scaleX = hoverState.scale
+                scaleY = hoverState.scale
+            }
             .testTag("daily_outfit_card_$index")
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            val designImageRes = OutfitDesignArtworkHelper.resolveOutfitImage(outfit)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -368,7 +397,13 @@ private fun DailyLookbookPagerCard(
                     painter = painterResource(id = designImageRes),
                     contentDescription = "${outfit.title} — ${stringResource(R.string.cd_outfit_design_preview)}",
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxWidth().height(190.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(190.dp)
+                        .graphicsLayer {
+                            scaleX = hoverState.imageScale
+                            scaleY = hoverState.imageScale
+                        }
                 )
                 Box(
                     modifier = Modifier
@@ -383,20 +418,24 @@ private fun DailyLookbookPagerCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
                         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.94f),
-                        shape = CircleShape
+                        shape = CircleShape,
+                        modifier = Modifier.weight(1f, fill = false)
                     ) {
                         Text(
                             text = outfit.audience,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
+                    Spacer(modifier = Modifier.weight(1f, fill = true))
                     Surface(
                         color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.94f),
                         shape = CircleShape

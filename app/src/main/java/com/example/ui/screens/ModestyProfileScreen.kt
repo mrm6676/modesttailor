@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -56,6 +57,7 @@ import com.example.R
 import com.example.data.model.FashionCatalogConstants
 import com.example.data.model.InventoryItem
 import com.example.data.model.StyleProfile
+import com.example.ui.components.ScrollControlsDock
 import com.example.ui.viewmodel.DataUiState
 import com.example.util.SizeMatchingHelper
 
@@ -182,11 +184,13 @@ fun ModestyProfileScreen(
             }
 
             is DataUiState.Success -> {
+                val listState = rememberLazyListState()
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 680.dp),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                    contentPadding = PaddingValues(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 124.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     item {
@@ -622,6 +626,13 @@ fun ModestyProfileScreen(
                         }
                     }
                 }
+
+                ScrollControlsDock(
+                    listState = listState,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(16.dp)
+                )
             }
         }
     }

@@ -289,11 +289,13 @@ class TailorAiService {
             appendLine(inventoryPromptBlock)
             appendLine()
             appendLine("INSTRUCTIONS:")
-            appendLine("1. Prioritize pairing real in-stock pieces from the SIZE-MATCHED inventory list above, quoting their exact garment names, boutique sources, and confirming the piece fits the client's saved sizes (${profile.formattedSizeSummary()}). Do NOT recommend out-of-size local pieces.")
-            appendLine("2. If any piece needs a modest layer (e.g. a high-neck slip, opaque undershirt, cardigan, or leggings for girls' comfort), explicitly include that layering guidance so the outfit 100% satisfies the user's Neckline, Sleeve, Hemline, and Fit guidelines.")
-            appendLine("3. For 'Girls' or 'Ladies & Girls', ensure movement-friendly breathable fabrics, age-appropriate silhouettes, and contemporary playful polish.")
+            appendLine("1. Treat the local inventory above as helpful anchors, NOT a closed limit—compose fresh bespoke modest ensembles that go beyond the starter samples, weaving in new colors, fabrics, and silhouettes from the Client's Special Request (${customRequest.ifBlank { "Season & Occasion mood" }}), Saved Palette (${profile.favoriteColors.joinToString(", ")}), and Season ($season).")
+            appendLine("2. Whenever pairing any in-stock local piece from the SIZE-MATCHED inventory list above, quote its exact garment name and boutique source and confirm it fits (${profile.formattedSizeSummary()}). Do NOT recommend out-of-size local pieces; for newly envisioned bespoke pieces inspired by the client's note, specify tailored size tags matching (${profile.formattedSizeSummary()}) and suggest which local boutique aesthetic pairs with it.")
+            appendLine("3. Give each of the 3 curated outfits a distinct palette, fabric direction, and headline title so each look feels visually unique (e.g., camel wool tailoring, monochrome silk ivory linen, dusty mauve pleats, champagne celebration embroidery, cozy winter knitwear, or pastel tiered cotton).")
+            appendLine("4. If any piece needs a modest layer (e.g. a high-neck slip, opaque undershirt, cardigan, or leggings for girls' comfort), explicitly include that layering guidance so the outfit 100% satisfies the user's Neckline, Sleeve, Hemline, and Fit guidelines.")
+            appendLine("5. For 'Girls' or 'Ladies & Girls', ensure movement-friendly breathable fabrics, age-appropriate silhouettes, and contemporary playful polish.")
             if (feedbackBlock.isNotBlank()) {
-                appendLine("4. Respect the User Feedback Learning Signals above: prioritize silhouettes, fabrics, and combinations similar to liked (Thumbs Up) looks and steer away from disliked (Thumbs Down) pairings.")
+                appendLine("6. Respect the User Feedback Learning Signals above: prioritize silhouettes, fabrics, and combinations similar to liked (Thumbs Up) looks and steer away from disliked (Thumbs Down) pairings.")
             }
         }
 

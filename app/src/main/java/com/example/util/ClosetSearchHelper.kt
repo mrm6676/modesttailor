@@ -1,6 +1,9 @@
 package com.example.util
 
+import com.example.data.model.InventoryItem
 import com.example.data.model.SavedOutfit
+import com.example.data.model.StyleProfile
+import com.example.util.SizeMatchingHelper.matchesExactSizes
 
 object ClosetSearchHelper {
 
@@ -113,8 +116,14 @@ object ClosetSearchHelper {
 
     fun SavedOutfit.matchesClosetFilter(
         selectedAudienceFilter: String,
-        searchQuery: String
+        searchQuery: String,
+        exactSizeOnly: Boolean = false,
+        styleProfile: StyleProfile? = null,
+        inventory: List<InventoryItem> = emptyList()
     ): Boolean {
+        if (exactSizeOnly && styleProfile != null && !matchesExactSizes(styleProfile, inventory)) {
+            return false
+        }
         val matchesChip = when (selectedAudienceFilter) {
             "Favorites" -> favorite
             "Ladies" -> audience.contains("Ladies", ignoreCase = true)

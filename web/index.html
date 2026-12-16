@@ -31,6 +31,9 @@
         <button type="button" class="nav-tab active" data-view="studio" id="nav-tab-studio">
           Tailor Studio
         </button>
+        <button type="button" class="nav-tab" data-view="inventory" id="nav-tab-inventory">
+          Boutique Stock <span class="nav-badge nav-badge-alert hidden" id="nav-stock-alert-badge" aria-live="polite">0</span>
+        </button>
         <button type="button" class="nav-tab" data-view="closet" id="nav-tab-closet">
           My Closet <span class="nav-badge" id="nav-closet-badge">0</span>
         </button>
@@ -89,7 +92,10 @@
           <button type="button" class="metric-pill metric-pill-sage" id="metric-stock-btn">
             <div class="metric-pill-top">
               <span class="metric-pill-label">Local Boutique Stock</span>
-              <span class="metric-percent-badge" id="metric-match-percent">0%</span>
+              <span class="metric-pill-badges">
+                <span class="stock-alert-pill hidden" id="metric-stock-alert-pill" aria-live="polite"></span>
+                <span class="metric-percent-badge" id="metric-match-percent">0%</span>
+              </span>
             </div>
             <strong class="metric-pill-value" id="metric-size-match">0/0 fit &amp; coverage</strong>
             <div
@@ -108,6 +114,24 @@
             <span class="metric-pill-label">My Closet</span>
             <strong class="metric-pill-value" id="metric-closet-count">0 curated</strong>
           </button>
+        </div>
+
+        <div id="studio-stock-alert-banner" class="stock-alert-banner hidden" role="status" aria-live="polite">
+          <div class="stock-alert-banner-left">
+            <span class="stock-alert-bell" aria-hidden="true">&#128276;</span>
+            <div class="stock-alert-banner-copy">
+              <strong id="studio-stock-alert-title">New boutique items match your exact sizes</strong>
+              <small id="studio-stock-alert-subtitle" class="muted"></small>
+            </div>
+          </div>
+          <div class="stock-alert-banner-actions">
+            <button type="button" class="btn btn-sm btn-primary" id="studio-view-stock-alert-btn">
+              View Stock
+            </button>
+            <button type="button" class="btn btn-sm btn-ghost" id="studio-dismiss-stock-alert-btn">
+              Mark Seen
+            </button>
+          </div>
         </div>
       </div>
 
@@ -286,6 +310,23 @@
           </button>
         </div>
 
+        <label class="closet-size-toggle-bar" id="closet-exact-size-bar" for="closet-exact-size-toggle">
+          <span class="closet-size-toggle-left">
+            <span class="closet-size-icon" aria-hidden="true">&#128207;</span>
+            <span class="closet-size-copy">
+              <span class="closet-size-title-row">
+                <strong>Exact Size Match</strong>
+                <span class="pill pill-sage" id="closet-exact-size-count">0/0 fit</span>
+              </span>
+              <small id="closet-exact-size-summary" class="muted"></small>
+            </span>
+          </span>
+          <span class="switch-control">
+            <input type="checkbox" id="closet-exact-size-toggle" />
+            <span class="switch-slider" aria-hidden="true"></span>
+          </span>
+        </label>
+
         <div class="chip-row" id="closet-tag-chips" aria-label="Filter by style tags"></div>
         <div class="chip-row" id="closet-audience-chips" aria-label="Filter by audience or favorites"></div>
       </div>
@@ -297,6 +338,31 @@
         </button>
       </div>
 
+      <section
+        id="closet-analytics-panel"
+        class="surface-panel closet-analytics-panel hidden"
+        aria-label="Wardrobe Breakdown Charts"
+      >
+        <div class="closet-analytics-head">
+          <div class="closet-analytics-title-wrap">
+            <span class="closet-analytics-icon" aria-hidden="true">&#9685;</span>
+            <div>
+              <h2 class="closet-analytics-title">Wardrobe Breakdown</h2>
+              <p class="small muted" id="closet-analytics-summary">Color palette &amp; boutique favorites</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="btn btn-sm btn-ghost"
+            id="closet-analytics-toggle-btn"
+            aria-expanded="true"
+          >
+            Hide Charts
+          </button>
+        </div>
+        <div id="recharts-closet-root" class="recharts-closet-wrap"></div>
+      </section>
+
       <div id="closet-grid" class="closet-grid"></div>
 
       <div id="closet-empty-state" class="surface-panel empty-state hidden">
@@ -307,6 +373,61 @@
         <div class="hero-actions" style="justify-content: center; margin-top: 12px;">
           <button type="button" class="btn btn-primary" id="closet-empty-cta">
             Explore Modest Tailor Studio
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: LOCAL BOUTIQUE STOCK -->
+    <section id="view-inventory" class="inventory-view hidden" aria-label="Local Boutique Stock">
+      <div class="closet-header">
+        <div>
+          <p class="eyebrow">LOCAL BOUTIQUE STOCK</p>
+          <h1 class="page-title serif-title">Boutique Inventory</h1>
+          <p class="muted small" id="inventory-subtitle">
+            Browse local pieces, add new boutique arrivals, or restock items to check exact-size fit alerts.
+          </p>
+        </div>
+        <div class="closet-header-right">
+          <span class="pill pill-sage" id="inventory-stats-pill">0/0 Exact Size Match</span>
+          <button type="button" class="btn btn-sm btn-primary" id="open-add-piece-btn">
+            + Add Boutique Piece
+          </button>
+        </div>
+      </div>
+
+      <div id="inventory-stock-alert-banner" class="stock-alert-banner hidden" role="status" aria-live="polite">
+        <div class="stock-alert-banner-left">
+          <span class="stock-alert-bell" aria-hidden="true">&#128276;</span>
+          <div class="stock-alert-banner-copy">
+            <strong id="inventory-stock-alert-title">New Exact-Size Match</strong>
+            <small id="inventory-stock-alert-subtitle" class="muted"></small>
+          </div>
+        </div>
+        <div class="stock-alert-banner-actions">
+          <button type="button" class="btn btn-sm btn-outline" id="inventory-dismiss-stock-alert-btn">
+            Mark All Seen
+          </button>
+        </div>
+      </div>
+
+      <div class="closet-controls surface-panel">
+        <div class="inventory-controls-top">
+          <div class="chip-row" id="inventory-filter-chips" aria-label="Filter boutique inventory"></div>
+          <span class="small muted" id="inventory-size-summary"></span>
+        </div>
+      </div>
+
+      <div id="inventory-grid" class="inventory-grid"></div>
+
+      <div id="inventory-empty-state" class="surface-panel empty-state hidden">
+        <h2 class="serif-title">No Matching Boutique Stock</h2>
+        <p class="muted" id="inventory-empty-message">
+          Add a new boutique garment or switch your filter to view all local inventory items.
+        </p>
+        <div class="hero-actions" style="justify-content: center; margin-top: 12px;">
+          <button type="button" class="btn btn-primary" id="inventory-empty-add-btn">
+            + Add Boutique Piece
           </button>
         </div>
       </div>
@@ -463,8 +584,90 @@
     </div>
   </div>
 
+  <!-- MODAL: ADD LOCAL BOUTIQUE PIECE -->
+  <div id="add-inventory-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="add-inv-modal-title">
+    <div class="modal-card modal-card-lg">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">NEW ARRIVAL</p>
+          <h2 id="add-inv-modal-title" class="serif-title">Add Boutique Piece</h2>
+        </div>
+        <button type="button" class="icon-close-btn" id="close-add-inv-btn" aria-label="Close add piece dialog">&times;</button>
+      </div>
+      <form id="add-inventory-form" class="modal-body-scroll">
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="inv-name-input">Garment Name</label>
+            <input id="inv-name-input" type="text" class="text-input" placeholder="e.g., Sage Pleated Maxi Skirt" required />
+          </div>
+          <div class="form-field">
+            <label for="inv-boutique-input">Boutique Name</label>
+            <input id="inv-boutique-input" type="text" class="text-input" placeholder="e.g., Atelier Noor" required />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="inv-category-select">Category</label>
+            <select id="inv-category-select" class="text-input"></select>
+          </div>
+          <div class="form-field">
+            <label for="inv-audience-select">Audience</label>
+            <select id="inv-audience-select" class="text-input"></select>
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="inv-size-input">Size Range</label>
+            <input id="inv-size-input" type="text" class="text-input" placeholder="e.g., S - L, 52 - 56 Length, Girls 10-12" required />
+          </div>
+          <div class="form-field">
+            <label for="inv-price-input">Price (USD)</label>
+            <input id="inv-price-input" type="number" min="1" step="1" class="text-input" value="78" required />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="inv-color-input">Primary Color</label>
+            <input id="inv-color-input" type="text" class="text-input" placeholder="e.g., Sage Olive" required />
+          </div>
+          <div class="form-field">
+            <label for="inv-trend-select">Modest Trend Tag</label>
+            <select id="inv-trend-select" class="text-input"></select>
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="inv-coverage-input">Coverage Details</label>
+          <textarea id="inv-coverage-input" rows="2" class="text-input" placeholder="High collar neckline, full wrist sleeves, opaque maxi lining..." required></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="cancel-add-inv-btn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Add to Local Stock</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Toast feedback -->
   <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
+
+  <!-- Floating Quick Scroll Controls -->
+  <div id="scroll-nav-dock" class="scroll-nav-dock hidden" role="group" aria-label="Quick page scroll controls">
+    <button
+      type="button"
+      id="scroll-up-btn"
+      class="scroll-nav-btn"
+      aria-label="Scroll up"
+      title="Scroll up"
+    >&#8593;</button>
+    <span class="scroll-nav-divider" aria-hidden="true"></span>
+    <button
+      type="button"
+      id="scroll-down-btn"
+      class="scroll-nav-btn"
+      aria-label="Scroll down"
+      title="Scroll down"
+    >&#8595;</button>
+  </div>
 
   <footer class="footer">
     <div class="container footer-inner">
@@ -473,6 +676,11 @@
     </div>
   </footer>
 
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/prop-types@15.8.1/prop-types.min.js"></script>
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/react-is@18.3.1/umd/react-is.production.min.js"></script>
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/recharts@2.12.7/umd/Recharts.min.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

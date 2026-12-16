@@ -91,6 +91,13 @@
     <string name="inventory_filter_ladies">Ladies</string>
     <string name="inventory_filter_girls">Girls</string>
     <string name="inventory_filter_teens">Teens</string>
+    <string name="stock_alert_badge_label">%1$d NEW</string>
+    <string name="stock_alert_new_fit_pill">New Fit</string>
+    <string name="stock_alert_banner_title_one">1 New Exact-Size Match in Local Stock</string>
+    <string name="stock_alert_banner_title_many">%1$d New Exact-Size Matches in Local Stock</string>
+    <string name="stock_alert_view_cta">View Stock</string>
+    <string name="stock_alert_dismiss_cta">Mark Seen</string>
+    <string name="cd_stock_alert_bell">New boutique stock matching your exact sizes</string>
 
     <!-- My Closet Screen -->
     <string name="lookbook_title">My Closet</string>
@@ -104,6 +111,16 @@
     <string name="closet_search_placeholder">Search by tag (summer, formal, work) or piece…</string>
     <string name="closet_quick_tags_label">Quick Style Tags</string>
     <string name="closet_clear_filters">Clear Filters</string>
+    <string name="closet_exact_size_title">Exact Size Match</string>
+    <string name="closet_exact_size_off_hint">Isolate looks fitting %1$s</string>
+    <string name="closet_exact_size_on_hint">Strict match active • %1$s</string>
+    <string name="closet_exact_size_count">%1$d/%2$d fit</string>
+    <string name="closet_no_matches_size">No saved outfits match your exact size requirements (%1$s).</string>
+    <string name="closet_analytics_title">Wardrobe Breakdown</string>
+    <string name="closet_analytics_colors_title">Color Distribution</string>
+    <string name="closet_analytics_boutiques_title">Favorite Boutique Breakdown</string>
+    <string name="closet_analytics_legend_fav">Pinned Favorite</string>
+    <string name="closet_analytics_legend_saved">Saved</string>
 
     <!-- Style & Modesty Multi-Step Form Screen -->
     <string name="profile_title">Style &amp; Coverage Wizard</string>
@@ -154,4 +171,6 @@
     <string name="cd_delete_item">Delete item</string>
     <string name="cd_sign_out">Sign out of account</string>
     <string name="cd_outfit_design_preview">Generated modest outfit design preview</string>
+    <string name="cd_scroll_up">Scroll up</string>
+    <string name="cd_scroll_down">Scroll down</string>
 </resources>

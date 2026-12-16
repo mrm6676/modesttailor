@@ -1,6 +1,8 @@
 package com.example.util
 
+import com.example.data.model.FashionCatalogConstants
 import com.example.data.model.InventoryItem
+import com.example.data.model.SavedOutfit
 import com.example.data.model.StyleProfile
 
 data class SizeFilteredInventory(
@@ -297,4 +299,223 @@ object SizeMatchingHelper {
         }
         return emptySet()
     }
+
+    private val EXPLICIT_LENGTH_RANGE_REGEX = Regex(
+        """(?i)\b(50|52|54|56|58|60)\s*[-–—]\s*(50|52|54|56|58|60)\s*(?:"|in(?:ch(?:es)?)?|length)\b"""
+    )
+    private val EXPLICIT_LENGTH_SINGLE_REGEX = Regex(
+        """(?i)(?:\blength\s*:?\s*(50|52|54|56|58|60)\b|\b(50|52|54|56|58|60)\s*(?:"|inches\b|inch\b|in\.?\b|\s*length\b))"""
+    )
+    private val EXPLICIT_GIRLS_SIZE_REGEX = Regex(
+        """(?i)\bgirls\s+(\d+(?:\s*[-–—]\s*\d+)?)\b"""
+    )
+    private val EXPLICIT_TEENS_SIZE_REGEX = Regex(
+        """(?i)\bteens\s+(XXS|XS|S|M|L|XL|XXL|\d+(?:\s*[-–—]\s*\d+)?)\b"""
+    )
+    private val PAREN_CONTENT_REGEX = Regex("""\(([^)]+)\)""")
+    private val EXPLICIT_LETTER_CLAUSE_REGEX = Regex(
+        """(?i)(?:^|[\s,/;])((?:Plus\s*)?(?:XXS|XS|S|M|L|XL|XXL|2XL|3XL|1X|2X|3X)(?:\s*[-–—]\s*(?:XXS|XS|S|M|L|XL|XXL|2XL|3XL|1X|2X|3X))?)(?:\s+(top|blouse|shirt|tunic|outerwear|coat|trench|cardigan|jacket|skirt|bottom|trouser|pants|dress|abaya|kaftan|co-ord|set))?(?=$|[\s,/;])"""
+    )
+    private val STOP_PIECE_WORDS = setOf("set", "and", "with", "the", "for", "open", "long", "trim", "trimmed")
+
+    fun SavedOutfit.matchesExactSizes(
+        profile: StyleProfile,
+        inventory: List<InventoryItem> = emptyList()
+    ): Boolean {
+        val outfitAudience = audience.trim()
+        val profileAudience = profile.audience.trim()
+        val girlsPref = profile.girlsSize.trim()
+        val hasYouthPref = girlsPref.isNotBlank() && !girlsPref.equals("Not Needed", ignoreCase = true)
+
+        // 1. Audience compatibility against profile's configured size scopes
+        if (outfitAudience.equals("Girls", ignoreCase = true)) {
+            if (!hasYouthPref || girlsPref.startsWith("Teens", ignoreCase = true)) {
+                return false
+            }
+        } else if (outfitAudience.equals("Teens", ignoreCase = true)) {
+            if (!hasYouthPref && profileAudience.equals("Ladies", ignoreCase = true)) {
+                return false
+            }
+            if (profileAudience.equals("Girls", ignoreCase = true) &&
+                !girlsPref.startsWith("Teens", ignoreCase = true)
+            ) {
+                return false
+            }
+        } else if (outfitAudience.equals("Ladies", ignoreCase = true)) {
+            if (profileAudience.equals("Girls", ignoreCase = true)) {
+                return false
+            }
+        }
+
+        // 2. Build reference catalog (live user inventory takes precedence over starter defaults)
+        val referenceCatalog = (inventory + FashionCatalogConstants.starterBoutiqueItems("ref", profile.cityOrArea))
+            .distinctBy { it.name.trim().lowercase() }
+
+        // 3. Evaluate explicit size tags in matched pieces & coverage verification
+        val textsToInspect = buildList {
+            matchedPieces.forEach { add(it to it) }
+            if (coverageVerification.isNotBlank()) add(coverageVerification to "")
+        }
+
+        for ((rawText, pieceContext) in textsToInspect) {
+            if (!matchesExplicitLengths(rawText, profile)) return false
+            if (!matchesExplicitYouthTags(rawText, profile, hasYouthPref)) return false
+            if (!matchesExplicitLadiesParenTags(rawText, pieceContext, profile, referenceCatalog)) return false
+        }
+
+        // 4. Evaluate each paired piece against catalog/inventory size ranges
+        for (piece in matchedPieces) {
+            val matchedItem = findMatchingInventoryItem(piece, referenceCatalog)
+            if (matchedItem != null && !matchedItem.matchesSavedSizes(profile)) {
+                return false
+            }
+        }
+
+        return true
+    }
+
+    private fun matchesExplicitLengths(text: String, profile: StyleProfile): Boolean {
+        val rangeMatches = EXPLICIT_LENGTH_RANGE_REGEX.findAll(text).toList()
+        for (match in rangeMatches) {
+            val rangeToken = "${match.groupValues[1]} - ${match.groupValues[2]}"
+            if (!matchesAbayaLength(rangeToken, profile.dressAbayaLength)) {
+                return false
+            }
+        }
+        val stripped = EXPLICIT_LENGTH_RANGE_REGEX.replace(text, " ")
+        for (match in EXPLICIT_LENGTH_SINGLE_REGEX.findAll(stripped)) {
+            val len = match.groupValues[1].ifBlank { match.groupValues[2] }
+            if (len.isNotBlank() && !matchesAbayaLength(len, profile.dressAbayaLength)) {
+                return false
+            }
+        }
+        return true
+    }
+
+    private fun matchesExplicitYouthTags(
+        text: String,
+        profile: StyleProfile,
+        hasYouthPref: Boolean
+    ): Boolean {
+        val girlsPref = profile.girlsSize.trim()
+        for (match in EXPLICIT_GIRLS_SIZE_REGEX.findAll(text)) {
+            if (!hasYouthPref || girlsPref.startsWith("Teens", ignoreCase = true)) {
+                return false
+            }
+            if (!matchesYouthSize(match.value, girlsPref)) {
+                return false
+            }
+        }
+        for (match in EXPLICIT_TEENS_SIZE_REGEX.findAll(text)) {
+            val sizeToken = match.groupValues[1]
+            val ok = when {
+                girlsPref.startsWith("Teens", ignoreCase = true) -> matchesTeensSize(sizeToken, girlsPref)
+                profile.audience.equals("Teens", ignoreCase = true) ->
+                    matchesLadiesSize(sizeToken, profile.topSize) || matchesLadiesSize(sizeToken, profile.bottomSize)
+                profile.audience.contains("Girls", ignoreCase = true) && hasYouthPref ->
+                    matchesYouthSize(sizeToken, girlsPref)
+                else -> false
+            }
+            if (!ok) return false
+        }
+        return true
+    }
+
+    private fun matchesExplicitLadiesParenTags(
+        rawText: String,
+        pieceContext: String,
+        profile: StyleProfile,
+        catalog: List<InventoryItem>
+    ): Boolean {
+        val parens = PAREN_CONTENT_REGEX.findAll(rawText).map { it.groupValues[1] }.toList()
+        for (inner in parens) {
+            // Skip dimension/youth tags already handled separately
+            val lowerInner = inner.lowercase()
+            if (lowerInner.contains("cm") || lowerInner.contains("one size") || lowerInner.contains("girls")) {
+                continue
+            }
+            val cleanedInner = EXPLICIT_TEENS_SIZE_REGEX.replace(inner, " ")
+            for (clause in EXPLICIT_LETTER_CLAUSE_REGEX.findAll(cleanedInner)) {
+                val sizeExpr = clause.groupValues[1].trim()
+                if (sizeExpr.isBlank()) continue
+                val roleHint = (clause.groupValues[2].ifBlank { pieceContext }).lowercase()
+                val matches = evaluateLadiesSizeForHint(sizeExpr, roleHint, profile, catalog)
+                if (!matches) return false
+            }
+        }
+        return true
+    }
+
+    private fun evaluateLadiesSizeForHint(
+        sizeExpr: String,
+        roleHint: String,
+        profile: StyleProfile,
+        catalog: List<InventoryItem>
+    ): Boolean {
+        if (roleHint.contains("skirt") || roleHint.contains("bottom") ||
+            roleHint.contains("trouser") || roleHint.contains("pant")
+        ) {
+            return matchesLadiesSize(sizeExpr, profile.bottomSize)
+        }
+        if (roleHint.contains("blouse") || roleHint.contains("top") ||
+            roleHint.contains("shirt") || roleHint.contains("tunic") ||
+            roleHint.contains("coat") || roleHint.contains("trench") ||
+            roleHint.contains("cardigan") || roleHint.contains("jacket") ||
+            roleHint.contains("outerwear")
+        ) {
+            return matchesLadiesSize(sizeExpr, profile.topSize)
+        }
+        val matchedItem = if (roleHint.isNotBlank()) findMatchingInventoryItem(roleHint, catalog) else null
+        return when (matchedItem?.category?.trim()) {
+            "Bottom" -> matchesLadiesSize(sizeExpr, profile.bottomSize)
+            "Top", "Outerwear" -> matchesLadiesSize(sizeExpr, profile.topSize)
+            else -> matchesLadiesSize(sizeExpr, profile.topSize) || matchesLadiesSize(sizeExpr, profile.bottomSize)
+        }
+    }
+
+    internal fun findMatchingInventoryItem(
+        rawPiece: String,
+        catalog: List<InventoryItem>
+    ): InventoryItem? {
+        val cleanPiece = PAREN_CONTENT_REGEX.replace(rawPiece, " ")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+        if (cleanPiece.isBlank()) return null
+        val lowerPiece = cleanPiece.lowercase()
+
+        catalog.firstOrNull { it.name.trim().equals(cleanPiece, ignoreCase = true) }?.let { return it }
+
+        catalog.firstOrNull { item ->
+            val lowerItem = item.name.trim().lowercase()
+            lowerItem.isNotBlank() &&
+                minOf(lowerItem.length, lowerPiece.length) >= 8 &&
+                (lowerItem.contains(lowerPiece) || lowerPiece.contains(lowerItem))
+        }?.let { return it }
+
+        val pieceTokens = tokenizeForMatch(cleanPiece)
+        if (pieceTokens.size < 2) return null
+
+        var bestItem: InventoryItem? = null
+        var bestScore = 0
+        for (item in catalog) {
+            val itemTokens = tokenizeForMatch(item.name)
+            val overlap = pieceTokens.count { it in itemTokens }
+            val minNeeded = if (pieceTokens.size <= 2) 2 else 3
+            val ratio = overlap.toDouble() / pieceTokens.size.toDouble()
+            if (overlap >= minNeeded && ratio >= 0.65 && overlap > bestScore) {
+                bestScore = overlap
+                bestItem = item
+            }
+        }
+        return bestItem
+    }
+
+    private fun tokenizeForMatch(input: String): Set<String> {
+        return input.lowercase()
+            .replace("'", "")
+            .split(Regex("""[^a-z0-9]+"""))
+            .filter { it.length >= 3 && it !in STOP_PIECE_WORDS }
+            .toSet()
+    }
 }
+

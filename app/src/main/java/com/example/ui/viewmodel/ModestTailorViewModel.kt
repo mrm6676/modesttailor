@@ -18,6 +18,10 @@ import com.example.data.model.StyleProfile
 import com.example.data.model.outfitFeedbackDocId
 import com.example.data.model.preferenceFingerprint
 import com.example.data.repository.ModestStyleRepository
+import com.example.util.ExactSizeStockAlertState
+import com.example.util.ExactSizeStockAlertTracker
+import com.example.util.InMemoryStockAlertStore
+import com.example.util.StockAlertStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
@@ -73,9 +77,11 @@ class ModestTailorViewModel(
     private val initialAudience: String = "Ladies & Girls",
     private val initialHijabFriendly: Boolean = true,
     private val dailyOutfitCache: DailyOutfitCache? = null,
-    private val initialProfileDraft: StyleProfile? = null
+    private val initialProfileDraft: StyleProfile? = null,
+    stockAlertStore: StockAlertStore = InMemoryStockAlertStore()
 ) : ViewModel() {
 
+    private val stockAlertTracker = ExactSizeStockAlertTracker(stockAlertStore)
     private var profileBootstrapped = false
     private var lastEvaluatedDailyKey: String? = null
     private var dailyEditJob: Job? = null
@@ -171,6 +177,9 @@ class ModestTailorViewModel(
     private val _submittingFeedbackTitles = MutableStateFlow<Set<String>>(emptySet())
     val submittingFeedbackTitles: StateFlow<Set<String>> = _submittingFeedbackTitles.asStateFlow()
 
+    private val _sizeMatchAlertState = MutableStateFlow(ExactSizeStockAlertState())
+    val sizeMatchAlertState: StateFlow<ExactSizeStockAlertState> = _sizeMatchAlertState.asStateFlow()
+
     val outfitFeedbackState: StateFlow<DataUiState<List<OutfitFeedback>>> = repository
         .observeOutfitFeedback(currentUserId)
         .map<List<OutfitFeedback>, DataUiState<List<OutfitFeedback>>> { items ->
@@ -230,6 +239,10 @@ class ModestTailorViewModel(
             combine(profileState, inventoryState) { pState, iState -> pState to iState }
                 .collect { (pState, iState) ->
                     if (pState is DataUiState.Success && iState is DataUiState.Success) {
+                        _sizeMatchAlertState.value = stockAlertTracker.evaluate(
+                            inventory = iState.data,
+                            profile = pState.data
+                        )
                         ensureDailyEditForToday(
                             profile = pState.data,
                             inventory = iState.data,
@@ -238,6 +251,10 @@ class ModestTailorViewModel(
                     }
                 }
         }
+    }
+
+    fun acknowledgeSizeMatchAlerts() {
+        _sizeMatchAlertState.value = stockAlertTracker.acknowledgeAll(currentInventoryOrEmpty())
     }
 
     fun dismissStatusMessage() {

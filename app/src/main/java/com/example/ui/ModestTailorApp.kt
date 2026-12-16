@@ -26,6 +26,7 @@ import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.authStateFlow
 import com.example.ui.auth.signOutUser
 import com.example.ui.viewmodel.ModestTailorViewModel
+import com.example.util.SharedPreferencesStockAlertStore
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -119,7 +120,8 @@ private fun AuthenticatedAtelierShell(
                         ?: guestProfileDraft?.hijabFriendly
                         ?: true,
                     dailyOutfitCache = DailyOutfitCache(app.applicationContext),
-                    initialProfileDraft = guestProfileDraft
+                    initialProfileDraft = guestProfileDraft,
+                    stockAlertStore = SharedPreferencesStockAlertStore(app.applicationContext, currentUserId)
                 )
             }
         }
@@ -136,6 +138,7 @@ private fun AuthenticatedAtelierShell(
     val dailyFeedbackVotes by viewModel.dailyFeedbackVotes.collectAsStateWithLifecycle()
     val submittingFeedbackTitles by viewModel.submittingFeedbackTitles.collectAsStateWithLifecycle()
     val savedOutfitsCount by viewModel.savedOutfitsCount.collectAsStateWithLifecycle()
+    val sizeMatchAlertState by viewModel.sizeMatchAlertState.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
     val isSavingProfile by viewModel.isSavingProfile.collectAsStateWithLifecycle()
 
@@ -153,11 +156,13 @@ private fun AuthenticatedAtelierShell(
         dailyFeedbackVotes = dailyFeedbackVotes,
         submittingFeedbackTitles = submittingFeedbackTitles,
         savedOutfitsCount = savedOutfitsCount,
+        sizeMatchAlertState = sizeMatchAlertState,
         statusMessage = statusMessage,
         isSavingProfile = isSavingProfile,
         incomingDeepLinkUri = incomingDeepLinkUri,
         onConsumeDeepLink = onConsumeDeepLink,
         onDismissStatusMessage = viewModel::dismissStatusMessage,
+        onAcknowledgeSizeMatchAlerts = viewModel::acknowledgeSizeMatchAlerts,
         onRefreshDailyEdit = viewModel::refreshDailyEdit,
         onGenerateOutfits = viewModel::generateOutfits,
         onSaveOutfit = viewModel::toggleClosetBookmark,

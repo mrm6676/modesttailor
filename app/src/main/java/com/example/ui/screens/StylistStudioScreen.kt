@@ -1,13 +1,19 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,8 +47,10 @@ import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Checkroom
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.Straighten
@@ -59,6 +67,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -70,6 +79,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -81,12 +91,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.AiCuratedOutfit
@@ -95,12 +107,14 @@ import com.example.data.model.FeedbackVote
 import com.example.data.model.InventoryItem
 import com.example.data.model.StyleProfile
 import com.example.data.model.formattedSizeSummary
+import com.example.ui.components.ScrollControlsDock
 import com.example.ui.theme.EditorialScrimBottom
 import com.example.ui.theme.EditorialScrimTop
 import com.example.ui.theme.atelierSwatchColor
 import com.example.ui.viewmodel.DailyEditUiState
 import com.example.ui.viewmodel.DataUiState
 import com.example.ui.viewmodel.StylistUiState
+import com.example.util.ExactSizeStockAlertState
 import com.example.util.OutfitDesignArtworkHelper
 import com.example.util.SizeMatchingHelper
 import kotlinx.coroutines.launch
@@ -119,6 +133,7 @@ fun StylistStudioScreen(
     dailyFeedbackVotes: Map<String, FeedbackVote> = emptyMap(),
     submittingFeedbackTitles: Set<String> = emptySet(),
     savedOutfitsCount: Int = savedLookTitles.size,
+    sizeMatchAlertState: ExactSizeStockAlertState = ExactSizeStockAlertState(),
     isAuthenticated: Boolean = true,
     onSignInClick: () -> Unit = {},
     onRefreshDailyEdit: () -> Unit = {},
@@ -126,6 +141,7 @@ fun StylistStudioScreen(
     onSaveOutfit: (AiCuratedOutfit) -> Unit,
     onShareOutfit: (AiCuratedOutfit) -> Unit = {},
     onDailyOutfitFeedback: (AiCuratedOutfit, FeedbackVote, String) -> Unit = { _, _, _ -> },
+    onAcknowledgeSizeMatchAlerts: () -> Unit = {},
     onSeedStarterInventory: () -> Unit,
     onNavigateToProfile: () -> Unit,
     onNavigateToInventory: () -> Unit = {},
@@ -138,6 +154,7 @@ fun StylistStudioScreen(
         mutableStateOf(FashionCatalogConstants.SEASON_OPTIONS.first())
     }
     var customNote by rememberSaveable { mutableStateOf("") }
+    var lastSubmittedNote by rememberSaveable { mutableStateOf("") }
 
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
@@ -168,7 +185,7 @@ fun StylistStudioScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = maxContentWidth),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+            contentPadding = PaddingValues(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 124.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             // 1. Editorial Masthead & Live Atelier Pulse Strip
@@ -178,8 +195,10 @@ fun StylistStudioScreen(
                     sizeMatchedCount = sizeMatchedCount,
                     inStockCount = inStockCount,
                     savedOutfitsCount = savedOutfitsCount,
+                    sizeMatchAlertState = sizeMatchAlertState,
                     isAuthenticated = isAuthenticated,
                     onSignInClick = onSignInClick,
+                    onAcknowledgeAlerts = onAcknowledgeSizeMatchAlerts,
                     onNavigateToInventory = onNavigateToInventory,
                     onNavigateToCloset = onNavigateToCloset
                 )
@@ -319,6 +338,7 @@ fun StylistStudioScreen(
                     onCustomNoteChange = { customNote = it },
                     isGenerating = stylistState is StylistUiState.Loading,
                     onGenerate = {
+                        lastSubmittedNote = customNote
                         onGenerateOutfits(selectedOccasion, selectedSeason, customNote)
                     }
                 )
@@ -357,6 +377,7 @@ fun StylistStudioScreen(
                             }
                             OutlinedButton(
                                 onClick = {
+                                    lastSubmittedNote = customNote
                                     onGenerateOutfits(selectedOccasion, selectedSeason, customNote)
                                 },
                                 modifier = Modifier.height(48.dp)
@@ -412,6 +433,12 @@ fun StylistStudioScreen(
                     }
                 }
 
+                val resolvedCardImages = OutfitDesignArtworkHelper.resolveOutfitImagesForList(
+                    outfits = stylistState.recommendation.outfits,
+                    customNote = lastSubmittedNote.ifBlank { customNote },
+                    preferBespokeNonSample = true
+                )
+
                 itemsIndexed(stylistState.recommendation.outfits) { index, outfit ->
                     val normalizedTitle = outfit.title.trim().take(120)
                     val alreadySaved = normalizedTitle in savedLookTitles
@@ -419,6 +446,12 @@ fun StylistStudioScreen(
                     CuratedOutfitCard(
                         index = index,
                         outfit = outfit,
+                        designImageRes = resolvedCardImages.getOrElse(index) {
+                            OutfitDesignArtworkHelper.resolveOutfitImage(
+                                outfit = outfit,
+                                customNote = lastSubmittedNote.ifBlank { customNote }
+                            )
+                        },
                         alreadySaved = alreadySaved,
                         isSaving = isSaving,
                         isSharing = sharingOutfitTitle == outfit.title,
@@ -429,6 +462,13 @@ fun StylistStudioScreen(
                 }
             }
         }
+
+        ScrollControlsDock(
+            listState = listState,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp)
+        )
     }
 }
 
@@ -438,8 +478,10 @@ private fun AtelierMastheadSection(
     sizeMatchedCount: Int,
     inStockCount: Int,
     savedOutfitsCount: Int,
+    sizeMatchAlertState: ExactSizeStockAlertState = ExactSizeStockAlertState(),
     isAuthenticated: Boolean,
     onSignInClick: () -> Unit,
+    onAcknowledgeAlerts: () -> Unit = {},
     onNavigateToInventory: () -> Unit,
     onNavigateToCloset: () -> Unit
 ) {
@@ -546,10 +588,9 @@ private fun AtelierMastheadSection(
         val matchPercent = if (inStockCount > 0) (matchRatio * 100f).roundToInt() else 0
 
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Max),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top
         ) {
             AtelierMetricPill(
                 icon = Icons.Default.Checkroom,
@@ -559,10 +600,10 @@ private fun AtelierMastheadSection(
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 progress = if (inStockCount > 0) matchRatio else null,
                 progressPercent = if (inStockCount > 0) matchPercent else null,
+                alertCount = sizeMatchAlertState.unreadCount,
                 onClick = onNavigateToInventory,
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight()
                     .testTag("masthead_inventory_shortcut")
             )
             AtelierMetricPill(
@@ -574,9 +615,111 @@ private fun AtelierMastheadSection(
                 onClick = onNavigateToCloset,
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight()
                     .testTag("masthead_closet_shortcut")
             )
+        }
+
+        AnimatedVisibility(visible = sizeMatchAlertState.unreadCount > 0) {
+            val newItems = sizeMatchAlertState.newMatchingItems
+            val previewText = newItems.take(2).joinToString(" • ") {
+                "${it.name} (${it.sizeRange})"
+            } + if (newItems.size > 2) " +${newItems.size - 2} more" else ""
+            val alertHeadline = if (sizeMatchAlertState.unreadCount == 1) {
+                stringResource(R.string.stock_alert_banner_title_one)
+            } else {
+                stringResource(R.string.stock_alert_banner_title_many, sizeMatchAlertState.unreadCount)
+            }
+
+            Surface(
+                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f)),
+                shape = MaterialTheme.shapes.large,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("studio_exact_size_alert_banner")
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.error,
+                            shape = CircleShape,
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.NotificationsActive,
+                                    contentDescription = stringResource(R.string.cd_stock_alert_bell),
+                                    tint = MaterialTheme.colorScheme.onError,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = alertHeadline,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                            Text(
+                                text = previewText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.88f),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (profile != null) {
+                                Text(
+                                    text = "Fits ${profile.formattedSizeSummary()}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.78f)
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = onAcknowledgeAlerts,
+                            modifier = Modifier.testTag("studio_dismiss_stock_alert_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = stringResource(R.string.stock_alert_dismiss_cta),
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = onNavigateToInventory,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = MaterialTheme.colorScheme.onError
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("studio_view_stock_alert_button")
+                        ) {
+                            Text(stringResource(R.string.stock_alert_view_cta))
+                        }
+                        OutlinedButton(
+                            onClick = onAcknowledgeAlerts,
+                            modifier = Modifier.height(48.dp)
+                        ) {
+                            Text(stringResource(R.string.stock_alert_dismiss_cta))
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -590,6 +733,7 @@ private fun AtelierMetricPill(
     contentColor: Color,
     progress: Float? = null,
     progressPercent: Int? = null,
+    alertCount: Int = 0,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -618,7 +762,7 @@ private fun AtelierMetricPill(
                 Column(modifier = Modifier.weight(1f)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.Start),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -649,9 +793,35 @@ private fun AtelierMetricPill(
                         text = value,
                         style = MaterialTheme.typography.titleSmall,
                         color = contentColor,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
+                }
+            }
+
+            if (alertCount > 0) {
+                Surface(
+                    color = MaterialTheme.colorScheme.error,
+                    shape = CircleShape,
+                    modifier = Modifier.testTag("studio_stock_alert_badge")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.NotificationsActive,
+                            contentDescription = stringResource(R.string.cd_stock_alert_bell),
+                            tint = MaterialTheme.colorScheme.onError,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.stock_alert_badge_label, alertCount),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onError
+                        )
+                    }
                 }
             }
 
@@ -1064,6 +1234,47 @@ private fun EditorialCapsuleStartersSection(
     }
 }
 
+internal data class StudioCardHoverState(
+    val interactionSource: MutableInteractionSource,
+    val isHovered: Boolean,
+    val scale: Float,
+    val imageScale: Float,
+    val elevation: Dp
+)
+
+@Composable
+internal fun rememberStudioCardHoverState(
+    restElevation: Dp = 2.dp,
+    hoveredElevation: Dp = 10.dp,
+    hoveredScale: Float = 1.02f,
+    hoveredImageScale: Float = 1.045f
+): StudioCardHoverState {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isHovered) hoveredScale else 1f,
+        animationSpec = spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMediumLow),
+        label = "studioCardHoverScale"
+    )
+    val imageScale by animateFloatAsState(
+        targetValue = if (isHovered) hoveredImageScale else 1f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
+        label = "studioCardImageHoverScale"
+    )
+    val elevation by animateDpAsState(
+        targetValue = if (isHovered) hoveredElevation else restElevation,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
+        label = "studioCardHoverElevation"
+    )
+    return StudioCardHoverState(
+        interactionSource = interactionSource,
+        isHovered = isHovered,
+        scale = scale,
+        imageScale = imageScale,
+        elevation = elevation
+    )
+}
+
 @Composable
 private fun CapsulePhotoCard(
     imageRes: Int,
@@ -1073,12 +1284,26 @@ private fun CapsulePhotoCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val hoverState = rememberStudioCardHoverState(
+        restElevation = 2.dp,
+        hoveredElevation = 10.dp,
+        hoveredScale = 1.024f,
+        hoveredImageScale = 1.055f
+    )
     Card(
         onClick = onClick,
+        interactionSource = hoverState.interactionSource,
         shape = MaterialTheme.shapes.large,
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = hoverState.elevation,
+            hoveredElevation = hoverState.elevation
+        ),
         modifier = modifier
             .height(152.dp)
+            .graphicsLayer {
+                scaleX = hoverState.scale
+                scaleY = hoverState.scale
+            }
             .minimumInteractiveComponentSize()
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -1086,7 +1311,12 @@ private fun CapsulePhotoCard(
                 painter = painterResource(id = imageRes),
                 contentDescription = contentDescription,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = hoverState.imageScale
+                        scaleY = hoverState.imageScale
+                    }
             )
             Box(
                 modifier = Modifier
@@ -1266,6 +1496,7 @@ private fun BespokeStylistComposerCard(
 private fun CuratedOutfitCard(
     index: Int,
     outfit: AiCuratedOutfit,
+    @androidx.annotation.DrawableRes designImageRes: Int,
     alreadySaved: Boolean,
     isSaving: Boolean,
     isSharing: Boolean,
@@ -1274,15 +1505,33 @@ private fun CuratedOutfitCard(
     onViewCloset: () -> Unit
 ) {
     val stripeColor = MaterialTheme.colorScheme.tertiary
+    val hoverState = rememberStudioCardHoverState(
+        restElevation = 3.dp,
+        hoveredElevation = 12.dp,
+        hoveredScale = 1.018f,
+        hoveredImageScale = 1.045f
+    )
     Card(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (hoverState.isHovered) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+            }
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = hoverState.elevation),
         shape = MaterialTheme.shapes.extraLarge,
         modifier = Modifier
             .fillMaxWidth()
+            .hoverable(hoverState.interactionSource)
+            .graphicsLayer {
+                scaleX = hoverState.scale
+                scaleY = hoverState.scale
+            }
             .testTag("curated_outfit_card_$index")
     ) {
         Column(
@@ -1298,7 +1547,6 @@ private fun CuratedOutfitCard(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            val designImageRes = OutfitDesignArtworkHelper.resolveOutfitImage(outfit)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1309,7 +1557,12 @@ private fun CuratedOutfitCard(
                     painter = painterResource(id = designImageRes),
                     contentDescription = "${outfit.title} — ${stringResource(R.string.cd_outfit_design_preview)}",
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = hoverState.imageScale
+                            scaleY = hoverState.imageScale
+                        }
                 )
                 Box(
                     modifier = Modifier
@@ -1324,20 +1577,24 @@ private fun CuratedOutfitCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.94f),
-                        shape = CircleShape
+                        shape = CircleShape,
+                        modifier = Modifier.weight(1f, fill = false)
                     ) {
                         Text(
                             text = "${outfit.audience} • ${outfit.occasion}",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                         )
                     }
+                    Spacer(modifier = Modifier.weight(1f, fill = true).width(0.dp))
                     Surface(
                         color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.94f),
                         shape = CircleShape
@@ -1346,6 +1603,7 @@ private fun CuratedOutfitCard(
                             text = "Look 0${index + 1}",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            maxLines = 1,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
