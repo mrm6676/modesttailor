@@ -25,10 +25,12 @@ import com.example.data.model.FeedbackVote
 import com.example.data.model.InventoryItem
 import com.example.data.model.OutfitFeedback
 import com.example.data.model.SavedOutfit
+import com.example.data.model.SavedTryOnLook
 import com.example.data.model.StyleProfile
 import com.example.data.model.outfitFeedbackDocId
 import com.example.data.model.preferenceFingerprint
 import com.example.ui.screens.BoutiqueInventoryScreen
+import com.example.ui.screens.ClosetSubTab
 import com.example.ui.screens.MyClosetScreen
 import com.example.ui.screens.PlannerScreen
 import com.example.ui.screens.StylistStudioScreen
@@ -53,10 +55,12 @@ import com.example.util.InMemoryStockAlertStore
 import com.example.util.OutfitDesignArtworkHelper
 import com.example.util.OutfitShareHelper
 import com.example.util.SharedPreferencesPlannerStore
+import com.example.util.SharedPreferencesTryOnGalleryStore
 import com.example.util.ShoppingChecklistItem
 import com.example.util.SizeMatchingHelper
 import com.example.util.SizeMatchingHelper.matchesExactSizes
 import com.example.util.TravelCapsuleState
+import com.example.util.TryOnImageCodec
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -1236,6 +1240,10 @@ class ExampleRobolectricTest {
     )
     vm.openTryOn(item.toTryOnTarget())
     assertTrue(vm.uiState.value.isSheetOpen)
+    assertEquals(TryOnMode.STUDIO_MODEL, vm.uiState.value.mode)
+    assertTrue(vm.uiState.value.canGenerate)
+
+    vm.setMode(TryOnMode.MY_PHOTO)
     assertFalse(vm.uiState.value.canGenerate)
 
     vm.applyQuickTweak("Add ivory chiffon hijab")
@@ -1249,6 +1257,9 @@ class ExampleRobolectricTest {
     val successState = vm.uiState.value.renderState
     assertTrue(successState is TryOnRenderState.Success)
     assertEquals("Rosewood Satin Abaya", (successState as TryOnRenderState.Success).targetTitle)
+    assertFalse(vm.uiState.value.savedCurrentRender)
+    vm.markCurrentRenderSaved()
+    assertTrue(vm.uiState.value.savedCurrentRender)
 
     shouldFail = true
     vm.generate(StyleProfile(userId = "u1"))
@@ -1344,6 +1355,177 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("inventory_lazy_list").performScrollToKey("inv_btn_try")
     composeTestRule.onNodeWithTag("inventory_try_on_inv_btn_try").performClick()
     assertEquals("Espresso Open Abaya", triedOn?.name)
+  }
+
+  @Test
+  fun `try on image codec and shared prefs gallery store round trip`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val bmp = android.graphics.Bitmap.createBitmap(32, 48, android.graphics.Bitmap.Config.ARGB_8888)
+    bmp.eraseColor(android.graphics.Color.rgb(110, 59, 73))
+    val encoded = TryOnImageCodec.encodeBitmapToBase64(bmp)
+    assertTrue(encoded.isNotBlank())
+    val decoded = TryOnImageCodec.decodeBase64ToBitmap(encoded)
+    assertNotNull(decoded)
+
+    val store = SharedPreferencesTryOnGalleryStore(context, "test_gallery_roundtrip")
+    val look = SavedTryOnLook(
+      id = "look_1",
+      userId = "guest",
+      title = "Rosewood Satin Studio Look",
+      audience = "Ladies",
+      mode = TryOnMode.STUDIO_MODEL.name,
+      tweakNote = "Pair with champagne modal hijab",
+      imageBase64 = encoded,
+      createdAt = com.google.firebase.Timestamp(java.util.Date(1700000000000L))
+    )
+    store.save(listOf(look))
+    val loaded = store.load()
+    assertEquals(1, loaded.size)
+    assertEquals("Rosewood Satin Studio Look", loaded.first().title)
+    assertEquals(TryOnMode.STUDIO_MODEL.name, loaded.first().mode)
+  }
+
+  @Test
+  fun `inventory screen toggles wishlist filters wishlist and updates edited price`() {
+    val items = listOf(
+      InventoryItem(
+        id = "inv_wish_1",
+        userId = "u1",
+        name = "Sage Linen Trench",
+        category = "Outerwear",
+        audience = "Ladies",
+        boutiqueName = "Atelier Noor",
+        priceUsd = 135.0,
+        sizeRange = "S - L",
+        inStock = false,
+        wishlist = true,
+        desiredSizeNote = "M / 54 in"
+      ),
+      InventoryItem(
+        id = "inv_plain_2",
+        userId = "u1",
+        name = "Ivory Mock-Neck Blouse",
+        category = "Top",
+        audience = "Ladies",
+        boutiqueName = "Olive & Loom",
+        priceUsd = 74.0,
+        sizeRange = "S - XL",
+        inStock = true,
+        wishlist = false
+      )
+    )
+    var toggledWishlist: Pair<String, Boolean>? = null
+    var updatedItem: InventoryItem? = null
+
+    composeTestRule.setContent {
+      ModestTailorTheme {
+        BoutiqueInventoryScreen(
+          inventoryState = DataUiState.Success(items),
+          garmentScanState = GarmentScanUiState.Idle,
+          defaultDistrict = "Oakbrook",
+          onAddItem = {},
+          onToggleStock = { _, _ -> },
+          onToggleWishlist = { id, flag -> toggledWishlist = id to flag },
+          onUpdateItem = { updatedItem = it },
+          onDeleteItem = {},
+          onSeedStarterInventory = {},
+          onAnalyzeGarmentBitmap = {},
+          onClearGarmentScan = {}
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag("inventory_filter_wishlist").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("inventory_lazy_list").performScrollToKey("inv_wish_1")
+    composeTestRule.onNodeWithTag("wishlist_badge_inv_wish_1").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("wishlist_inventory_inv_wish_1").performClick()
+    assertEquals("inv_wish_1" to false, toggledWishlist)
+
+    composeTestRule.onNodeWithTag("edit_inventory_inv_wish_1").performClick()
+    composeTestRule.onNodeWithTag("edit_garment_price_input").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("confirm_edit_garment_button").performClick()
+    assertEquals("inv_wish_1", updatedItem?.id)
+    assertEquals(135.0, updatedItem?.priceUsd ?: 0.0, 0.01)
+    assertEquals("M / 54 in", updatedItem?.desiredSizeNote)
+  }
+
+  @Test
+  fun `my closet screen switches to try on gallery and renders saved look`() {
+    val bmp = android.graphics.Bitmap.createBitmap(16, 16, android.graphics.Bitmap.Config.ARGB_8888)
+    val encoded = TryOnImageCodec.encodeBitmapToBase64(bmp)
+    val look = SavedTryOnLook(
+      id = "look_saved_1",
+      userId = "guest",
+      title = "Champagne Abaya Preview",
+      audience = "Ladies",
+      mode = TryOnMode.STUDIO_MODEL.name,
+      imageBase64 = encoded,
+      createdAt = com.google.firebase.Timestamp(java.util.Date(1700000000000L))
+    )
+
+    composeTestRule.setContent {
+      ModestTailorTheme {
+        MyClosetScreen(
+          savedOutfitsState = DataUiState.Success(emptyList()),
+          tryOnLooksState = DataUiState.Success(listOf(look)),
+          styleProfile = StyleProfile(userId = "guest"),
+          initialTab = ClosetSubTab.OUTFITS,
+          onToggleFavorite = { _, _ -> },
+          onUpdateOutfitNotes = { _, _, _, _ -> },
+          onDeleteOutfit = {},
+          onShareOutfit = {},
+          onNavigateToStylist = {}
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag("closet_tab_gallery").performClick()
+    composeTestRule.onNodeWithTag("try_on_gallery_grid").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("try_on_look_card_look_saved_1").assertIsDisplayed()
+  }
+
+  @Test
+  fun `virtual try on sheet displays save to gallery button and triggers callback`() {
+    val rendered = android.graphics.Bitmap.createBitmap(24, 24, android.graphics.Bitmap.Config.ARGB_8888)
+    val target = InventoryItem(
+      id = "inv_save_try",
+      userId = "u1",
+      name = "Sage Satin Abaya",
+      category = "Dress & Abaya",
+      audience = "Ladies"
+    ).toTryOnTarget()
+
+    var saveClicks = 0
+    composeTestRule.setContent {
+      ModestTailorTheme {
+        VirtualTryOnSheetContent(
+          state = VirtualTryOnSessionState(
+            isSheetOpen = true,
+            target = target,
+            mode = TryOnMode.STUDIO_MODEL,
+            renderState = TryOnRenderState.Success(
+              bitmap = rendered,
+              targetTitle = target.title,
+              mode = TryOnMode.STUDIO_MODEL
+            )
+          ),
+          styleProfile = StyleProfile(userId = "u1"),
+          onDismiss = {},
+          onModeChange = {},
+          onUserPhotoSelected = {},
+          onGarmentPhotoSelected = {},
+          onTweakNoteChange = {},
+          onApplyQuickTweak = {},
+          onGenerate = {},
+          onCancelGeneration = {},
+          onShareResult = { _, _ -> },
+          onSaveToGallery = { _ -> saveClicks += 1 }
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag("try_on_save_gallery_button").performScrollTo().performClick()
+    assertEquals(1, saveClicks)
   }
 }
 

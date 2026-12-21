@@ -11,6 +11,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,6 +36,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Storefront
@@ -97,6 +102,8 @@ fun BoutiqueInventoryScreen(
     onAcknowledgeSizeMatchAlerts: () -> Unit = {},
     onAddItem: (InventoryItem) -> Unit,
     onToggleStock: (itemId: String, inStock: Boolean) -> Unit,
+    onToggleWishlist: (itemId: String, wishlist: Boolean) -> Unit = { _, _ -> },
+    onUpdateItem: (InventoryItem) -> Unit = {},
     onDeleteItem: (itemId: String) -> Unit,
     onSeedStarterInventory: () -> Unit,
     onAnalyzeGarmentBitmap: (android.graphics.Bitmap) -> Unit,
@@ -108,6 +115,7 @@ fun BoutiqueInventoryScreen(
 
     var selectedFilter by rememberSaveable { mutableStateOf("All") }
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    var editingItem by remember { mutableStateOf<InventoryItem?>(null) }
     var scannedPrefill by remember { mutableStateOf<AiGarmentScanResult?>(null) }
 
     // Zero-permission Android Photo Picker (Play Policy compliant)
@@ -135,11 +143,17 @@ fun BoutiqueInventoryScreen(
         }
     }
 
+    val wishlistCount = (inventoryState as? DataUiState.Success)?.data?.count { it.wishlist } ?: 0
     val filterOptions = listOf(
         "All" to stringResource(R.string.inventory_filter_all),
         "Ladies" to stringResource(R.string.inventory_filter_ladies),
         "Girls" to stringResource(R.string.inventory_filter_girls),
-        "Teens" to stringResource(R.string.inventory_filter_teens)
+        "Teens" to stringResource(R.string.inventory_filter_teens),
+        "Wishlist" to if (wishlistCount > 0) {
+            "${stringResource(R.string.inventory_filter_wishlist)} ($wishlistCount)"
+        } else {
+            stringResource(R.string.inventory_filter_wishlist)
+        }
     )
 
     val listState = rememberLazyListState()
@@ -332,7 +346,8 @@ fun BoutiqueInventoryScreen(
                             FilterChip(
                                 selected = selectedFilter == key,
                                 onClick = { selectedFilter = key },
-                                label = { Text(label) }
+                                label = { Text(label) },
+                                modifier = Modifier.testTag("inventory_filter_${key.lowercase()}")
                             )
                         }
                     }
@@ -370,10 +385,10 @@ fun BoutiqueInventoryScreen(
                 }
 
                 is DataUiState.Success -> {
-                    val filteredItems = if (selectedFilter == "All") {
-                        inventoryState.data
-                    } else {
-                        inventoryState.data.filter { it.audience == selectedFilter }
+                    val filteredItems = when (selectedFilter) {
+                        "All" -> inventoryState.data
+                        "Wishlist" -> inventoryState.data.filter { it.wishlist }
+                        else -> inventoryState.data.filter { it.audience == selectedFilter }
                     }
 
                     if (filteredItems.isEmpty()) {
@@ -436,6 +451,8 @@ fun BoutiqueInventoryScreen(
                                 item = item,
                                 isNewExactSizeMatch = item.id in sizeMatchAlertState.newItemIds,
                                 onToggleStock = { checked -> onToggleStock(item.id, checked) },
+                                onToggleWishlist = { onToggleWishlist(item.id, !item.wishlist) },
+                                onEdit = { editingItem = item },
                                 onDelete = { onDeleteItem(item.id) },
                                 onTryOn = { onTryOnItem(item) }
                             )
@@ -498,6 +515,17 @@ fun BoutiqueInventoryScreen(
             }
         )
     }
+
+    editingItem?.let { item ->
+        EditGarmentDialog(
+            item = item,
+            onDismiss = { editingItem = null },
+            onSave = { updated ->
+                onUpdateItem(updated)
+                editingItem = null
+            }
+        )
+    }
 }
 
 @Composable
@@ -551,11 +579,14 @@ private fun DepartmentBannerCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun InventoryGarmentCard(
     item: InventoryItem,
     isNewExactSizeMatch: Boolean = false,
     onToggleStock: (Boolean) -> Unit,
+    onToggleWishlist: () -> Unit = {},
+    onEdit: () -> Unit = {},
     onDelete: () -> Unit,
     onTryOn: () -> Unit = {}
 ) {
@@ -581,11 +612,14 @@ private fun InventoryGarmentCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
-                Row(
+                FlowRow(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(
                         color = MaterialTheme.colorScheme.primaryContainer,
@@ -619,6 +653,34 @@ private fun InventoryGarmentCard(
                                 text = stringResource(R.string.stock_alert_new_fit_pill),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onError,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                    if (item.wishlist) {
+                        Surface(
+                            color = if (item.inStock) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.tertiaryContainer
+                            },
+                            shape = CircleShape,
+                            modifier = Modifier.testTag("wishlist_badge_${item.id}")
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (item.inStock) {
+                                        R.string.inventory_wishlist_instock_badge
+                                    } else {
+                                        R.string.inventory_wishlist_restock_badge
+                                    }
+                                ),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (item.inStock) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onTertiaryContainer
+                                },
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
@@ -660,6 +722,14 @@ private fun InventoryGarmentCard(
                 color = MaterialTheme.colorScheme.onSurface
             )
 
+            if (item.desiredSizeNote.isNotBlank()) {
+                Text(
+                    text = "Desired size: ${item.desiredSizeNote}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -667,17 +737,23 @@ private fun InventoryGarmentCard(
             ) {
                 Surface(
                     color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
-                    shape = CircleShape
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f, fill = false)
                 ) {
                     Text(
                         text = item.trendTag,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
                         text = if (item.inStock) {
                             stringResource(R.string.inventory_in_stock)
@@ -687,40 +763,65 @@ private fun InventoryGarmentCard(
                         style = MaterialTheme.typography.labelMedium,
                         color = if (item.inStock) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
                     Switch(
                         checked = item.inStock,
                         onCheckedChange = onToggleStock,
                         modifier = Modifier.testTag("stock_switch_${item.id}")
                     )
-                    IconButton(
-                        onClick = onDelete,
-                        modifier = Modifier.testTag("delete_inventory_${item.id}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.DeleteOutline,
-                            contentDescription = stringResource(R.string.cd_delete_item),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                 }
             }
 
-            OutlinedButton(
-                onClick = onTryOn,
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .testTag("inventory_try_on_${item.id}")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Default.AutoAwesome,
-                    contentDescription = stringResource(R.string.cd_try_on_action),
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(stringResource(R.string.try_on_cta))
+                OutlinedButton(
+                    onClick = onTryOn,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("inventory_try_on_${item.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AutoAwesome,
+                        contentDescription = stringResource(R.string.cd_try_on_action),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.try_on_cta))
+                }
+                IconButton(
+                    onClick = onToggleWishlist,
+                    modifier = Modifier.testTag("wishlist_inventory_${item.id}")
+                ) {
+                    Icon(
+                        imageVector = if (item.wishlist) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        contentDescription = stringResource(R.string.cd_toggle_wishlist),
+                        tint = if (item.wishlist) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(
+                    onClick = onEdit,
+                    modifier = Modifier.testTag("edit_inventory_${item.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = stringResource(R.string.cd_edit_inventory_item),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier.testTag("delete_inventory_${item.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.DeleteOutline,
+                        contentDescription = stringResource(R.string.cd_delete_item),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }
@@ -913,6 +1014,138 @@ private fun AddGarmentDialog(
                 modifier = Modifier.testTag("confirm_save_garment_button")
             ) {
                 Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
+}
+
+@Composable
+private fun EditGarmentDialog(
+    item: InventoryItem,
+    onDismiss: () -> Unit,
+    onSave: (InventoryItem) -> Unit
+) {
+    var name by rememberSaveable(item.id) { mutableStateOf(item.name) }
+    var boutiqueName by rememberSaveable(item.id) { mutableStateOf(item.boutiqueName) }
+    var priceText by rememberSaveable(item.id) {
+        mutableStateOf(if (item.priceUsd % 1.0 == 0.0) item.priceUsd.toInt().toString() else item.priceUsd.toString())
+    }
+    var color by rememberSaveable(item.id) { mutableStateOf(item.color) }
+    var sizeRange by rememberSaveable(item.id) { mutableStateOf(item.sizeRange) }
+    var desiredSizeNote by rememberSaveable(item.id) { mutableStateOf(item.desiredSizeNote) }
+    var inStock by rememberSaveable(item.id) { mutableStateOf(item.inStock) }
+    var wishlist by rememberSaveable(item.id) { mutableStateOf(item.wishlist) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.inventory_edit_item_title),
+                style = MaterialTheme.typography.titleLarge
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.form_garment_name)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("edit_garment_name_input")
+                )
+                OutlinedTextField(
+                    value = boutiqueName,
+                    onValueChange = { boutiqueName = it },
+                    label = { Text(stringResource(R.string.form_boutique_name)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = priceText,
+                        onValueChange = { priceText = it },
+                        label = { Text(stringResource(R.string.form_price)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f).testTag("edit_garment_price_input")
+                    )
+                    OutlinedTextField(
+                        value = color,
+                        onValueChange = { color = it },
+                        label = { Text(stringResource(R.string.form_color)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = sizeRange,
+                        onValueChange = { sizeRange = it },
+                        label = { Text(stringResource(R.string.form_size_range)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = desiredSizeNote,
+                        onValueChange = { desiredSizeNote = it },
+                        label = { Text(stringResource(R.string.inventory_desired_size_label)) },
+                        placeholder = { Text(stringResource(R.string.inventory_desired_size_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f).testTag("edit_garment_desired_size_input")
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(stringResource(R.string.inventory_in_stock), style = MaterialTheme.typography.bodyMedium)
+                    Switch(checked = inStock, onCheckedChange = { inStock = it })
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(stringResource(R.string.inventory_wishlist_switch_label), style = MaterialTheme.typography.bodyMedium)
+                    Switch(
+                        checked = wishlist,
+                        onCheckedChange = { wishlist = it },
+                        modifier = Modifier.testTag("edit_garment_wishlist_switch")
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val parsedPrice = priceText.toDoubleOrNull()?.coerceIn(0.0, 50000.0) ?: item.priceUsd
+                    onSave(
+                        item.copy(
+                            name = name.trim().ifBlank { item.name },
+                            boutiqueName = boutiqueName.trim().ifBlank { item.boutiqueName },
+                            priceUsd = parsedPrice,
+                            color = color.trim().ifBlank { item.color },
+                            sizeRange = sizeRange.trim().ifBlank { item.sizeRange },
+                            desiredSizeNote = desiredSizeNote.trim().take(40),
+                            inStock = inStock,
+                            wishlist = wishlist
+                        )
+                    )
+                },
+                modifier = Modifier.testTag("confirm_edit_garment_button")
+            ) {
+                Text(stringResource(R.string.inventory_edit_save_cta))
             }
         },
         dismissButton = {

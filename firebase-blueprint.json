@@ -152,6 +152,14 @@
           "type": "boolean",
           "description": "Whether item is currently in stock locally."
         },
+        "wishlist": {
+          "type": "boolean",
+          "description": "Whether item is tracked on the restock wishlist."
+        },
+        "desiredSizeNote": {
+          "type": "string",
+          "description": "Optional preferred size note for restock alerts."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -314,6 +322,37 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "SavedTryOnLook": {
+      "title": "SavedTryOnLook",
+      "description": "Saved virtual try-on render thumbnail and metadata synced to the user's private gallery.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated owner UID." },
+        "title": { "type": "string", "description": "Outfit or garment title." },
+        "audience": { "type": "string", "enum": ["Ladies", "Girls", "Teens", "Ladies & Girls"] },
+        "targetSubtitle": { "type": "string", "description": "Occasion or boutique source subtitle." },
+        "mode": { "type": "string", "enum": ["MY_PHOTO", "STUDIO_MODEL"] },
+        "coverageSummary": { "type": "string", "description": "Modest coverage notes." },
+        "tweakNote": { "type": "string", "description": "Optional styling tweak note." },
+        "pieces": { "type": "array", "description": "Garment piece names (max 12)." },
+        "imageBase64": { "type": "string", "description": "Compressed JPEG thumbnail Base64 (<= 350KB)." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "title",
+        "audience",
+        "targetSubtitle",
+        "mode",
+        "coverageSummary",
+        "tweakNote",
+        "pieces",
+        "imageBase64",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -332,6 +371,10 @@
     "/users/{userId}/outfit_feedback/{feedbackId}": {
       "schema": "OutfitFeedback",
       "description": "Per-user thumbs up/down preference signals for Tailor AI."
+    },
+    "/users/{userId}/try_on_looks/{lookId}": {
+      "schema": "SavedTryOnLook",
+      "description": "Per-user saved virtual try-on fitting gallery."
     }
   }
 }

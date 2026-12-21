@@ -4,7 +4,8 @@ const STORAGE_KEYS = {
   feedback: "modest_tailor_feedback_v1",
   inventory: "modest_tailor_inventory_v1",
   stockAlerts: "modest_tailor_stock_alerts_v1",
-  planner: "modest_tailor_planner_v1"
+  planner: "modest_tailor_planner_v1",
+  tryOnGallery: "modest_tailor_tryon_gallery_v1"
 };
 
 const CATALOG = {
@@ -76,7 +77,7 @@ const CATALOG = {
     "Teens L"
   ],
   closetFilters: ["All", "Favorites", "Ladies", "Girls", "Teens"],
-  inventoryFilters: ["All", "Exact Size Match", "Ladies", "Girls", "Teens"],
+  inventoryFilters: ["All", "Exact Size Match", "Wishlist", "Ladies", "Girls", "Teens"],
   garmentCategories: [
     "Top",
     "Bottom",
@@ -315,14 +316,18 @@ const state = {
   composerResult: null,
   inventoryFilter: "All",
   closetFilter: "All",
+  closetSubTab: "outfits",
   closetSearch: "",
   closetExactSizeOnly: false,
   closetAnalyticsExpanded: true,
+  tryOnGallery: loadTryOnGallery(),
   planner: loadPlanner(),
   plannerSection: "shopping",
   activeDetailOutfitId: null,
   activeDetailOutfit: null,
   editingOutfitId: null,
+  editingInventoryId: null,
+  activeTryOnLookId: null,
   draftColors: [],
   draftTrends: []
 };
@@ -390,14 +395,29 @@ function loadInventory() {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.inventory);
     if (raw === null) {
-      return STARTER_BOUTIQUE_ITEMS.map((item) => ({ ...item, inStock: true }));
+      return STARTER_BOUTIQUE_ITEMS.map((item) => ({
+        ...item,
+        inStock: true,
+        wishlist: false,
+        desiredSizeNote: ""
+      }));
     }
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed)
-      ? parsed.map((item) => ({ ...item, inStock: item.inStock !== false }))
+      ? parsed.map((item) => ({
+          ...item,
+          inStock: item.inStock !== false,
+          wishlist: Boolean(item.wishlist),
+          desiredSizeNote: String(item.desiredSizeNote || "")
+        }))
       : [];
   } catch {
-    return STARTER_BOUTIQUE_ITEMS.map((item) => ({ ...item, inStock: true }));
+    return STARTER_BOUTIQUE_ITEMS.map((item) => ({
+      ...item,
+      inStock: true,
+      wishlist: false,
+      desiredSizeNote: ""
+    }));
   }
 }
 
@@ -406,6 +426,26 @@ function saveInventoryToStorage(inventory) {
     localStorage.setItem(STORAGE_KEYS.inventory, JSON.stringify(inventory));
   } catch {
     // ignore storage quota errors
+  }
+}
+
+function loadTryOnGallery() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.tryOnGallery);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((item) => item && item.id && item.imageDataUrl) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveTryOnGalleryToStorage(gallery) {
+  try {
+    localStorage.setItem(STORAGE_KEYS.tryOnGallery, JSON.stringify(gallery));
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -2476,8 +2516,9 @@ function renderMastheadAndCharter() {
   if (progressTrack) {
     progressTrack.setAttribute("aria-valuenow", String(matchPercent));
   }
+  const galleryCount = (state.tryOnGallery || []).length;
   document.getElementById("metric-closet-count").textContent = `${savedCount} curated`;
-  document.getElementById("nav-closet-badge").textContent = String(savedCount);
+  document.getElementById("nav-closet-badge").textContent = String(savedCount + galleryCount);
   document.getElementById("qa-closet-sub").textContent = `${savedCount} saved look${savedCount === 1 ? "" : "s"}`;
 
   document.getElementById("hero-audience-pill").textContent = state.profile.audience;
@@ -2580,10 +2621,91 @@ function renderComposerResults() {
   );
 }
 
+function formatTryOnModeLabel(mode) {
+  return mode === "MY_PHOTO" ? "My Photo" : "Studio Preview";
+}
+
+function formatTryOnDateLabel(timestampMs) {
+  const num = Number(timestampMs);
+  if (!num) return "Saved look";
+  try {
+    return new Date(num).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  } catch {
+    return "Saved look";
+  }
+}
+
+function renderTryOnGallery() {
+  const gallery = state.tryOnGallery || [];
+  const tabCountEl = document.getElementById("closet-gallery-tab-count");
+  if (tabCountEl) {
+    tabCountEl.textContent = String(gallery.length);
+  }
+  const grid = document.getElementById("try-on-gallery-grid");
+  const emptyEl = document.getElementById("try-on-gallery-empty");
+  if (!grid || !emptyEl) return;
+
+  if (gallery.length === 0) {
+    grid.replaceChildren();
+    emptyEl.classList.remove("hidden");
+    return;
+  }
+
+  emptyEl.classList.add("hidden");
+  const cards = gallery.map((look) => {
+    const card = el("article", "tryon-card");
+    card.addEventListener("click", () => openTryOnDetailModal(look.id));
+
+    const media = el("div", "tryon-card-media");
+    const img = el("img", "tryon-card-img");
+    img.src = look.imageDataUrl;
+    img.alt = `${look.title || "Saved try-on look"} preview`;
+    img.loading = "lazy";
+
+    const badges = el("div", "tryon-card-badges");
+    badges.append(
+      el("span", "pill pill-sage", formatTryOnModeLabel(look.mode)),
+      el("span", "pill pill-brass", look.audience || "Ladies")
+    );
+    media.append(img, badges);
+
+    const body = el("div", "tryon-card-body");
+    body.append(
+      el("h3", "tryon-card-title serif-title", look.title || "Saved Try-On Look"),
+      el("span", "small muted", formatTryOnDateLabel(look.createdAtMs))
+    );
+    if (look.tweakNote) {
+      body.append(el("p", "small muted", look.tweakNote));
+    }
+
+    card.append(media, body);
+    return card;
+  });
+
+  grid.replaceChildren(...cards);
+}
+
 function renderCloset() {
   const outfits = state.closet;
+  const galleryCount = (state.tryOnGallery || []).length;
   const favCount = outfits.filter((o) => o.favorite).length;
-  document.getElementById("closet-stats-pill").textContent = `${outfits.length} Saved \u2022 ${favCount} Pinned`;
+  document.getElementById("closet-stats-pill").textContent =
+    `${outfits.length} Saved \u2022 ${favCount} Pinned \u2022 ${galleryCount} Try-Ons`;
+
+  const isGallery = state.closetSubTab === "gallery";
+  const tabOutfits = document.getElementById("closet-tab-outfits");
+  const tabGallery = document.getElementById("closet-tab-gallery");
+  const panelOutfits = document.getElementById("closet-outfits-panel");
+  const panelGallery = document.getElementById("try-on-gallery-panel");
+  if (tabOutfits && tabGallery && panelOutfits && panelGallery) {
+    tabOutfits.classList.toggle("active", !isGallery);
+    tabOutfits.setAttribute("aria-selected", isGallery ? "false" : "true");
+    tabGallery.classList.toggle("active", isGallery);
+    tabGallery.setAttribute("aria-selected", isGallery ? "true" : "false");
+    panelOutfits.classList.toggle("hidden", isGallery);
+    panelGallery.classList.toggle("hidden", !isGallery);
+  }
+  renderTryOnGallery();
 
   renderClosetAnalytics(outfits);
 
@@ -2750,6 +2872,7 @@ function renderInventory() {
   const items = state.inventory || [];
   const inStockItems = items.filter((i) => i.inStock !== false);
   const exactInStockCount = inStockItems.filter((i) => matchesItemSavedSizes(i, state.profile)).length;
+  const wishlistCount = items.filter((i) => Boolean(i.wishlist)).length;
   const alertedIds = state.stockAlerts?.newItemIds || new Set();
 
   const statsPill = document.getElementById("inventory-stats-pill");
@@ -2765,7 +2888,8 @@ function renderInventory() {
   if (filterRow) {
     filterRow.replaceChildren(
       ...CATALOG.inventoryFilters.map((filter) => {
-        const btn = el("button", `filter-chip ${state.inventoryFilter === filter ? "active" : ""}`, filter);
+        const label = filter === "Wishlist" && wishlistCount > 0 ? `Wishlist (${wishlistCount})` : filter;
+        const btn = el("button", `filter-chip ${state.inventoryFilter === filter ? "active" : ""}`, label);
         btn.type = "button";
         btn.addEventListener("click", () => {
           state.inventoryFilter = filter;
@@ -2779,6 +2903,9 @@ function renderInventory() {
   const filtered = items.filter((item) => {
     if (state.inventoryFilter === "Exact Size Match") {
       return item.inStock !== false && matchesItemSavedSizes(item, state.profile);
+    }
+    if (state.inventoryFilter === "Wishlist") {
+      return Boolean(item.wishlist);
     }
     if (state.inventoryFilter === "Ladies" || state.inventoryFilter === "Girls" || state.inventoryFilter === "Teens") {
       return (item.audience || "").toLowerCase() === state.inventoryFilter.toLowerCase();
@@ -2799,6 +2926,7 @@ function renderInventory() {
   emptyEl.classList.add("hidden");
   const cards = filtered.map((item) => {
     const isInStock = item.inStock !== false;
+    const isWishlist = Boolean(item.wishlist);
     const isExactMatch = isInStock && matchesItemSavedSizes(item, state.profile);
     const isNewFitAlert = alertedIds.has(item.id);
     const card = el(
@@ -2816,6 +2944,15 @@ function renderInventory() {
       badges.append(el("span", "pill pill-brass", "Exact Size Match"));
     } else if (!isInStock) {
       badges.append(el("span", "pill pill-rose", "Out of Stock"));
+    }
+    if (isWishlist) {
+      badges.append(
+        el(
+          "span",
+          `pill ${isInStock ? "wishlist-pill-ready" : "wishlist-pill-watch"}`,
+          isInStock ? "Wishlist Ready" : "Watching Restock"
+        )
+      );
     }
     topRow.append(badges, el("span", "inventory-price", `$${Math.round(Number(item.priceUsd) || 0)}`));
     card.append(topRow);
@@ -2836,6 +2973,9 @@ function renderInventory() {
     if (item.coverageSummary) {
       card.append(el("div", "coverage-pill", item.coverageSummary));
     }
+    if (item.desiredSizeNote) {
+      card.append(el("div", "inventory-desired-note", `Desired size: ${item.desiredSizeNote}`));
+    }
 
     const footer = el("div", "inventory-card-footer");
     const statusText = el(
@@ -2845,10 +2985,23 @@ function renderInventory() {
     );
     const actions = el("div", "inventory-card-actions");
 
+    const wishBtn = el(
+      "button",
+      `btn btn-sm btn-outline${isWishlist ? " btn-wishlist-active" : ""}`,
+      isWishlist ? "\u2665 Saved" : "\u2661 Wishlist"
+    );
+    wishBtn.type = "button";
+    wishBtn.setAttribute("aria-pressed", isWishlist ? "true" : "false");
+    wishBtn.addEventListener("click", () => handleToggleInventoryWishlist(item.id));
+
+    const editBtn = el("button", "btn btn-sm btn-outline", "Edit");
+    editBtn.type = "button";
+    editBtn.addEventListener("click", () => openEditInventoryModal(item.id));
+
     const toggleBtn = el(
       "button",
       `btn btn-sm ${isInStock ? "btn-outline" : "btn-primary"}`,
-      isInStock ? "Mark Out of Stock" : "Restock Item"
+      isInStock ? "Out of Stock" : "Restock"
     );
     toggleBtn.type = "button";
     toggleBtn.addEventListener("click", () => handleToggleInventoryStock(item.id));
@@ -2857,13 +3010,31 @@ function renderInventory() {
     delBtn.type = "button";
     delBtn.addEventListener("click", () => handleDeleteInventoryItem(item.id));
 
-    actions.append(toggleBtn, delBtn);
+    actions.append(wishBtn, editBtn, toggleBtn, delBtn);
     footer.append(statusText, actions);
     card.append(footer);
     return card;
   });
 
   grid.replaceChildren(...cards);
+}
+
+function handleToggleInventoryWishlist(itemId) {
+  let targetItem = null;
+  state.inventory = (state.inventory || []).map((item) => {
+    if (item.id !== itemId) return item;
+    targetItem = { ...item, wishlist: !item.wishlist };
+    return targetItem;
+  });
+  saveInventoryToStorage(state.inventory);
+  renderAll();
+  if (targetItem) {
+    showToast(
+      targetItem.wishlist
+        ? `Added "${targetItem.name}" to your restock wishlist.`
+        : `Removed "${targetItem.name}" from your wishlist.`
+    );
+  }
 }
 
 function handleToggleInventoryStock(itemId) {
@@ -3405,6 +3576,104 @@ function closeAddInventoryModal() {
   document.getElementById("add-inventory-modal").classList.add("hidden");
 }
 
+function openEditInventoryModal(itemId) {
+  const item = (state.inventory || []).find((i) => i.id === itemId);
+  if (!item) return;
+  state.editingInventoryId = itemId;
+  document.getElementById("edit-inv-name-input").value = item.name || "";
+  document.getElementById("edit-inv-boutique-input").value = item.boutiqueName || "";
+  document.getElementById("edit-inv-price-input").value = String(Math.round(Number(item.priceUsd) || 0));
+  document.getElementById("edit-inv-color-input").value = item.color || "";
+  document.getElementById("edit-inv-size-input").value = item.sizeRange || "";
+  document.getElementById("edit-inv-desired-size-input").value = item.desiredSizeNote || "";
+  document.getElementById("edit-inv-instock-input").checked = item.inStock !== false;
+  document.getElementById("edit-inv-wishlist-input").checked = Boolean(item.wishlist);
+  document.getElementById("edit-inventory-modal").classList.remove("hidden");
+}
+
+function closeEditInventoryModal() {
+  state.editingInventoryId = null;
+  document.getElementById("edit-inventory-modal").classList.add("hidden");
+}
+
+function openAddTryOnModal() {
+  document.getElementById("tryon-title-input").value = "";
+  document.getElementById("tryon-audience-select").value = "Ladies";
+  document.getElementById("tryon-mode-select").value = "STUDIO_MODEL";
+  document.getElementById("tryon-photo-input").value = "";
+  document.getElementById("tryon-note-input").value = "";
+  const errEl = document.getElementById("tryon-form-error");
+  if (errEl) {
+    errEl.textContent = "";
+    errEl.classList.add("hidden");
+  }
+  document.getElementById("add-tryon-modal").classList.remove("hidden");
+}
+
+function closeAddTryOnModal() {
+  document.getElementById("add-tryon-modal").classList.add("hidden");
+}
+
+function openTryOnDetailModal(lookId) {
+  const look = (state.tryOnGallery || []).find((l) => l.id === lookId);
+  if (!look) return;
+  state.activeTryOnLookId = lookId;
+  document.getElementById("tryon-detail-mode-pill").textContent = formatTryOnModeLabel(look.mode);
+  document.getElementById("tryon-detail-title").textContent = look.title || "Saved Try-On Look";
+  document.getElementById("tryon-detail-meta").textContent =
+    `${look.audience || "Ladies"} \u2022 ${formatTryOnDateLabel(look.createdAtMs)}`;
+  const img = document.getElementById("tryon-detail-img");
+  img.src = look.imageDataUrl;
+  img.alt = `${look.title || "Saved try-on look"} preview`;
+  const noteEl = document.getElementById("tryon-detail-note");
+  noteEl.textContent = look.tweakNote || "";
+  noteEl.classList.toggle("hidden", !look.tweakNote);
+  const dlLink = document.getElementById("tryon-detail-download-link");
+  dlLink.href = look.imageDataUrl;
+  const safeSlug = String(look.title || "look").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "look";
+  dlLink.setAttribute("download", `modest-tailor-${safeSlug}.jpg`);
+  document.getElementById("tryon-detail-modal").classList.remove("hidden");
+}
+
+function closeTryOnDetailModal() {
+  state.activeTryOnLookId = null;
+  document.getElementById("tryon-detail-modal").classList.add("hidden");
+}
+
+function resizeImageFileToDataUrl(file, maxEdge = 560, maxChars = 190000) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read image file."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Selected file is not a valid image."));
+      img.onload = () => {
+        const scale = Math.min(1, maxEdge / Math.max(img.width || 1, img.height || 1));
+        const width = Math.max(1, Math.round((img.width || 1) * scale));
+        const height = Math.max(1, Math.round((img.height || 1) * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          reject(new Error("Canvas image resizing is unavailable in this browser."));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        let quality = 0.8;
+        let dataUrl = canvas.toDataURL("image/jpeg", quality);
+        while (dataUrl.length > maxChars && quality > 0.35) {
+          quality -= 0.12;
+          dataUrl = canvas.toDataURL("image/jpeg", quality);
+        }
+        resolve(dataUrl);
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 /* Shared Deep-Link Banner */
 function hydrateSharedDeepLink() {
   const params = new URLSearchParams(window.location.search);
@@ -3567,7 +3836,117 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("composer-results-wrap").scrollIntoView({ behavior: "smooth", block: "nearest" });
   });
 
-  // Closet controls
+  // Edit Boutique Piece & Wishlist Modal
+  document.getElementById("close-edit-inv-btn").addEventListener("click", closeEditInventoryModal);
+  document.getElementById("cancel-edit-inv-btn").addEventListener("click", closeEditInventoryModal);
+  document.getElementById("edit-inventory-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const id = state.editingInventoryId;
+    if (!id) return;
+    const name = document.getElementById("edit-inv-name-input").value.trim();
+    const boutiqueName = document.getElementById("edit-inv-boutique-input").value.trim() || "Local Atelier";
+    const priceRaw = Number(document.getElementById("edit-inv-price-input").value);
+    const priceUsd = Number.isFinite(priceRaw) ? Math.min(50000, Math.max(0, priceRaw)) : 0;
+    const color = document.getElementById("edit-inv-color-input").value.trim() || "Neutral";
+    const sizeRange = document.getElementById("edit-inv-size-input").value.trim() || "One Size";
+    const desiredSizeNote = document.getElementById("edit-inv-desired-size-input").value.trim().slice(0, 40);
+    const inStock = Boolean(document.getElementById("edit-inv-instock-input").checked);
+    const wishlist = Boolean(document.getElementById("edit-inv-wishlist-input").checked);
+
+    state.inventory = (state.inventory || []).map((item) =>
+      item.id === id
+        ? {
+            ...item,
+            name: name || item.name,
+            boutiqueName,
+            priceUsd,
+            color,
+            sizeRange,
+            desiredSizeNote,
+            inStock,
+            wishlist
+          }
+        : item
+    );
+    saveInventoryToStorage(state.inventory);
+    closeEditInventoryModal();
+    renderAll();
+    showToast(`Updated "${name || "boutique piece"}" (${formatUsd(priceUsd)}).`);
+  });
+
+  // Closet controls & Try-On Gallery
+  document.getElementById("closet-tab-outfits").addEventListener("click", () => {
+    state.closetSubTab = "outfits";
+    renderCloset();
+  });
+  document.getElementById("closet-tab-gallery").addEventListener("click", () => {
+    state.closetSubTab = "gallery";
+    renderCloset();
+  });
+  document.getElementById("open-add-tryon-btn").addEventListener("click", openAddTryOnModal);
+  document.getElementById("tryon-empty-add-btn").addEventListener("click", openAddTryOnModal);
+  document.getElementById("close-add-tryon-btn").addEventListener("click", closeAddTryOnModal);
+  document.getElementById("cancel-add-tryon-btn").addEventListener("click", closeAddTryOnModal);
+  document.getElementById("add-tryon-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById("tryon-form-error");
+    const submitBtn = document.getElementById("save-tryon-submit-btn");
+    const title = document.getElementById("tryon-title-input").value.trim();
+    const audience = document.getElementById("tryon-audience-select").value || "Ladies";
+    const mode = document.getElementById("tryon-mode-select").value || "STUDIO_MODEL";
+    const tweakNote = document.getElementById("tryon-note-input").value.trim();
+    const fileInput = document.getElementById("tryon-photo-input");
+    const file = fileInput?.files?.[0] || null;
+
+    if (!title) return;
+    if (!file) {
+      errEl.textContent = "Please choose a fitting photo or studio reference image to save.";
+      errEl.classList.remove("hidden");
+      return;
+    }
+
+    errEl.classList.add("hidden");
+    submitBtn.disabled = true;
+    try {
+      const imageDataUrl = await resizeImageFileToDataUrl(file);
+      const entry = {
+        id: `tryon-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        title,
+        audience,
+        mode,
+        tweakNote,
+        imageDataUrl,
+        createdAtMs: Date.now()
+      };
+      const nextGallery = [entry, ...(state.tryOnGallery || [])];
+      if (!saveTryOnGalleryToStorage(nextGallery)) {
+        errEl.textContent = "Browser storage is full. Delete an older look before saving a new one.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+      state.tryOnGallery = nextGallery;
+      state.closetSubTab = "gallery";
+      closeAddTryOnModal();
+      renderAll();
+      showToast(`Saved "${title}" to Try-On Gallery.`);
+    } catch (err) {
+      errEl.textContent = err?.message || "Could not process selected image.";
+      errEl.classList.remove("hidden");
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+  document.getElementById("close-tryon-detail-btn").addEventListener("click", closeTryOnDetailModal);
+  document.getElementById("tryon-detail-delete-btn").addEventListener("click", () => {
+    const id = state.activeTryOnLookId;
+    if (!id) return;
+    state.tryOnGallery = (state.tryOnGallery || []).filter((l) => l.id !== id);
+    saveTryOnGalleryToStorage(state.tryOnGallery);
+    closeTryOnDetailModal();
+    renderAll();
+    showToast("Deleted look from Try-On Gallery.");
+  });
+
   document.getElementById("closet-back-studio-btn").addEventListener("click", () => switchView("studio"));
   document.getElementById("closet-empty-cta").addEventListener("click", () => switchView("studio"));
   document.getElementById("closet-search-input").addEventListener("input", (e) => {

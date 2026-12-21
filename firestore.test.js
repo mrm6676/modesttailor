@@ -356,3 +356,106 @@ test("10. Clothing size fields can be updated on StyleProfile and oversized valu
     })
   );
 });
+
+test("11. Inventory owner can toggle wishlist and edit price/desiredSizeNote", async () => {
+  const created = new Date(Date.now() - 5000);
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const itemRef = aliceDb
+    .collection("users")
+    .doc(ALICE_UID)
+    .collection("inventory")
+    .doc("item_wish_1");
+
+  await assertSucceeds(
+    itemRef.set({
+      ...validInventory(ALICE_UID, created),
+      wishlist: false,
+      desiredSizeNote: "",
+    })
+  );
+  await assertSucceeds(
+    itemRef.update({
+      wishlist: true,
+      updatedAt: new Date(Date.now() - 2000),
+    })
+  );
+  await assertSucceeds(
+    itemRef.update({
+      name: "Rosewood Pleated Satin Maxi Skirt",
+      category: "Bottom",
+      audience: "Ladies",
+      boutiqueName: "Atelier Noor",
+      neighborhood: "Downtown Promenade",
+      priceUsd: 95.0,
+      color: "Rosewood",
+      sizeRange: "XS - XL",
+      coverageSummary: "Opaque ankle-length pleated drape",
+      trendTag: "Pleated Satin Movement",
+      inStock: false,
+      wishlist: true,
+      desiredSizeNote: "M",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  await assertFails(
+    itemRef.update({
+      priceUsd: -5,
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+});
+
+test("12. Try-on gallery enforces owner isolation, mode enum, and immutable updates", async () => {
+  const now = new Date(Date.now() - 1000);
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const lookRef = aliceDb
+    .collection("users")
+    .doc(ALICE_UID)
+    .collection("try_on_looks")
+    .doc("look_01");
+
+  const validLook = {
+    userId: ALICE_UID,
+    title: "Sage Linen Trench",
+    audience: "Ladies",
+    targetSubtitle: "Atelier Noor",
+    mode: "STUDIO_MODEL",
+    coverageSummary: "High collar, wrist sleeves",
+    tweakNote: "Ivory hijab",
+    pieces: ["Sage Trench"],
+    imageBase64: "dGVzdA==",
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await assertSucceeds(lookRef.set(validLook));
+  await assertSucceeds(lookRef.get());
+  await assertSucceeds(
+    aliceDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("try_on_looks")
+      .where("userId", "==", ALICE_UID)
+      .get()
+  );
+  await assertFails(lookRef.update({ title: "Tampered" }));
+  await assertFails(
+    bobDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("try_on_looks")
+      .doc("look_01")
+      .get()
+  );
+  await assertFails(
+    aliceDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("try_on_looks")
+      .doc("look_bad_mode")
+      .set({ ...validLook, mode: "UNKNOWN" })
+  );
+  await assertSucceeds(lookRef.delete());
+});
+

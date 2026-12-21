@@ -299,84 +299,124 @@
         </div>
       </div>
 
-      <div class="closet-controls surface-panel">
-        <div class="search-bar-wrap">
-          <input
-            type="search"
-            id="closet-search-input"
-            class="search-input"
-            placeholder="Search by title, boutique, garment, or #tag (e.g. #work, #summer)..."
-            aria-label="Search My Closet"
-          />
-          <button type="button" id="closet-search-clear" class="btn btn-sm btn-ghost hidden">
-            Clear
-          </button>
-        </div>
-
-        <label class="closet-size-toggle-bar" id="closet-exact-size-bar" for="closet-exact-size-toggle">
-          <span class="closet-size-toggle-left">
-            <span class="closet-size-icon" aria-hidden="true">&#128207;</span>
-            <span class="closet-size-copy">
-              <span class="closet-size-title-row">
-                <strong>Exact Size Match</strong>
-                <span class="pill pill-sage" id="closet-exact-size-count">0/0 fit</span>
-              </span>
-              <small id="closet-exact-size-summary" class="muted"></small>
-            </span>
-          </span>
-          <span class="switch-control">
-            <input type="checkbox" id="closet-exact-size-toggle" />
-            <span class="switch-slider" aria-hidden="true"></span>
-          </span>
-        </label>
-
-        <div class="chip-row" id="closet-tag-chips" aria-label="Filter by style tags"></div>
-        <div class="chip-row" id="closet-audience-chips" aria-label="Filter by audience or favorites"></div>
-      </div>
-
-      <div id="closet-match-bar" class="closet-match-bar hidden">
-        <span id="closet-match-count" class="small muted"></span>
-        <button type="button" class="btn btn-sm btn-ghost" id="closet-clear-filters-btn">
-          Clear Filters
+      <div class="closet-segment-row" role="tablist" aria-label="My Closet sections">
+        <button type="button" class="filter-chip active" id="closet-tab-outfits" role="tab" aria-selected="true">
+          Saved Outfits
+        </button>
+        <button type="button" class="filter-chip" id="closet-tab-gallery" role="tab" aria-selected="false">
+          Try-On Gallery <span class="tab-inline-count" id="closet-gallery-tab-count">0</span>
         </button>
       </div>
 
-      <section
-        id="closet-analytics-panel"
-        class="surface-panel closet-analytics-panel hidden"
-        aria-label="Wardrobe Breakdown Charts"
-      >
-        <div class="closet-analytics-head">
-          <div class="closet-analytics-title-wrap">
-            <span class="closet-analytics-icon" aria-hidden="true">&#9685;</span>
-            <div>
-              <h2 class="closet-analytics-title">Wardrobe Breakdown</h2>
-              <p class="small muted" id="closet-analytics-summary">Color palette &amp; boutique favorites</p>
-            </div>
+      <div id="closet-outfits-panel" class="closet-sub-panel">
+        <div class="closet-controls surface-panel">
+          <div class="search-bar-wrap">
+            <input
+              type="search"
+              id="closet-search-input"
+              class="search-input"
+              placeholder="Search by title, boutique, garment, or #tag (e.g. #work, #summer)..."
+              aria-label="Search My Closet"
+            />
+            <button type="button" id="closet-search-clear" class="btn btn-sm btn-ghost hidden">
+              Clear
+            </button>
           </div>
-          <button
-            type="button"
-            class="btn btn-sm btn-ghost"
-            id="closet-analytics-toggle-btn"
-            aria-expanded="true"
-          >
-            Hide Charts
+
+          <label class="closet-size-toggle-bar" id="closet-exact-size-bar" for="closet-exact-size-toggle">
+            <span class="closet-size-toggle-left">
+              <span class="closet-size-icon" aria-hidden="true">&#128207;</span>
+              <span class="closet-size-copy">
+                <span class="closet-size-title-row">
+                  <strong>Exact Size Match</strong>
+                  <span class="pill pill-sage" id="closet-exact-size-count">0/0 fit</span>
+                </span>
+                <small id="closet-exact-size-summary" class="muted"></small>
+              </span>
+            </span>
+            <span class="switch-control">
+              <input type="checkbox" id="closet-exact-size-toggle" />
+              <span class="switch-slider" aria-hidden="true"></span>
+            </span>
+          </label>
+
+          <div class="chip-row" id="closet-tag-chips" aria-label="Filter by style tags"></div>
+          <div class="chip-row" id="closet-audience-chips" aria-label="Filter by audience or favorites"></div>
+        </div>
+
+        <div id="closet-match-bar" class="closet-match-bar hidden">
+          <span id="closet-match-count" class="small muted"></span>
+          <button type="button" class="btn btn-sm btn-ghost" id="closet-clear-filters-btn">
+            Clear Filters
           </button>
         </div>
-        <div id="recharts-closet-root" class="recharts-closet-wrap"></div>
-      </section>
 
-      <div id="closet-grid" class="closet-grid"></div>
+        <section
+          id="closet-analytics-panel"
+          class="surface-panel closet-analytics-panel hidden"
+          aria-label="Wardrobe Breakdown Charts"
+        >
+          <div class="closet-analytics-head">
+            <div class="closet-analytics-title-wrap">
+              <span class="closet-analytics-icon" aria-hidden="true">&#9685;</span>
+              <div>
+                <h2 class="closet-analytics-title">Wardrobe Breakdown</h2>
+                <p class="small muted" id="closet-analytics-summary">Color palette &amp; boutique favorites</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="btn btn-sm btn-ghost"
+              id="closet-analytics-toggle-btn"
+              aria-expanded="true"
+            >
+              Hide Charts
+            </button>
+          </div>
+          <div id="recharts-closet-root" class="recharts-closet-wrap"></div>
+        </section>
 
-      <div id="closet-empty-state" class="surface-panel empty-state hidden">
-        <h2 class="serif-title">Your Closet Lookbook Is Waiting</h2>
-        <p class="muted" id="closet-empty-message">
-          Bookmark curated ensembles from Modest Tailor Studio to keep your favorite modest looks and notes ready anytime.
-        </p>
-        <div class="hero-actions" style="justify-content: center; margin-top: 12px;">
-          <button type="button" class="btn btn-primary" id="closet-empty-cta">
-            Explore Modest Tailor Studio
+        <div id="closet-grid" class="closet-grid"></div>
+
+        <div id="closet-empty-state" class="surface-panel empty-state hidden">
+          <h2 class="serif-title">Your Closet Lookbook Is Waiting</h2>
+          <p class="muted" id="closet-empty-message">
+            Bookmark curated ensembles from Modest Tailor Studio to keep your favorite modest looks and notes ready anytime.
+          </p>
+          <div class="hero-actions" style="justify-content: center; margin-top: 12px;">
+            <button type="button" class="btn btn-primary" id="closet-empty-cta">
+              Explore Modest Tailor Studio
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Try-On Gallery Sub-Panel -->
+      <div id="try-on-gallery-panel" class="closet-sub-panel hidden" aria-label="Personal Try-On Gallery">
+        <div class="surface-panel tryon-gallery-header-card">
+          <div class="tryon-gallery-header-copy">
+            <strong class="tryon-gallery-heading">Personal Try-On Gallery</strong>
+            <p class="small muted" style="margin: 2px 0 0;">
+              Live AI virtual try-on synthesis runs in the Android app via Firebase AI Logic (Studio Preview by default). Here you can save, organize, and download fitting photos or studio reference cards in browser storage.
+            </p>
+          </div>
+          <button type="button" class="btn btn-sm btn-primary" id="open-add-tryon-btn">
+            + Save Look / Fitting Photo
           </button>
+        </div>
+
+        <div id="try-on-gallery-grid" class="tryon-gallery-grid"></div>
+
+        <div id="try-on-gallery-empty" class="surface-panel empty-state hidden">
+          <h2 class="serif-title">No Saved Try-On Looks Yet</h2>
+          <p class="muted">
+            Upload a fitting photo or studio preview reference card to build your personal modest try-on lookbook.
+          </p>
+          <div class="hero-actions" style="justify-content: center; margin-top: 12px;">
+            <button type="button" class="btn btn-primary" id="tryon-empty-add-btn">
+              + Save Look / Fitting Photo
+            </button>
+          </div>
         </div>
       </div>
     </section>
@@ -817,6 +857,135 @@
           <button type="submit" class="btn btn-primary">Add to Local Stock</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT BOUTIQUE PIECE & WISHLIST -->
+  <div id="edit-inventory-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="edit-inv-modal-title">
+    <div class="modal-card modal-card-lg">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">UPDATE ITEM</p>
+          <h2 id="edit-inv-modal-title" class="serif-title">Edit Price &amp; Restock Wishlist</h2>
+        </div>
+        <button type="button" class="icon-close-btn" id="close-edit-inv-btn" aria-label="Close edit piece dialog">&times;</button>
+      </div>
+      <form id="edit-inventory-form" class="modal-body-scroll">
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="edit-inv-name-input">Garment Name</label>
+            <input id="edit-inv-name-input" type="text" class="text-input" required />
+          </div>
+          <div class="form-field">
+            <label for="edit-inv-boutique-input">Boutique Name</label>
+            <input id="edit-inv-boutique-input" type="text" class="text-input" required />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="edit-inv-price-input">Price (USD)</label>
+            <input id="edit-inv-price-input" type="number" min="0" max="50000" step="1" class="text-input" required />
+          </div>
+          <div class="form-field">
+            <label for="edit-inv-color-input">Primary Color</label>
+            <input id="edit-inv-color-input" type="text" class="text-input" />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="edit-inv-size-input">Size Range</label>
+            <input id="edit-inv-size-input" type="text" class="text-input" required />
+          </div>
+          <div class="form-field">
+            <label for="edit-inv-desired-size-input">Desired Size Note</label>
+            <input id="edit-inv-desired-size-input" type="text" class="text-input" placeholder="e.g., M / 54 in" />
+          </div>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="edit-inv-instock-input" />
+          <span>Currently in stock locally</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="edit-inv-wishlist-input" />
+          <span>Track on Restock Wishlist</span>
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="cancel-edit-inv-btn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD TRY-ON GALLERY CARD -->
+  <div id="add-tryon-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="add-tryon-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">TRY-ON GALLERY</p>
+          <h2 id="add-tryon-modal-title" class="serif-title">Save Look / Fitting Photo</h2>
+        </div>
+        <button type="button" class="icon-close-btn" id="close-add-tryon-btn" aria-label="Close save try-on dialog">&times;</button>
+      </div>
+      <form id="add-tryon-form" class="modal-body-scroll">
+        <div class="form-field">
+          <label for="tryon-title-input">Look Title</label>
+          <input id="tryon-title-input" type="text" class="text-input" placeholder="e.g., Sage Trench Studio Fitting" required />
+        </div>
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="tryon-audience-select">Audience</label>
+            <select id="tryon-audience-select" class="text-input">
+              <option value="Ladies">Ladies</option>
+              <option value="Girls">Girls</option>
+              <option value="Teens">Teens</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="tryon-mode-select">Preview Mode</label>
+            <select id="tryon-mode-select" class="text-input">
+              <option value="STUDIO_MODEL" selected>Studio Preview</option>
+              <option value="MY_PHOTO">My Photo</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="tryon-photo-input">Fitting Photo or Reference Image</label>
+          <input id="tryon-photo-input" type="file" accept="image/*" class="text-input" />
+          <small class="muted">Resized locally before saving to browser storage (max ~150 KB JPEG).</small>
+        </div>
+        <div class="form-field">
+          <label for="tryon-note-input">Styling / Tweak Note (optional)</label>
+          <textarea id="tryon-note-input" rows="2" class="text-input" placeholder="e.g., Paired with champagne modal hijab, ankle-length hem..."></textarea>
+        </div>
+        <p id="tryon-form-error" class="small hidden" style="color: var(--error); margin: 0;"></p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="cancel-add-tryon-btn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="save-tryon-submit-btn">Save to Gallery</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: TRY-ON GALLERY DETAIL -->
+  <div id="tryon-detail-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tryon-detail-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="pill pill-sage" id="tryon-detail-mode-pill">Studio Preview</span>
+          <h2 id="tryon-detail-title" class="serif-title" style="margin-top: 8px;"></h2>
+          <p class="small muted" id="tryon-detail-meta"></p>
+        </div>
+        <button type="button" class="icon-close-btn" id="close-tryon-detail-btn" aria-label="Close try-on look details">&times;</button>
+      </div>
+      <div class="modal-body-scroll">
+        <img id="tryon-detail-img" class="tryon-detail-preview" alt="Saved try-on look preview" />
+        <p class="small" id="tryon-detail-note"></p>
+      </div>
+      <div class="modal-footer modal-footer-wrap">
+        <a id="tryon-detail-download-link" class="btn btn-sm btn-primary" download="modest-tailor-look.jpg">Download Image</a>
+        <button type="button" class="btn btn-sm btn-danger" id="tryon-detail-delete-btn">Delete</button>
+      </div>
     </div>
   </div>
 

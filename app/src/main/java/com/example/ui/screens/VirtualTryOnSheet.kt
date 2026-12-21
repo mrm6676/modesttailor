@@ -37,6 +37,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BookmarkAdded
+import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.Close
@@ -116,7 +118,8 @@ internal fun VirtualTryOnSheet(
     onApplyQuickTweak: (String) -> Unit,
     onGenerate: () -> Unit,
     onCancelGeneration: () -> Unit,
-    onShareResult: (Bitmap, String) -> Unit
+    onShareResult: (Bitmap, String) -> Unit,
+    onSaveToGallery: (Bitmap) -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -137,7 +140,8 @@ internal fun VirtualTryOnSheet(
             onApplyQuickTweak = onApplyQuickTweak,
             onGenerate = onGenerate,
             onCancelGeneration = onCancelGeneration,
-            onShareResult = onShareResult
+            onShareResult = onShareResult,
+            onSaveToGallery = onSaveToGallery
         )
     }
 }
@@ -156,7 +160,8 @@ internal fun VirtualTryOnSheetContent(
     onApplyQuickTweak: (String) -> Unit,
     onGenerate: () -> Unit,
     onCancelGeneration: () -> Unit,
-    onShareResult: (Bitmap, String) -> Unit
+    onShareResult: (Bitmap, String) -> Unit,
+    onSaveToGallery: (Bitmap) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -287,7 +292,10 @@ internal fun VirtualTryOnSheetContent(
                             originalPhoto = state.userPhoto,
                             showOriginal = showOriginalInResult,
                             isSharing = isSharingResult,
+                            isSavingToGallery = state.isSavingToGallery,
+                            savedToGallery = state.savedCurrentRender,
                             onToggleOriginal = { showOriginalInResult = it },
+                            onSaveToGallery = { onSaveToGallery(renderState.bitmap) },
                             onShare = { onShareResult(renderState.bitmap, renderState.targetTitle) },
                             onRegenerate = onGenerate
                         )
@@ -740,7 +748,10 @@ private fun TryOnSuccessCard(
     originalPhoto: Bitmap?,
     showOriginal: Boolean,
     isSharing: Boolean,
+    isSavingToGallery: Boolean,
+    savedToGallery: Boolean,
     onToggleOriginal: (Boolean) -> Unit,
+    onSaveToGallery: () -> Unit,
     onShare: () -> Unit,
     onRegenerate: () -> Unit
 ) {
@@ -809,6 +820,36 @@ private fun TryOnSuccessCard(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
+            }
+
+            Button(
+                onClick = onSaveToGallery,
+                enabled = !isSavingToGallery && !savedToGallery,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("try_on_save_gallery_button")
+            ) {
+                if (isSavingToGallery) {
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(16.dp)
+                    )
+                } else {
+                    Icon(
+                        imageVector = if (savedToGallery) Icons.Default.BookmarkAdded else Icons.Default.BookmarkBorder,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(
+                        if (savedToGallery) R.string.try_on_saved_gallery_cta else R.string.try_on_save_gallery_cta
+                    )
+                )
             }
 
             Row(

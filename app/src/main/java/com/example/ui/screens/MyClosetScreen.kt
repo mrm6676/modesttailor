@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -65,6 +67,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -72,6 +77,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -100,6 +106,7 @@ import com.example.R
 import com.example.data.model.AiCuratedOutfit
 import com.example.data.model.InventoryItem
 import com.example.data.model.SavedOutfit
+import com.example.data.model.SavedTryOnLook
 import com.example.data.model.StyleProfile
 import com.example.data.model.formattedSizeSummary
 import com.example.ui.components.ScrollControlsDock
@@ -122,13 +129,20 @@ import com.example.util.SizeMatchingHelper.matchesExactSizes
 
 private val MY_CLOSET_FILTERS = listOf("All", "Favorites", "Ladies", "Girls", "Teens")
 
+enum class ClosetSubTab {
+    OUTFITS,
+    TRY_ON_GALLERY
+}
+
 @Composable
 fun MyClosetScreen(
     savedOutfitsState: DataUiState<List<SavedOutfit>>,
+    tryOnLooksState: DataUiState<List<SavedTryOnLook>> = DataUiState.Success(emptyList()),
     styleProfile: StyleProfile? = null,
     inventoryItems: List<InventoryItem> = emptyList(),
     capsuleOutfitIds: Set<String> = emptySet(),
     isAuthenticated: Boolean = true,
+    initialTab: ClosetSubTab = ClosetSubTab.OUTFITS,
     onSignInClick: () -> Unit = {},
     onToggleFavorite: (outfitId: String, favorite: Boolean) -> Unit,
     onUpdateOutfitNotes: (outfitId: String, title: String, stylingNotes: String, favorite: Boolean) -> Unit,
@@ -137,8 +151,111 @@ fun MyClosetScreen(
     onAddToShopping: (String, OutfitPriceBreakdown) -> Unit = { _, _ -> },
     onToggleCapsule: (String, String) -> Unit = { _, _ -> },
     onTryOnOutfit: (SavedOutfit) -> Unit = {},
+    onDeleteTryOnLook: (lookId: String) -> Unit = {},
+    onShareTryOnLook: (Bitmap, String) -> Unit = { _, _ -> },
+    onTryAgainSavedLook: (SavedTryOnLook) -> Unit = {},
     onNavigateToStylist: () -> Unit = {}
 ) {
+    var activeTab by rememberSaveable { mutableStateOf(initialTab) }
+    LaunchedEffect(initialTab) {
+        if (initialTab == ClosetSubTab.TRY_ON_GALLERY) {
+            activeTab = ClosetSubTab.TRY_ON_GALLERY
+        }
+    }
+    BackHandler(enabled = activeTab == ClosetSubTab.TRY_ON_GALLERY) {
+        activeTab = ClosetSubTab.OUTFITS
+    }
+
+    val tryOnCount = (tryOnLooksState as? DataUiState.Success)?.data?.size ?: 0
+    val headerSection: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.lookbook_title),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    if (activeTab == ClosetSubTab.OUTFITS && savedOutfitsState is DataUiState.Success && savedOutfitsState.data.isNotEmpty()) {
+                        val total = savedOutfitsState.data.size
+                        val favs = savedOutfitsState.data.count { it.favorite }
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = CircleShape
+                        ) {
+                            Text(
+                                text = "$total Saved • $favs Pinned",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            )
+                        }
+                    } else if (activeTab == ClosetSubTab.TRY_ON_GALLERY && tryOnCount > 0) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = CircleShape
+                        ) {
+                            Text(
+                                text = "$tryOnCount Saved",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = stringResource(
+                        if (isAuthenticated) R.string.lookbook_subtitle else R.string.lookbook_subtitle_guest
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                SegmentedButton(
+                    selected = activeTab == ClosetSubTab.OUTFITS,
+                    onClick = { activeTab = ClosetSubTab.OUTFITS },
+                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                    modifier = Modifier.testTag("closet_tab_outfits")
+                ) {
+                    Text(stringResource(R.string.closet_tab_outfits), maxLines = 1)
+                }
+                SegmentedButton(
+                    selected = activeTab == ClosetSubTab.TRY_ON_GALLERY,
+                    onClick = { activeTab = ClosetSubTab.TRY_ON_GALLERY },
+                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                    modifier = Modifier.testTag("closet_tab_gallery")
+                ) {
+                    val label = if (tryOnCount > 0) {
+                        "${stringResource(R.string.closet_tab_gallery)} ($tryOnCount)"
+                    } else {
+                        stringResource(R.string.closet_tab_gallery)
+                    }
+                    Text(label, maxLines = 1)
+                }
+            }
+        }
+    }
+
+    if (activeTab == ClosetSubTab.TRY_ON_GALLERY) {
+        TryOnGalleryContent(
+            tryOnLooksState = tryOnLooksState,
+            isAuthenticated = isAuthenticated,
+            headerContent = headerSection,
+            onDeleteLook = onDeleteTryOnLook,
+            onShareLook = onShareTryOnLook,
+            onTryAgainLook = onTryAgainSavedLook,
+            onNavigateToStylist = onNavigateToStylist
+        )
+        return
+    }
+
     var selectedFilter by rememberSaveable { mutableStateOf("All") }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var exactSizeOnly by rememberSaveable { mutableStateOf(false) }
@@ -186,41 +303,7 @@ fun MyClosetScreen(
         ) {
             // Header
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.lookbook_title),
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        if (savedOutfitsState is DataUiState.Success && savedOutfitsState.data.isNotEmpty()) {
-                            val total = savedOutfitsState.data.size
-                            val favs = savedOutfitsState.data.count { it.favorite }
-                            Surface(
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                shape = CircleShape
-                            ) {
-                                Text(
-                                    text = "$total Saved • $favs Pinned",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                                )
-                            }
-                        }
-                    }
-                    Text(
-                        text = stringResource(
-                            if (isAuthenticated) R.string.lookbook_subtitle else R.string.lookbook_subtitle_guest
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                headerSection()
             }
 
             if (!isAuthenticated) {

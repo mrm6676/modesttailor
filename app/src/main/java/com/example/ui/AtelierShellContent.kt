@@ -79,14 +79,18 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.R
+import com.example.data.ai.TryOnMode
+import com.example.data.ai.TryOnTarget
 import com.example.data.ai.VirtualTryOnService
 import com.example.data.ai.toTryOnTarget
 import com.example.data.model.AiCuratedOutfit
 import com.example.data.model.FeedbackVote
 import com.example.data.model.InventoryItem
 import com.example.data.model.SavedOutfit
+import com.example.data.model.SavedTryOnLook
 import com.example.data.model.StyleProfile
 import com.example.ui.screens.BoutiqueInventoryScreen
+import com.example.ui.screens.ClosetSubTab
 import com.example.ui.screens.ModestyProfileScreen
 import com.example.ui.screens.MyClosetScreen
 import com.example.ui.screens.PlannerScreen
@@ -102,6 +106,7 @@ import com.example.util.ExactSizeStockAlertState
 import com.example.util.OutfitDesignArtworkHelper
 import com.example.util.OutfitShareHelper
 import com.example.util.PlannerActions
+import com.example.util.toTryOnTarget
 import kotlinx.coroutines.launch
 
 internal enum class AtelierDestination(
@@ -149,6 +154,7 @@ internal fun AtelierShellContent(
     profileState: DataUiState<StyleProfile>,
     inventoryState: DataUiState<List<InventoryItem>>,
     savedOutfitsState: DataUiState<List<SavedOutfit>>,
+    tryOnLooksState: DataUiState<List<SavedTryOnLook>> = DataUiState.Success(emptyList()),
     dailyEditState: DailyEditUiState,
     stylistState: StylistUiState,
     garmentScanState: GarmentScanUiState,
@@ -157,6 +163,7 @@ internal fun AtelierShellContent(
     dailyFeedbackVotes: Map<String, FeedbackVote>,
     submittingFeedbackTitles: Set<String>,
     savedOutfitsCount: Int,
+    tryOnLooksCount: Int = 0,
     sizeMatchAlertState: ExactSizeStockAlertState = ExactSizeStockAlertState(),
     plannerState: AtelierPlannerState = AtelierPlannerState(),
     plannerActions: PlannerActions = PlannerActions(),
@@ -173,7 +180,11 @@ internal fun AtelierShellContent(
     onSeedStarterInventory: () -> Unit,
     onAddInventoryItem: (InventoryItem) -> Unit,
     onToggleInventoryStock: (itemId: String, inStock: Boolean) -> Unit,
+    onToggleInventoryWishlist: (itemId: String, wishlist: Boolean) -> Unit = { _, _ -> },
+    onUpdateInventoryItem: (InventoryItem) -> Unit = {},
     onDeleteInventoryItem: (itemId: String) -> Unit,
+    onSaveTryOnLook: (TryOnTarget, TryOnMode, Bitmap, String, (Boolean) -> Unit) -> Unit = { _, _, _, _, cb -> cb(false) },
+    onDeleteTryOnLook: (lookId: String) -> Unit = {},
     onAnalyzeGarmentBitmap: (Bitmap) -> Unit,
     onClearGarmentScan: () -> Unit,
     onToggleOutfitFavorite: (outfitId: String, favorite: Boolean) -> Unit,
@@ -187,6 +198,7 @@ internal fun AtelierShellContent(
     val scope = rememberCoroutineScope()
 
     var currentTab by rememberSaveable { mutableStateOf(AtelierDestination.STYLIST) }
+    var closetInitialTab by rememberSaveable { mutableStateOf(ClosetSubTab.OUTFITS) }
     var sharingOutfitTitle by remember { mutableStateOf<String?>(null) }
     var isSharingTryOn by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -253,8 +265,10 @@ internal fun AtelierShellContent(
         val msg = statusMessage
         if (!msg.isNullOrBlank()) {
             val isClosetSave = msg.contains("to your Closet")
+            val isGallerySave = msg.contains("to your Try-On Gallery")
             val isPlannerAdd = msg.contains("to Shopping List") || msg.contains("to Travel Capsule")
             val actionLabel = when {
+                isGallerySave -> "View Gallery"
                 isClosetSave -> "My Closet"
                 isPlannerAdd -> "Planner"
                 else -> null
@@ -266,7 +280,14 @@ internal fun AtelierShellContent(
             )
             if (result == SnackbarResult.ActionPerformed) {
                 when {
-                    isClosetSave -> currentTab = AtelierDestination.LOOKBOOK
+                    isGallerySave -> {
+                        closetInitialTab = ClosetSubTab.TRY_ON_GALLERY
+                        currentTab = AtelierDestination.LOOKBOOK
+                    }
+                    isClosetSave -> {
+                        closetInitialTab = ClosetSubTab.OUTFITS
+                        currentTab = AtelierDestination.LOOKBOOK
+                    }
                     isPlannerAdd -> currentTab = AtelierDestination.PLANNER
                 }
             }
@@ -297,7 +318,7 @@ internal fun AtelierShellContent(
                                     ClosetBadgeIcon(
                                         dest = dest,
                                         selected = selected,
-                                        savedOutfitsCount = savedOutfitsCount,
+                                        savedOutfitsCount = savedOutfitsCount + tryOnLooksCount,
                                         newExactSizeStockCount = sizeMatchAlertState.unreadCount,
                                         pendingShoppingCount = plannerState.shoppingList.count { !it.purchased }
                                     )
@@ -328,7 +349,7 @@ internal fun AtelierShellContent(
                                     ClosetBadgeIcon(
                                         dest = dest,
                                         selected = selected,
-                                        savedOutfitsCount = savedOutfitsCount,
+                                        savedOutfitsCount = savedOutfitsCount + tryOnLooksCount,
                                         newExactSizeStockCount = sizeMatchAlertState.unreadCount,
                                         pendingShoppingCount = plannerState.shoppingList.count { !it.purchased }
                                     )
@@ -378,6 +399,8 @@ internal fun AtelierShellContent(
                             onAcknowledgeSizeMatchAlerts = onAcknowledgeSizeMatchAlerts,
                             onAddItem = onAddInventoryItem,
                             onToggleStock = onToggleInventoryStock,
+                            onToggleWishlist = onToggleInventoryWishlist,
+                            onUpdateItem = onUpdateInventoryItem,
                             onDeleteItem = onDeleteInventoryItem,
                             onSeedStarterInventory = onSeedStarterInventory,
                             onAnalyzeGarmentBitmap = onAnalyzeGarmentBitmap,
@@ -387,10 +410,12 @@ internal fun AtelierShellContent(
 
                         AtelierDestination.LOOKBOOK -> MyClosetScreen(
                             savedOutfitsState = savedOutfitsState,
+                            tryOnLooksState = tryOnLooksState,
                             styleProfile = activeProfile,
                             inventoryItems = (inventoryState as? DataUiState.Success)?.data.orEmpty(),
                             capsuleOutfitIds = plannerState.capsule.includedOutfitIds,
                             isAuthenticated = isAuthenticated,
+                            initialTab = closetInitialTab,
                             onSignInClick = onSignInClick,
                             onToggleFavorite = onToggleOutfitFavorite,
                             onUpdateOutfitNotes = onUpdateSavedOutfitNotes,
@@ -399,6 +424,9 @@ internal fun AtelierShellContent(
                             onAddToShopping = plannerActions.onAddShoppingFromOutfit,
                             onToggleCapsule = plannerActions.onToggleOutfitInCapsule,
                             onTryOnOutfit = { outfit -> tryOnViewModel.openTryOn(outfit.toTryOnTarget()) },
+                            onDeleteTryOnLook = onDeleteTryOnLook,
+                            onShareTryOnLook = shareTryOnResult,
+                            onTryAgainSavedLook = { look -> tryOnViewModel.openTryOn(look.toTryOnTarget()) },
                             onNavigateToStylist = { currentTab = AtelierDestination.STYLIST }
                         )
 
@@ -456,7 +484,23 @@ internal fun AtelierShellContent(
                 onApplyQuickTweak = tryOnViewModel::applyQuickTweak,
                 onGenerate = { tryOnViewModel.generate(activeProfile) },
                 onCancelGeneration = tryOnViewModel::cancelGeneration,
-                onShareResult = shareTryOnResult
+                onShareResult = shareTryOnResult,
+                onSaveToGallery = { bitmap ->
+                    val currentTarget = tryOnState.target ?: return@VirtualTryOnSheet
+                    tryOnViewModel.setSavingToGallery(true)
+                    onSaveTryOnLook(
+                        currentTarget,
+                        tryOnState.mode,
+                        bitmap,
+                        tryOnState.customTweakNote
+                    ) { success ->
+                        if (success) {
+                            tryOnViewModel.markCurrentRenderSaved()
+                        } else {
+                            tryOnViewModel.setSavingToGallery(false)
+                        }
+                    }
+                }
             )
         }
     }

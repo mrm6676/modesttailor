@@ -70,6 +70,8 @@ service cloud.firestore {
              data.coverageSummary is string && data.coverageSummary.size() >= 1 && data.coverageSummary.size() <= 240 &&
              data.trendTag is string && data.trendTag.size() >= 1 && data.trendTag.size() <= 60 &&
              data.inStock is bool &&
+             (!('wishlist' in data) || data.wishlist is bool) &&
+             (!('desiredSizeNote' in data) || (data.desiredSizeNote is string && data.desiredSizeNote.size() <= 40)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -104,6 +106,23 @@ service cloud.firestore {
              data.occasion is string && data.occasion.size() <= 80 &&
              data.trendHighlight is string && data.trendHighlight.size() <= 240 &&
              isBoundedStringList(data.matchedPieces, 12) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // 5. SavedTryOnLook Validation (/users/{userId}/try_on_looks/{lookId})
+    function isValidTryOnLook(data, pathUserId) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userId == request.auth.uid &&
+             data.userId == pathUserId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.audience is string && data.audience in ['Ladies', 'Girls', 'Teens', 'Ladies & Girls'] &&
+             data.targetSubtitle is string && data.targetSubtitle.size() <= 100 &&
+             data.mode is string && data.mode in ['MY_PHOTO', 'STUDIO_MODEL'] &&
+             data.coverageSummary is string && data.coverageSummary.size() <= 400 &&
+             data.tweakNote is string && data.tweakNote.size() <= 300 &&
+             isBoundedStringList(data.pieces, 12) &&
+             data.imageBase64 is string && data.imageBase64.size() >= 1 && data.imageBase64.size() <= 350000 &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -173,7 +192,8 @@ service cloud.firestore {
                          incoming().keys().hasOnly([
                            'userId', 'name', 'category', 'audience', 'boutiqueName',
                            'neighborhood', 'priceUsd', 'color', 'sizeRange',
-                           'coverageSummary', 'trendTag', 'inStock', 'createdAt', 'updatedAt'
+                           'coverageSummary', 'trendTag', 'inStock',
+                           'wishlist', 'desiredSizeNote', 'createdAt', 'updatedAt'
                          ]) &&
                          isValidInventoryItem(incoming(), userId);
 
@@ -188,11 +208,14 @@ service cloud.firestore {
                          (
                            // Action 1: Toggle stock availability
                            incoming().diff(existing()).affectedKeys().hasOnly(['inStock', 'updatedAt']) ||
-                           // Action 2: Full garment metadata update
+                           // Action 2: Toggle restock wishlist
+                           incoming().diff(existing()).affectedKeys().hasOnly(['wishlist', 'updatedAt']) ||
+                           // Action 3: Full garment metadata update
                            incoming().diff(existing()).affectedKeys().hasOnly([
                              'name', 'category', 'audience', 'boutiqueName',
                              'neighborhood', 'priceUsd', 'color', 'sizeRange',
-                             'coverageSummary', 'trendTag', 'inStock', 'updatedAt'
+                             'coverageSummary', 'trendTag', 'inStock',
+                             'wishlist', 'desiredSizeNote', 'updatedAt'
                            ])
                          );
 
@@ -293,6 +316,42 @@ service cloud.firestore {
                          request.auth.uid == userId &&
                          isValidId(userId) &&
                          isValidId(feedbackId);
+      }
+
+      match /try_on_looks/{lookId} {
+        allow get: if isSignedIn() &&
+                      request.auth.uid == userId &&
+                      isValidId(userId) &&
+                      isValidId(lookId) &&
+                      existing().userId == request.auth.uid;
+
+        allow list: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       existing().userId == request.auth.uid;
+
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(userId) &&
+                         isValidId(lookId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'audience', 'targetSubtitle', 'mode',
+                           'coverageSummary', 'tweakNote', 'pieces', 'imageBase64',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'audience', 'targetSubtitle', 'mode',
+                           'coverageSummary', 'tweakNote', 'pieces', 'imageBase64',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTryOnLook(incoming(), userId);
+
+        allow update: if false;
+
+        allow delete: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(userId) &&
+                         isValidId(lookId);
       }
     }
   }

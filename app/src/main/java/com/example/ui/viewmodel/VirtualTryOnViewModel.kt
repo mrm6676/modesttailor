@@ -37,11 +37,13 @@ sealed interface TryOnRenderState {
 data class VirtualTryOnSessionState(
     val isSheetOpen: Boolean = false,
     val target: TryOnTarget? = null,
-    val mode: TryOnMode = TryOnMode.MY_PHOTO,
+    val mode: TryOnMode = TryOnMode.STUDIO_MODEL,
     val userPhoto: Bitmap? = null,
     val garmentReferencePhoto: Bitmap? = null,
     val customTweakNote: String = "",
-    val renderState: TryOnRenderState = TryOnRenderState.Idle
+    val renderState: TryOnRenderState = TryOnRenderState.Idle,
+    val isSavingToGallery: Boolean = false,
+    val savedCurrentRender: Boolean = false
 ) {
     val canGenerate: Boolean
         get() = target != null &&
@@ -64,7 +66,9 @@ class VirtualTryOnViewModel(
             current.copy(
                 isSheetOpen = true,
                 target = target,
-                renderState = TryOnRenderState.Idle
+                renderState = TryOnRenderState.Idle,
+                isSavingToGallery = false,
+                savedCurrentRender = false
             )
         }
     }
@@ -76,16 +80,35 @@ class VirtualTryOnViewModel(
 
     fun setMode(mode: TryOnMode) {
         _uiState.update { current ->
-            if (current.mode == mode) current else current.copy(mode = mode, renderState = TryOnRenderState.Idle)
+            if (current.mode == mode) current else current.copy(
+                mode = mode,
+                renderState = TryOnRenderState.Idle,
+                isSavingToGallery = false,
+                savedCurrentRender = false
+            )
         }
     }
 
     fun setUserPhoto(bitmap: Bitmap?) {
-        _uiState.update { it.copy(userPhoto = bitmap, renderState = TryOnRenderState.Idle) }
+        _uiState.update {
+            it.copy(
+                userPhoto = bitmap,
+                renderState = TryOnRenderState.Idle,
+                isSavingToGallery = false,
+                savedCurrentRender = false
+            )
+        }
     }
 
     fun setGarmentReferencePhoto(bitmap: Bitmap?) {
-        _uiState.update { it.copy(garmentReferencePhoto = bitmap, renderState = TryOnRenderState.Idle) }
+        _uiState.update {
+            it.copy(
+                garmentReferencePhoto = bitmap,
+                renderState = TryOnRenderState.Idle,
+                isSavingToGallery = false,
+                savedCurrentRender = false
+            )
+        }
     }
 
     fun setCustomTweakNote(note: String) {
@@ -131,7 +154,13 @@ class VirtualTryOnViewModel(
 
         activeJob?.cancel()
         activeJob = viewModelScope.launch {
-            _uiState.update { it.copy(renderState = TryOnRenderState.Loading) }
+            _uiState.update {
+                it.copy(
+                    renderState = TryOnRenderState.Loading,
+                    isSavingToGallery = false,
+                    savedCurrentRender = false
+                )
+            }
             try {
                 // Realistic 60-second budget for image synthesis
                 val renderedBitmap = withTimeout(TRY_ON_TIMEOUT_MS) {
@@ -185,9 +214,23 @@ class VirtualTryOnViewModel(
         }
     }
 
+    fun setSavingToGallery(saving: Boolean) {
+        _uiState.update { it.copy(isSavingToGallery = saving) }
+    }
+
+    fun markCurrentRenderSaved() {
+        _uiState.update { it.copy(isSavingToGallery = false, savedCurrentRender = true) }
+    }
+
     fun resetResult() {
         activeJob?.cancel()
-        _uiState.update { it.copy(renderState = TryOnRenderState.Idle) }
+        _uiState.update {
+            it.copy(
+                renderState = TryOnRenderState.Idle,
+                isSavingToGallery = false,
+                savedCurrentRender = false
+            )
+        }
     }
 
     companion object {

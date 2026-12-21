@@ -7,6 +7,7 @@ import com.example.data.model.FeedbackVote
 import com.example.data.model.InventoryItem
 import com.example.data.model.OutfitFeedback
 import com.example.data.model.SavedOutfit
+import com.example.data.model.SavedTryOnLook
 import com.example.data.model.StyleProfile
 import com.example.data.model.outfitFeedbackDocId
 import com.example.util.OperationType
@@ -231,6 +232,8 @@ class ModestStyleRepository(
                 "coverageSummary" to item.coverageSummary.trim().ifBlank { "Modest opaque full coverage" }.take(240),
                 "trendTag" to item.trendTag.trim().ifBlank { "Contemporary Modest" }.take(60),
                 "inStock" to item.inStock,
+                "wishlist" to item.wishlist,
+                "desiredSizeNote" to item.desiredSizeNote.trim().take(40),
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
@@ -251,6 +254,64 @@ class ModestStyleRepository(
             docRef.update(
                 mapOf(
                     "inStock" to inStock,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, docRef.path)
+            throw e
+        }
+    }
+
+    suspend fun toggleInventoryWishlist(itemId: String, wishlist: Boolean): Result<Unit> = runCatching {
+        val uid = requireUserId()
+        val docRef = db.collection("users").document(uid).collection("inventory").document(itemId)
+        try {
+            docRef.update(
+                mapOf(
+                    "wishlist" to wishlist,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, docRef.path)
+            throw e
+        }
+    }
+
+    suspend fun updateInventoryItemDetails(item: InventoryItem): Result<Unit> = runCatching {
+        val uid = requireUserId()
+        val docRef = db.collection("users").document(uid).collection("inventory").document(item.id)
+        try {
+            val safeCategory = if (item.category in FashionCatalogConstants.CATEGORY_OPTIONS) {
+                item.category
+            } else {
+                "Dress & Abaya"
+            }
+            val safeAudience = if (item.audience in FashionCatalogConstants.ITEM_AUDIENCE_OPTIONS) {
+                item.audience
+            } else {
+                "Ladies"
+            }
+            docRef.update(
+                mapOf(
+                    "name" to item.name.trim().ifBlank { "Modest Apparel Piece" }.take(100),
+                    "category" to safeCategory,
+                    "audience" to safeAudience,
+                    "boutiqueName" to item.boutiqueName.trim().ifBlank { "Personal Wardrobe" }.take(80),
+                    "neighborhood" to item.neighborhood.trim().take(80),
+                    "priceUsd" to item.priceUsd.coerceIn(0.0, 50000.0),
+                    "color" to item.color.trim().ifBlank { "Neutral" }.take(50),
+                    "sizeRange" to item.sizeRange.trim().ifBlank { "One Size" }.take(60),
+                    "coverageSummary" to item.coverageSummary.trim().ifBlank { "Modest opaque full coverage" }.take(240),
+                    "trendTag" to item.trendTag.trim().ifBlank { "Contemporary Modest" }.take(60),
+                    "inStock" to item.inStock,
+                    "wishlist" to item.wishlist,
+                    "desiredSizeNote" to item.desiredSizeNote.trim().take(40),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()
@@ -297,6 +358,8 @@ class ModestStyleRepository(
                     "coverageSummary" to item.coverageSummary.take(240),
                     "trendTag" to item.trendTag.take(60),
                     "inStock" to true,
+                    "wishlist" to false,
+                    "desiredSizeNote" to "",
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
@@ -515,6 +578,82 @@ class ModestStyleRepository(
             .document(uid)
             .collection("outfit_feedback")
             .document(feedbackId)
+        try {
+            docRef.delete().await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, docRef.path)
+            throw e
+        }
+    }
+
+    // --- 5. SavedTryOnLook (/users/{userId}/try_on_looks/{lookId}) ---
+
+    fun observeTryOnLooks(userId: String): Flow<List<SavedTryOnLook>> {
+        val collectionPath = "users/$userId/try_on_looks"
+        return db.collection("users")
+            .document(userId)
+            .collection("try_on_looks")
+            .whereEqualTo("userId", userId)
+            .snapshots()
+            .map { snapshot ->
+                snapshot.toObjects(
+                    SavedTryOnLook::class.java,
+                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                ).sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+            }
+            .catch { error ->
+                if (error is Exception) {
+                    handleFirestoreError(error, OperationType.LIST, collectionPath)
+                }
+                throw error
+            }
+    }
+
+    suspend fun saveTryOnLook(look: SavedTryOnLook): Result<String> = runCatching {
+        val uid = requireUserId()
+        val collectionRef = db.collection("users").document(uid).collection("try_on_looks")
+        val docRef = collectionRef.document()
+        try {
+            val safeAudience = if (look.audience in FashionCatalogConstants.AUDIENCE_PROFILE_OPTIONS) {
+                look.audience
+            } else {
+                "Ladies"
+            }
+            val safeMode = if (look.mode == "MY_PHOTO" || look.mode == "STUDIO_MODEL") {
+                look.mode
+            } else {
+                "STUDIO_MODEL"
+            }
+            val safeBase64 = look.imageBase64.take(350_000)
+            require(safeBase64.isNotBlank()) { "Try-on image payload cannot be empty." }
+            val payload = mapOf(
+                "userId" to uid,
+                "title" to look.title.trim().ifBlank { "Saved Try-On Look" }.take(120),
+                "audience" to safeAudience,
+                "targetSubtitle" to look.targetSubtitle.trim().take(100),
+                "mode" to safeMode,
+                "coverageSummary" to look.coverageSummary.trim().take(400),
+                "tweakNote" to look.tweakNote.trim().take(300),
+                "pieces" to look.pieces.map { it.trim().take(160) }.filter { it.isNotEmpty() }.take(12),
+                "imageBase64" to safeBase64,
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            docRef.set(payload).await()
+            docRef.id
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, docRef.path)
+            throw e
+        }
+    }
+
+    suspend fun deleteTryOnLook(lookId: String): Result<Unit> = runCatching {
+        val uid = requireUserId()
+        val docRef = db.collection("users").document(uid).collection("try_on_looks").document(lookId)
         try {
             docRef.delete().await()
         } catch (e: CancellationException) {

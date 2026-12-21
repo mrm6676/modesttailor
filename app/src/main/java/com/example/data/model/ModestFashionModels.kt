@@ -47,6 +47,8 @@ data class InventoryItem(
     val coverageSummary: String = "",
     val trendTag: String = "",
     val inStock: Boolean = true,
+    val wishlist: Boolean = false,
+    val desiredSizeNote: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
@@ -64,6 +66,23 @@ data class SavedOutfit(
     val matchedPieces: List<String> = emptyList(),
     val boutiqueSources: List<String> = emptyList(),
     val favorite: Boolean = false,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class SavedTryOnLook(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val title: String = "",
+    val audience: String = "Ladies",
+    val targetSubtitle: String = "",
+    val mode: String = "STUDIO_MODEL",
+    val coverageSummary: String = "",
+    val tweakNote: String = "",
+    val pieces: List<String> = emptyList(),
+    val imageBase64: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
