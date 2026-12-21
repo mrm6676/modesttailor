@@ -37,6 +37,9 @@
         <button type="button" class="nav-tab" data-view="closet" id="nav-tab-closet">
           My Closet <span class="nav-badge" id="nav-closet-badge">0</span>
         </button>
+        <button type="button" class="nav-tab" data-view="planner" id="nav-tab-planner">
+          Planner <span class="nav-badge hidden" id="nav-planner-badge">0</span>
+        </button>
         <button type="button" class="nav-tab" id="nav-open-preferences">
           Charter &amp; Sizes
         </button>
@@ -432,6 +435,119 @@
         </div>
       </div>
     </section>
+
+    <!-- VIEW 4: WARDROBE PLANNER (BUDGET, SHOPPING & TRAVEL CAPSULE) -->
+    <section id="view-planner" class="planner-view hidden" aria-label="Wardrobe Planner">
+      <div class="closet-header">
+        <div>
+          <p class="eyebrow">BUDGET &amp; PACKING</p>
+          <h1 class="page-title serif-title">Wardrobe Planner</h1>
+          <p class="muted small">
+            Track estimated outfit costs, shopping checklists, and deduplicated travel capsule packing lists.
+          </p>
+        </div>
+        <div class="planner-segment-row" role="tablist" aria-label="Planner sections">
+          <button type="button" class="filter-chip active" id="planner-tab-shopping" role="tab" aria-selected="true">
+            Budget &amp; Shopping
+          </button>
+          <button type="button" class="filter-chip" id="planner-tab-capsule" role="tab" aria-selected="false">
+            Travel Capsule
+          </button>
+        </div>
+      </div>
+
+      <!-- Shopping & Budget Panel -->
+      <div id="planner-shopping-panel" class="planner-panel">
+        <div class="surface-panel budget-overview-card">
+          <div class="budget-head">
+            <div>
+              <h2 class="serif-title" style="margin:0; font-size:1.45rem;">Budget Overview</h2>
+              <p class="small muted" id="planner-budget-cap-label" style="margin:2px 0 0;">Budget Cap: $350</p>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline" id="planner-edit-budget-btn">Edit Budget</button>
+          </div>
+          <div class="budget-progress-track" role="progressbar" id="planner-budget-track" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="budget-progress-fill" id="planner-budget-fill"></div>
+          </div>
+          <div class="budget-metrics-grid">
+            <div class="budget-metric-tile metric-rose-soft">
+              <span class="small">Planned</span>
+              <strong id="planner-metric-planned">$0</strong>
+            </div>
+            <div class="budget-metric-tile metric-sage-soft">
+              <span class="small">Purchased</span>
+              <strong id="planner-metric-purchased">$0</strong>
+            </div>
+            <div class="budget-metric-tile metric-brass-soft" id="planner-remaining-tile">
+              <span class="small" id="planner-remaining-label">Remaining</span>
+              <strong id="planner-metric-remaining">$350</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="planner-actions-bar">
+          <button type="button" class="btn btn-primary" id="planner-add-item-btn">+ Add Shopping Item</button>
+          <button type="button" class="btn btn-outline hidden" id="planner-clear-purchased-btn">Clear Purchased</button>
+        </div>
+
+        <div id="planner-shopping-list" class="planner-list-stack"></div>
+
+        <div id="planner-shopping-empty" class="surface-panel empty-state">
+          <h2 class="serif-title">Your Shopping List Is Clear</h2>
+          <p class="muted">
+            Click <strong>Details</strong> on any outfit card to add its pieces with estimated prices, or add a custom boutique find above.
+          </p>
+        </div>
+      </div>
+
+      <!-- Travel Capsule & Packing List Panel -->
+      <div id="planner-capsule-panel" class="planner-panel hidden">
+        <div class="surface-panel capsule-config-card">
+          <h2 class="serif-title" style="margin:0; font-size:1.45rem;">Trip Capsule Builder</h2>
+          <div class="form-grid-2">
+            <div class="form-field">
+              <label for="capsule-trip-name-input">Trip / Destination Name</label>
+              <input id="capsule-trip-name-input" type="text" class="text-input" placeholder="Weekend Getaway" />
+            </div>
+            <div class="form-field">
+              <label>Trip Duration</label>
+              <div class="days-stepper">
+                <button type="button" class="btn btn-sm btn-outline" id="capsule-days-dec-btn" aria-label="Decrease trip days">&minus;</button>
+                <span class="pill pill-rose" id="capsule-days-label">3 days</span>
+                <button type="button" class="btn btn-sm btn-outline" id="capsule-days-inc-btn" aria-label="Increase trip days">+</button>
+              </div>
+            </div>
+          </div>
+          <div class="form-field">
+            <label>Climate</label>
+            <div class="chip-row" id="capsule-climate-chips"></div>
+          </div>
+        </div>
+
+        <div class="surface-panel">
+          <div class="budget-head" style="margin-bottom:10px;">
+            <strong class="small">Select Saved Outfits for This Trip</strong>
+            <span class="pill pill-sage" id="capsule-selected-count-pill">0 selected</span>
+          </div>
+          <div id="capsule-outfits-selector" class="planner-list-stack"></div>
+        </div>
+
+        <div class="surface-panel">
+          <div class="budget-head">
+            <strong class="small">Packing Checklist</strong>
+            <span class="small muted" id="capsule-packed-progress-label">0 / 0 packed</span>
+          </div>
+          <div class="budget-progress-track" style="margin:10px 0;">
+            <div class="budget-progress-fill fill-sage" id="capsule-packed-progress-fill"></div>
+          </div>
+          <div class="search-bar-wrap" style="margin-bottom:12px;">
+            <input type="text" id="capsule-custom-item-input" class="text-input" placeholder="e.g. Foldable sun hat, travel steamer..." />
+            <button type="button" class="btn btn-sm btn-primary" id="capsule-add-custom-btn">+ Add</button>
+          </div>
+          <div id="capsule-packing-list" class="planner-list-stack"></div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- MODAL: PREFERENCES & CLOTHING SIZES -->
@@ -532,15 +648,16 @@
         <button type="button" class="icon-close-btn" id="close-detail-btn" aria-label="Close outfit details">&times;</button>
       </div>
       <div class="modal-body-scroll">
-        <img id="detail-design-img" class="modal-design-img" alt="Saved modest outfit design preview" />
+        <div class="detail-media-wrap">
+          <img id="detail-design-img" class="modal-design-img" alt="Modest outfit design preview" />
+          <span class="detail-price-overlay hidden" id="detail-price-badge"></span>
+        </div>
         <div class="coverage-pill" id="detail-coverage-box"></div>
+        <div class="detail-info-card" id="detail-price-breakdown-box"></div>
+        <div class="detail-info-card" id="detail-comfort-guide-box"></div>
         <div>
           <strong class="small">Trend Highlight</strong>
           <p class="small muted" id="detail-trend-text"></p>
-        </div>
-        <div>
-          <strong class="small">Matched Pieces</strong>
-          <div id="detail-pieces-row" class="tag-row"></div>
         </div>
         <div>
           <strong class="small">Local Boutique Sources</strong>
@@ -552,11 +669,67 @@
         </div>
       </div>
       <div class="modal-footer modal-footer-wrap">
+        <button type="button" class="btn btn-sm btn-primary" id="detail-add-shopping-btn">+ Shopping List</button>
+        <button type="button" class="btn btn-sm btn-outline" id="detail-toggle-capsule-btn">Add to Capsule</button>
         <button type="button" class="btn btn-sm btn-outline" id="detail-fav-btn">Favorite</button>
         <button type="button" class="btn btn-sm btn-outline" id="detail-share-btn">Share Look</button>
         <button type="button" class="btn btn-sm btn-outline" id="detail-edit-btn">Edit Notes</button>
         <button type="button" class="btn btn-sm btn-danger" id="detail-delete-btn">Delete</button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT BUDGET CAP -->
+  <div id="edit-budget-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="budget-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="budget-modal-title" class="serif-title">Set Wardrobe Budget Cap</h2>
+        <button type="button" class="icon-close-btn" id="close-budget-btn" aria-label="Close budget dialog">&times;</button>
+      </div>
+      <form id="edit-budget-form" class="modal-body-scroll">
+        <div class="form-field">
+          <label for="budget-cap-input">Monthly / Capsule Budget (USD)</label>
+          <input id="budget-cap-input" type="number" min="10" step="10" class="text-input" required />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="cancel-budget-btn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Budget</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD SHOPPING LIST ITEM -->
+  <div id="add-shopping-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="add-shop-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="add-shop-modal-title" class="serif-title">Add Shopping List Item</h2>
+        <button type="button" class="icon-close-btn" id="close-add-shop-btn" aria-label="Close shopping dialog">&times;</button>
+      </div>
+      <form id="add-shopping-form" class="modal-body-scroll">
+        <div class="form-field">
+          <label for="shop-name-input">Garment / Item Name</label>
+          <input id="shop-name-input" type="text" class="text-input" placeholder="e.g. Ivory Silk Bishop Blouse" required />
+        </div>
+        <div class="form-field">
+          <label for="shop-boutique-input">Boutique Source</label>
+          <input id="shop-boutique-input" type="text" class="text-input" placeholder="e.g. Atelier Noor" />
+        </div>
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="shop-price-input">Price (USD)</label>
+            <input id="shop-price-input" type="number" min="0" step="1" class="text-input" value="68" />
+          </div>
+          <div class="form-field">
+            <label for="shop-size-input">Size Note</label>
+            <input id="shop-size-input" type="text" class="text-input" placeholder="e.g. M / 54 in" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="cancel-add-shop-btn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Item</button>
+        </div>
+      </form>
     </div>
   </div>
 

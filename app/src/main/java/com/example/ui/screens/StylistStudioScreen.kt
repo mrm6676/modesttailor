@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.Straighten
@@ -114,8 +115,10 @@ import com.example.ui.theme.atelierSwatchColor
 import com.example.ui.viewmodel.DailyEditUiState
 import com.example.ui.viewmodel.DataUiState
 import com.example.ui.viewmodel.StylistUiState
+import com.example.util.AtelierPlanningHelper
 import com.example.util.ExactSizeStockAlertState
 import com.example.util.OutfitDesignArtworkHelper
+import com.example.util.OutfitPriceBreakdown
 import com.example.util.SizeMatchingHelper
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -143,6 +146,8 @@ fun StylistStudioScreen(
     onDailyOutfitFeedback: (AiCuratedOutfit, FeedbackVote, String) -> Unit = { _, _, _ -> },
     onAcknowledgeSizeMatchAlerts: () -> Unit = {},
     onSeedStarterInventory: () -> Unit,
+    onAddToShopping: (String, OutfitPriceBreakdown) -> Unit = { _, _ -> },
+    onTryOnOutfit: (AiCuratedOutfit) -> Unit = {},
     onNavigateToProfile: () -> Unit,
     onNavigateToInventory: () -> Unit = {},
     onNavigateToCloset: () -> Unit = {}
@@ -155,6 +160,7 @@ fun StylistStudioScreen(
     }
     var customNote by rememberSaveable { mutableStateOf("") }
     var lastSubmittedNote by rememberSaveable { mutableStateOf("") }
+    var inspectedOutfitPair by remember { mutableStateOf<Pair<AiCuratedOutfit, Int>?>(null) }
 
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
@@ -292,6 +298,8 @@ fun StylistStudioScreen(
             item {
                 DailyPersonalizedEditSection(
                     dailyEditState = dailyEditState,
+                    inventoryItems = inventory,
+                    styleProfile = profile,
                     savedLookTitles = savedLookTitles,
                     savingOutfitTitles = savingOutfitTitles,
                     sharingOutfitTitle = sharingOutfitTitle,
@@ -300,6 +308,10 @@ fun StylistStudioScreen(
                     onRefreshDailyEdit = onRefreshDailyEdit,
                     onSaveOutfit = onSaveOutfit,
                     onShareOutfit = onShareOutfit,
+                    onInspectOutfit = { outfit, imageRes ->
+                        inspectedOutfitPair = outfit to imageRes
+                    },
+                    onTryOnOutfit = onTryOnOutfit,
                     onDailyOutfitFeedback = onDailyOutfitFeedback,
                     onNavigateToCloset = onNavigateToCloset
                 )
@@ -443,20 +455,30 @@ fun StylistStudioScreen(
                     val normalizedTitle = outfit.title.trim().take(120)
                     val alreadySaved = normalizedTitle in savedLookTitles
                     val isSaving = normalizedTitle in savingOutfitTitles
+                    val resolvedImage = resolvedCardImages.getOrElse(index) {
+                        OutfitDesignArtworkHelper.resolveOutfitImage(
+                            outfit = outfit,
+                            customNote = lastSubmittedNote.ifBlank { customNote }
+                        )
+                    }
+                    val priceBreakdown = remember(outfit, inventory, profile, selectedSeason) {
+                        AtelierPlanningHelper.estimateForCuratedOutfit(outfit, inventory, profile, selectedSeason)
+                    }
+                    val priceLabel = (if (priceBreakdown.hasEstimatedPrices) "~" else "") +
+                        AtelierPlanningHelper.formatUsd(priceBreakdown.totalUsd)
                     CuratedOutfitCard(
                         index = index,
                         outfit = outfit,
-                        designImageRes = resolvedCardImages.getOrElse(index) {
-                            OutfitDesignArtworkHelper.resolveOutfitImage(
-                                outfit = outfit,
-                                customNote = lastSubmittedNote.ifBlank { customNote }
-                            )
-                        },
+                        designImageRes = resolvedImage,
+                        priceLabel = priceLabel,
+                        opacityBadge = priceBreakdown.comfortGuide.opacityLevel,
                         alreadySaved = alreadySaved,
                         isSaving = isSaving,
                         isSharing = sharingOutfitTitle == outfit.title,
                         onSaveToggle = { onSaveOutfit(outfit) },
                         onShare = { onShareOutfit(outfit) },
+                        onInspect = { inspectedOutfitPair = outfit to resolvedImage },
+                        onTryOn = { onTryOnOutfit(outfit) },
                         onViewCloset = onNavigateToCloset
                     )
                 }
@@ -468,6 +490,28 @@ fun StylistStudioScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(16.dp)
+        )
+    }
+
+    inspectedOutfitPair?.let { (outfit, imageRes) ->
+        val normalizedTitle = outfit.title.trim().take(120)
+        CuratedOutfitDetailDialog(
+            outfit = outfit,
+            designImageRes = imageRes,
+            inventoryItems = inventory,
+            styleProfile = profile,
+            season = selectedSeason,
+            alreadySaved = normalizedTitle in savedLookTitles,
+            onSaveToggle = { onSaveOutfit(outfit) },
+            onAddToShopping = { breakdown ->
+                onAddToShopping(outfit.title, breakdown)
+            },
+            onTryOn = {
+                inspectedOutfitPair = null
+                onTryOnOutfit(outfit)
+            },
+            onShare = { onShareOutfit(outfit) },
+            onDismiss = { inspectedOutfitPair = null }
         )
     }
 }
@@ -1497,11 +1541,15 @@ private fun CuratedOutfitCard(
     index: Int,
     outfit: AiCuratedOutfit,
     @androidx.annotation.DrawableRes designImageRes: Int,
+    priceLabel: String = "",
+    opacityBadge: String = "",
     alreadySaved: Boolean,
     isSaving: Boolean,
     isSharing: Boolean,
     onSaveToggle: () -> Unit,
     onShare: () -> Unit,
+    onInspect: () -> Unit = {},
+    onTryOn: () -> Unit = {},
     onViewCloset: () -> Unit
 ) {
     val stripeColor = MaterialTheme.colorScheme.tertiary
@@ -1605,6 +1653,22 @@ private fun CuratedOutfitCard(
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
                             maxLines = 1,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+                if (priceLabel.isNotBlank()) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(12.dp)
+                    ) {
+                        Text(
+                            text = "$priceLabel est.",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                         )
                     }
                 }
@@ -1794,11 +1858,43 @@ private fun CuratedOutfitCard(
                 }
             }
 
-            if (alreadySaved && !isSaving) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilledTonalButton(
+                    onClick = onTryOn,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("try_on_outfit_button_$index")
                 ) {
+                    Icon(
+                        imageVector = Icons.Default.AutoAwesome,
+                        contentDescription = stringResource(R.string.cd_try_on_action),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.try_on_cta))
+                }
+                OutlinedButton(
+                    onClick = onInspect,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("inspect_outfit_button_$index")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Payments,
+                        contentDescription = stringResource(R.string.cd_view_outfit_details),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.planner_open_cta))
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                if (alreadySaved && !isSaving) {
                     TextButton(
                         onClick = onViewCloset,
                         modifier = Modifier
@@ -1807,6 +1903,15 @@ private fun CuratedOutfitCard(
                     ) {
                         Text(stringResource(R.string.atelier_view_closet))
                     }
+                } else if (opacityBadge.isNotBlank()) {
+                    Text(
+                        text = opacityBadge,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
                 }
             }
         }

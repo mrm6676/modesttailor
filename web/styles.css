@@ -1852,6 +1852,276 @@ body {
   gap: 8px;
 }
 
+/* Price Pills & Rich Outfit Detail Cards */
+.outfit-price-badge,
+.closet-price-badge,
+.detail-price-overlay {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 3;
+  background: rgba(110, 59, 73, 0.92);
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(28, 17, 21, 0.25);
+}
+
+.detail-media-wrap {
+  position: relative;
+}
+
+.detail-info-card {
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-md);
+  background: var(--ivory);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detail-info-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.detail-price-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(213, 194, 197, 0.7);
+}
+
+.detail-price-row:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.detail-piece-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.detail-piece-name {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.detail-piece-sub {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.detail-piece-price {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--rosewood);
+  white-space: nowrap;
+}
+
+.detail-piece-price.is-owned {
+  color: var(--sage);
+}
+
+.comfort-badges-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.opacity-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.opacity-pill.level-1 {
+  background: var(--error-soft);
+  color: var(--error);
+}
+
+.opacity-pill.level-2 {
+  background: var(--brass-soft, #f3e6cc);
+  color: #5c4312;
+}
+
+.opacity-pill.level-3 {
+  background: var(--sage-soft);
+  color: #092014;
+}
+
+/* Wardrobe Planner View */
+.planner-view,
+.planner-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.planner-segment-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.budget-overview-card,
+.capsule-config-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.budget-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.budget-progress-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  overflow: hidden;
+}
+
+.budget-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: var(--rosewood);
+  transition: width 0.25s ease, background-color 0.25s ease;
+}
+
+.budget-progress-fill.fill-sage {
+  background: var(--sage);
+}
+
+.budget-progress-fill.is-over {
+  background: var(--error);
+}
+
+.budget-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.budget-metric-tile {
+  border-radius: var(--radius-md);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.budget-metric-tile strong {
+  font-size: 1.25rem;
+}
+
+.metric-rose-soft {
+  background: var(--rosewood-soft);
+  color: var(--rosewood-deep);
+}
+
+.metric-sage-soft {
+  background: var(--sage-soft);
+  color: #092014;
+}
+
+.metric-brass-soft {
+  background: rgba(222, 195, 149, 0.42);
+  color: #4f3a11;
+}
+
+.metric-error-soft {
+  background: var(--error-soft);
+  color: var(--error);
+}
+
+.planner-actions-bar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.planner-list-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.planner-row-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--outline);
+  background: var(--surface);
+}
+
+.planner-row-card.is-checked {
+  background: var(--surface-alt);
+  opacity: 0.78;
+}
+
+.planner-row-card.is-checked .planner-row-title {
+  text-decoration: line-through;
+}
+
+.planner-row-check {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--sage);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.planner-row-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.planner-row-title {
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--ink);
+}
+
+.planner-row-sub {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.days-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 680px) {
+  .budget-metrics-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Footer */
 .footer {
   border-top: 1px solid var(--outline);

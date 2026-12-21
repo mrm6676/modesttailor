@@ -100,7 +100,8 @@ fun BoutiqueInventoryScreen(
     onDeleteItem: (itemId: String) -> Unit,
     onSeedStarterInventory: () -> Unit,
     onAnalyzeGarmentBitmap: (android.graphics.Bitmap) -> Unit,
-    onClearGarmentScan: () -> Unit
+    onClearGarmentScan: () -> Unit,
+    onTryOnItem: (InventoryItem) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -435,7 +436,8 @@ fun BoutiqueInventoryScreen(
                                 item = item,
                                 isNewExactSizeMatch = item.id in sizeMatchAlertState.newItemIds,
                                 onToggleStock = { checked -> onToggleStock(item.id, checked) },
-                                onDelete = { onDeleteItem(item.id) }
+                                onDelete = { onDeleteItem(item.id) },
+                                onTryOn = { onTryOnItem(item) }
                             )
                         }
                     }
@@ -554,7 +556,8 @@ private fun InventoryGarmentCard(
     item: InventoryItem,
     isNewExactSizeMatch: Boolean = false,
     onToggleStock: (Boolean) -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onTryOn: () -> Unit = {}
 ) {
     Card(
         colors = CardDefaults.cardColors(
@@ -701,6 +704,23 @@ private fun InventoryGarmentCard(
                         )
                     }
                 }
+            }
+
+            OutlinedButton(
+                onClick = onTryOn,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("inventory_try_on_${item.id}")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.AutoAwesome,
+                    contentDescription = stringResource(R.string.cd_try_on_action),
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(stringResource(R.string.try_on_cta))
             }
         }
     }

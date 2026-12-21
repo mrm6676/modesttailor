@@ -26,6 +26,7 @@ import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.authStateFlow
 import com.example.ui.auth.signOutUser
 import com.example.ui.viewmodel.ModestTailorViewModel
+import com.example.util.SharedPreferencesPlannerStore
 import com.example.util.SharedPreferencesStockAlertStore
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
@@ -121,7 +122,8 @@ private fun AuthenticatedAtelierShell(
                         ?: true,
                     dailyOutfitCache = DailyOutfitCache(app.applicationContext),
                     initialProfileDraft = guestProfileDraft,
-                    stockAlertStore = SharedPreferencesStockAlertStore(app.applicationContext, currentUserId)
+                    stockAlertStore = SharedPreferencesStockAlertStore(app.applicationContext, currentUserId),
+                    plannerStore = SharedPreferencesPlannerStore(app.applicationContext, currentUserId)
                 )
             }
         }
@@ -139,6 +141,7 @@ private fun AuthenticatedAtelierShell(
     val submittingFeedbackTitles by viewModel.submittingFeedbackTitles.collectAsStateWithLifecycle()
     val savedOutfitsCount by viewModel.savedOutfitsCount.collectAsStateWithLifecycle()
     val sizeMatchAlertState by viewModel.sizeMatchAlertState.collectAsStateWithLifecycle()
+    val plannerState by viewModel.plannerState.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
     val isSavingProfile by viewModel.isSavingProfile.collectAsStateWithLifecycle()
 
@@ -157,6 +160,8 @@ private fun AuthenticatedAtelierShell(
         submittingFeedbackTitles = submittingFeedbackTitles,
         savedOutfitsCount = savedOutfitsCount,
         sizeMatchAlertState = sizeMatchAlertState,
+        plannerState = plannerState,
+        plannerActions = viewModel.plannerActions,
         statusMessage = statusMessage,
         isSavingProfile = isSavingProfile,
         incomingDeepLinkUri = incomingDeepLinkUri,

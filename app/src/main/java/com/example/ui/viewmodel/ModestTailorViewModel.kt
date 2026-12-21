@@ -18,9 +18,14 @@ import com.example.data.model.StyleProfile
 import com.example.data.model.outfitFeedbackDocId
 import com.example.data.model.preferenceFingerprint
 import com.example.data.repository.ModestStyleRepository
+import com.example.util.AtelierPlannerState
 import com.example.util.ExactSizeStockAlertState
 import com.example.util.ExactSizeStockAlertTracker
+import com.example.util.InMemoryPlannerStore
 import com.example.util.InMemoryStockAlertStore
+import com.example.util.PlannerActions
+import com.example.util.PlannerStateController
+import com.example.util.PlannerStore
 import com.example.util.StockAlertStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -78,10 +83,16 @@ class ModestTailorViewModel(
     private val initialHijabFriendly: Boolean = true,
     private val dailyOutfitCache: DailyOutfitCache? = null,
     private val initialProfileDraft: StyleProfile? = null,
-    stockAlertStore: StockAlertStore = InMemoryStockAlertStore()
+    stockAlertStore: StockAlertStore = InMemoryStockAlertStore(),
+    plannerStore: PlannerStore = InMemoryPlannerStore()
 ) : ViewModel() {
 
     private val stockAlertTracker = ExactSizeStockAlertTracker(stockAlertStore)
+    private val plannerController = PlannerStateController(
+        store = plannerStore,
+        onStatusMessage = { msg -> _statusMessage.value = msg }
+    )
+    val plannerState: StateFlow<AtelierPlannerState> = plannerController.state
     private var profileBootstrapped = false
     private var lastEvaluatedDailyKey: String? = null
     private var dailyEditJob: Job? = null
@@ -260,6 +271,24 @@ class ModestTailorViewModel(
     fun dismissStatusMessage() {
         _statusMessage.value = null
     }
+
+    val plannerActions: PlannerActions = PlannerActions(
+        onSetBudgetCap = plannerController::setBudgetCap,
+        onAddShoppingFromOutfit = { title, breakdown ->
+            plannerController.addShoppingItemsFromOutfit(title, breakdown, currentProfileOrDefault())
+        },
+        onAddCustomShoppingItem = { name, boutique, priceUsd, sizeNote ->
+            plannerController.addCustomShoppingItem(name, boutique, priceUsd, sizeNote)
+        },
+        onToggleShoppingPurchased = plannerController::toggleShoppingPurchased,
+        onDeleteShoppingItem = plannerController::deleteShoppingItem,
+        onClearPurchasedShopping = plannerController::clearPurchasedShoppingItems,
+        onUpdateCapsuleMeta = plannerController::updateCapsuleMeta,
+        onToggleOutfitInCapsule = plannerController::toggleOutfitInCapsule,
+        onAddCustomPackingItem = plannerController::addCustomPackingItem,
+        onRemoveCustomPackingItem = plannerController::removeCustomPackingItem,
+        onTogglePackingItemPacked = plannerController::togglePackingItemPacked
+    )
 
     fun refreshDailyEdit() {
         val profile = currentProfileOrDefault()

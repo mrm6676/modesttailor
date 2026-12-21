@@ -14,6 +14,11 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToKey
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.ai.TailorAiService
+import com.example.data.ai.TryOnGenerator
+import com.example.data.ai.TryOnMode
+import com.example.data.ai.TryOnTarget
+import com.example.data.ai.VirtualTryOnPromptBuilder
+import com.example.data.ai.toTryOnTarget
 import com.example.data.model.AiCuratedOutfit
 import com.example.data.model.FashionCatalogConstants
 import com.example.data.model.FeedbackVote
@@ -25,22 +30,33 @@ import com.example.data.model.outfitFeedbackDocId
 import com.example.data.model.preferenceFingerprint
 import com.example.ui.screens.BoutiqueInventoryScreen
 import com.example.ui.screens.MyClosetScreen
+import com.example.ui.screens.PlannerScreen
 import com.example.ui.screens.StylistStudioScreen
+import com.example.ui.screens.VirtualTryOnSheetContent
 import com.example.ui.theme.ModestTailorTheme
 import com.example.ui.viewmodel.DataUiState
 import com.example.ui.viewmodel.GarmentScanUiState
 import com.example.ui.viewmodel.StylistUiState
+import com.example.ui.viewmodel.TryOnRenderState
+import com.example.ui.viewmodel.VirtualTryOnSessionState
+import com.example.ui.viewmodel.VirtualTryOnViewModel
+import com.example.util.AtelierPlannerState
+import com.example.util.AtelierPlanningHelper
 import com.example.util.ClosetAnalyticsHelper
 import com.example.util.ClosetSearchHelper
 import com.example.util.ClosetSearchHelper.deriveStyleTags
 import com.example.util.ClosetSearchHelper.matchesClosetFilter
 import com.example.util.ExactSizeStockAlertState
 import com.example.util.ExactSizeStockAlertTracker
+import com.example.util.InMemoryPlannerStore
 import com.example.util.InMemoryStockAlertStore
 import com.example.util.OutfitDesignArtworkHelper
 import com.example.util.OutfitShareHelper
+import com.example.util.SharedPreferencesPlannerStore
+import com.example.util.ShoppingChecklistItem
 import com.example.util.SizeMatchingHelper
 import com.example.util.SizeMatchingHelper.matchesExactSizes
+import com.example.util.TravelCapsuleState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -915,6 +931,419 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("inventory_lazy_list").performScrollToIndex(0)
     composeTestRule.onNodeWithTag("dismiss_stock_alert_button").performClick()
     assertTrue(dismissed)
+  }
+
+  @Test
+  fun `pricing breakdown uses matched inventory prices fallback estimates and owned zero`() {
+    val inventory = listOf(
+      InventoryItem(
+        id = "inv_blouse",
+        userId = "u1",
+        name = "Silk Ivory Bishop-Sleeve Mock-Neck Blouse",
+        category = "Top",
+        audience = "Ladies",
+        boutiqueName = "Atelier Noor",
+        priceUsd = 118.0,
+        sizeRange = "XS - XL",
+        inStock = true
+      ),
+      InventoryItem(
+        id = "inv_owned",
+        userId = "u1",
+        name = "Champagne Modal Crinkle Hijab",
+        category = "Headwear & Accessory",
+        audience = "Ladies",
+        boutiqueName = "My Wardrobe",
+        priceUsd = 0.0,
+        sizeRange = "One Size",
+        inStock = true
+      )
+    )
+    val breakdown = AtelierPlanningHelper.estimateOutfitPriceBreakdown(
+      pieces = listOf(
+        "Silk Ivory Bishop-Sleeve Mock-Neck Blouse",
+        "Champagne Modal Crinkle Hijab",
+        "Tailored Pleated Maxi Skirt"
+      ),
+      boutiqueSources = listOf("Atelier Noor"),
+      inventory = inventory
+    )
+
+    assertEquals(3, breakdown.pieces.size)
+    assertFalse(breakdown.pieces[0].isEstimatedPrice)
+    assertEquals(118.0, breakdown.pieces[0].priceUsd, 0.01)
+
+    assertFalse(breakdown.pieces[1].isEstimatedPrice)
+    assertTrue(breakdown.pieces[1].isOwnedOrCloset)
+    assertEquals(0.0, breakdown.pieces[1].priceUsd, 0.01)
+
+    assertTrue(breakdown.pieces[2].isEstimatedPrice)
+    assertEquals(68.0, breakdown.pieces[2].priceUsd, 0.01)
+    assertTrue(breakdown.hasEstimatedPrices)
+    assertEquals(186.0, breakdown.totalUsd, 0.01)
+  }
+
+  @Test
+  fun `fabric comfort guide scores chiffon as semi sheer denim as opaque and applies profile rules`() {
+    val profile = StyleProfile(
+      userId = "u1",
+      necklineRule = "High Collar / Mock Neck",
+      sleeveRule = "Full Wrist-Length"
+    )
+    val chiffonGuide = AtelierPlanningHelper.resolveFabricComfortGuide(
+      text = "Airy Chiffon Tiered Maxi Dress",
+      season = "Warm Summer",
+      profile = profile
+    )
+    assertEquals(1, chiffonGuide.opacityScore)
+    assertTrue(chiffonGuide.opacityLevel.contains("Semi-Sheer"))
+    assertTrue(chiffonGuide.layeringAdvice.contains("High Collar / Mock Neck"))
+
+    val structuredGuide = AtelierPlanningHelper.resolveFabricComfortGuide(
+      text = "Structured Denim Trench & Medina Crepe Skirt",
+      season = "Crisp Autumn",
+      profile = profile
+    )
+    assertEquals(3, structuredGuide.opacityScore)
+    assertEquals("Fully Opaque", structuredGuide.opacityLevel)
+  }
+
+  @Test
+  fun `travel capsule packing list deduplicates outfits adds essentials and tracks custom packed state`() {
+    val outfits = listOf(
+      SavedOutfit(
+        id = "cap_1",
+        title = "Studio Linen Look",
+        matchedPieces = listOf("Ivory Silk Blouse", "Sage Linen Trench")
+      ),
+      SavedOutfit(
+        id = "cap_2",
+        title = "Dinner Satin Look",
+        matchedPieces = listOf("Ivory Silk Blouse", "Rosewood Satin Skirt")
+      )
+    )
+    val capsule = TravelCapsuleState(
+      tripName = "Istanbul Spring",
+      daysCount = 4,
+      climate = "Mild / All-Season",
+      includedOutfitIds = setOf("cap_1", "cap_2"),
+      customItems = listOf("Travel Steamer"),
+      packedItemKeys = setOf("custom:travel steamer")
+    )
+
+    val list = AtelierPlanningHelper.buildPackingList(capsule, outfits)
+    val blouse = list.firstOrNull { it.label == "Ivory Silk Blouse" }
+    assertNotNull(blouse)
+    assertEquals("Wear ×2", blouse!!.qtyHint)
+    assertEquals(2, blouse.sourceOutfits.size)
+
+    assertTrue(list.any { it.label == "Slip / layering tee" })
+    assertTrue(list.any { it.label == "Hijab pins & undercap" })
+
+    val steamer = list.firstOrNull { it.label == "Travel Steamer" }
+    assertNotNull(steamer)
+    assertTrue(steamer!!.isCustom)
+    assertTrue(steamer.packed)
+  }
+
+  @Test
+  fun `shared preferences planner store encodes and decodes full state round trip`() {
+    val original = AtelierPlannerState(
+      budgetCapUsd = 425.5,
+      shoppingList = listOf(
+        ShoppingChecklistItem(
+          id = "item_1",
+          name = "Sage Linen Trench",
+          boutiqueName = "Atelier Noor",
+          priceUsd = 145.0,
+          sizeNote = "M",
+          sourceOutfitTitle = "Work Edit",
+          category = "Outerwear",
+          purchased = true
+        )
+      ),
+      capsule = TravelCapsuleState(
+        tripName = "London Retreat",
+        daysCount = 5,
+        climate = "Crisp Autumn",
+        includedOutfitIds = setOf("o1", "o2"),
+        customItems = listOf("Umbrella"),
+        packedItemKeys = setOf("custom:umbrella")
+      )
+    )
+
+    val encoded = SharedPreferencesPlannerStore.encodeState(original)
+    val decoded = SharedPreferencesPlannerStore.decodeState(encoded)
+    assertEquals(425.5, decoded.budgetCapUsd, 0.01)
+    assertEquals(1, decoded.shoppingList.size)
+    assertEquals("Sage Linen Trench", decoded.shoppingList[0].name)
+    assertTrue(decoded.shoppingList[0].purchased)
+    assertEquals("London Retreat", decoded.capsule.tripName)
+    assertEquals(5, decoded.capsule.daysCount)
+    assertEquals("Crisp Autumn", decoded.capsule.climate)
+    assertEquals(setOf("o1", "o2"), decoded.capsule.includedOutfitIds)
+    assertEquals(listOf("Umbrella"), decoded.capsule.customItems)
+    assertEquals(setOf("custom:umbrella"), decoded.capsule.packedItemKeys)
+  }
+
+  @Test
+  fun `guest atelier view model planner actions manage budget shopping and travel capsule`() {
+    val vm = com.example.ui.GuestAtelierViewModel(
+      aiService = TailorAiService(),
+      dailyOutfitCache = null,
+      autoGenerateDailyEdit = false,
+      stockAlertStore = InMemoryStockAlertStore(),
+      plannerStore = InMemoryPlannerStore()
+    )
+
+    vm.plannerActions.onSetBudgetCap(500.0)
+    assertEquals(500.0, vm.plannerState.value.budgetCapUsd, 0.01)
+
+    val breakdown = AtelierPlanningHelper.estimateOutfitPriceBreakdown(
+      pieces = listOf("Ivory Silk Blouse", "Modal Hijab"),
+      boutiqueSources = listOf("Atelier Noor")
+    )
+    vm.plannerActions.onAddShoppingFromOutfit("Spring Studio Look", breakdown)
+    assertEquals(2, vm.plannerState.value.shoppingList.size)
+
+    // Duplicate add from same outfit should not duplicate entries
+    vm.plannerActions.onAddShoppingFromOutfit("Spring Studio Look", breakdown)
+    assertEquals(2, vm.plannerState.value.shoppingList.size)
+
+    val firstId = vm.plannerState.value.shoppingList.first().id
+    vm.plannerActions.onToggleShoppingPurchased(firstId)
+    assertEquals(1, vm.plannerState.value.purchasedCount)
+
+    vm.plannerActions.onClearPurchasedShopping()
+    assertEquals(1, vm.plannerState.value.shoppingList.size)
+    assertEquals(0, vm.plannerState.value.purchasedCount)
+
+    vm.plannerActions.onToggleOutfitInCapsule("saved_1", "Saved Look")
+    assertTrue("saved_1" in vm.plannerState.value.capsule.includedOutfitIds)
+    vm.plannerActions.onToggleOutfitInCapsule("saved_1", "Saved Look")
+    assertFalse("saved_1" in vm.plannerState.value.capsule.includedOutfitIds)
+  }
+
+  @Test
+  fun `planner screen switches between budget shopping and travel capsule tabs`() {
+    val sampleState = AtelierPlannerState(
+      budgetCapUsd = 350.0,
+      shoppingList = listOf(
+        ShoppingChecklistItem(
+          id = "s_ui_1",
+          name = "Rosewood Satin Skirt",
+          boutiqueName = "Atelier Noor",
+          priceUsd = 95.0
+        )
+      ),
+      capsule = TravelCapsuleState(tripName = "Weekend Escape", daysCount = 3)
+    )
+    composeTestRule.setContent {
+      ModestTailorTheme {
+        PlannerScreen(
+          plannerState = sampleState,
+          savedOutfits = listOf(
+            SavedOutfit(id = "cap_ui", title = "Rosewood Edit", matchedPieces = listOf("Rosewood Satin Skirt"))
+          ),
+          plannerActions = com.example.util.PlannerActions()
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag("planner_budget_overview_card").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("planner_lazy_list").performScrollToKey("s_ui_1")
+    composeTestRule.onNodeWithTag("shopping_item_card_s_ui_1").assertIsDisplayed()
+
+    composeTestRule.onNodeWithTag("planner_lazy_list").performScrollToIndex(0)
+    composeTestRule.onNodeWithTag("planner_tab_capsule").performClick()
+    composeTestRule.onNodeWithTag("planner_capsule_config_card").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("capsule_trip_name_input").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("planner_lazy_list").performScrollToIndex(3)
+    composeTestRule.onNodeWithTag("capsule_outfit_toggle_cap_ui").assertIsDisplayed()
+  }
+
+  @Test
+  fun `virtual try on prompt builder includes modesty charter hijab rule and custom tweak`() {
+    val outfit = AiCuratedOutfit(
+      title = "Sage Linen Trench & Ivory Pleats",
+      audience = "Ladies",
+      occasion = "Work & Studio",
+      trendHighlight = "Quiet Luxury Linen",
+      coverageVerification = "High collar, wrist sleeves, ankle length",
+      matchedPieces = listOf("Sage Linen Trench", "Ivory Pleated Skirt"),
+      boutiqueSources = listOf("Atelier Noor"),
+      stylingNotes = "Keep trench belted loosely over crisp pleats."
+    )
+    val profile = StyleProfile(
+      userId = "u1",
+      necklineRule = "Mock Neck",
+      sleeveRule = "Full Wrist-Length",
+      hemlineRule = "Maxi / Floor-Length",
+      fitRule = "Relaxed Loose Drape",
+      hijabFriendly = true
+    )
+
+    val myPhotoPrompt = VirtualTryOnPromptBuilder.buildTryOnPrompt(
+      target = outfit.toTryOnTarget(),
+      mode = TryOnMode.MY_PHOTO,
+      hasGarmentReference = true,
+      profile = profile,
+      customTweakNote = "Pair with neutral loafers"
+    )
+    assertTrue(myPhotoPrompt.contains("Preserve the exact person"))
+    assertTrue(myPhotoPrompt.contains("second reference photo"))
+    assertTrue(myPhotoPrompt.contains("Mock Neck"))
+    assertTrue(myPhotoPrompt.contains("opaque matching hijab"))
+    assertTrue(myPhotoPrompt.contains("Pair with neutral loafers"))
+
+    val girlsTarget = outfit.copy(audience = "Girls").toTryOnTarget()
+    val studioPrompt = VirtualTryOnPromptBuilder.buildTryOnPrompt(
+      target = girlsTarget,
+      mode = TryOnMode.STUDIO_MODEL,
+      hasGarmentReference = false,
+      profile = profile,
+      customTweakNote = ""
+    )
+    assertTrue(studioPrompt.contains("young girl wearing age-appropriate modest fashion"))
+    assertFalse(studioPrompt.contains("opaque matching hijab"))
+  }
+
+  @Test
+  fun `virtual try on view model transitions success error and enforces photo requirement`() = runTest {
+    val sampleBitmap = android.graphics.Bitmap.createBitmap(16, 16, android.graphics.Bitmap.Config.ARGB_8888)
+    var shouldFail = false
+    val fakeGenerator = object : TryOnGenerator {
+      override suspend fun generateTryOn(
+        target: TryOnTarget,
+        mode: TryOnMode,
+        userPhoto: android.graphics.Bitmap?,
+        garmentReferencePhoto: android.graphics.Bitmap?,
+        profile: StyleProfile?,
+        customTweakNote: String
+      ): android.graphics.Bitmap {
+        if (shouldFail) throw IllegalStateException("Blaze billing required")
+        return sampleBitmap
+      }
+    }
+
+    val vm = VirtualTryOnViewModel(fakeGenerator)
+    val item = InventoryItem(
+      id = "inv_try_1",
+      userId = "u1",
+      name = "Rosewood Satin Abaya",
+      category = "Dress & Abaya",
+      audience = "Ladies"
+    )
+    vm.openTryOn(item.toTryOnTarget())
+    assertTrue(vm.uiState.value.isSheetOpen)
+    assertFalse(vm.uiState.value.canGenerate)
+
+    vm.applyQuickTweak("Add ivory chiffon hijab")
+    assertEquals("Add ivory chiffon hijab", vm.uiState.value.customTweakNote)
+
+    vm.setMode(TryOnMode.STUDIO_MODEL)
+    assertTrue(vm.uiState.value.canGenerate)
+
+    vm.generate(StyleProfile(userId = "u1"))
+    composeTestRule.waitForIdle()
+    val successState = vm.uiState.value.renderState
+    assertTrue(successState is TryOnRenderState.Success)
+    assertEquals("Rosewood Satin Abaya", (successState as TryOnRenderState.Success).targetTitle)
+
+    shouldFail = true
+    vm.generate(StyleProfile(userId = "u1"))
+    composeTestRule.waitForIdle()
+    val errorState = vm.uiState.value.renderState
+    assertTrue(errorState is TryOnRenderState.Error)
+    assertTrue((errorState as TryOnRenderState.Error).message.contains("Blaze billing required"))
+
+    vm.closeTryOn()
+    assertFalse(vm.uiState.value.isSheetOpen)
+  }
+
+  @Test
+  fun `virtual try on sheet enables studio preview and renders before after result toggle`() {
+    val photo = android.graphics.Bitmap.createBitmap(24, 24, android.graphics.Bitmap.Config.ARGB_8888)
+    val rendered = android.graphics.Bitmap.createBitmap(24, 24, android.graphics.Bitmap.Config.ARGB_8888)
+    val target = InventoryItem(
+      id = "inv_ui_try",
+      userId = "u1",
+      name = "Sage Linen Trench",
+      category = "Outerwear",
+      audience = "Ladies",
+      boutiqueName = "Atelier Noor"
+    ).toTryOnTarget()
+
+    val stateWithResult = VirtualTryOnSessionState(
+      isSheetOpen = true,
+      target = target,
+      mode = TryOnMode.MY_PHOTO,
+      userPhoto = photo,
+      renderState = TryOnRenderState.Success(
+        bitmap = rendered,
+        targetTitle = target.title,
+        mode = TryOnMode.MY_PHOTO
+      )
+    )
+
+    composeTestRule.setContent {
+      ModestTailorTheme {
+        VirtualTryOnSheetContent(
+          state = stateWithResult,
+          styleProfile = StyleProfile(userId = "u1"),
+          onDismiss = {},
+          onModeChange = {},
+          onUserPhotoSelected = {},
+          onGarmentPhotoSelected = {},
+          onTweakNoteChange = {},
+          onApplyQuickTweak = {},
+          onGenerate = {},
+          onCancelGeneration = {},
+          onShareResult = { _, _ -> }
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag("try_on_target_card").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("try_on_result_card").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("try_on_after_tab").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("try_on_before_tab").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("try_on_share_button").performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
+  fun `inventory card exposes try on button and triggers callback`() {
+    val sample = InventoryItem(
+      id = "inv_btn_try",
+      userId = "u1",
+      name = "Espresso Open Abaya",
+      category = "Dress & Abaya",
+      audience = "Ladies",
+      boutiqueName = "Atelier Noor",
+      sizeRange = "52 - 58",
+      inStock = true
+    )
+    var triedOn: InventoryItem? = null
+    composeTestRule.setContent {
+      ModestTailorTheme {
+        BoutiqueInventoryScreen(
+          inventoryState = DataUiState.Success(listOf(sample)),
+          garmentScanState = GarmentScanUiState.Idle,
+          defaultDistrict = "Oakbrook",
+          onAddItem = {},
+          onToggleStock = { _, _ -> },
+          onDeleteItem = {},
+          onSeedStarterInventory = {},
+          onAnalyzeGarmentBitmap = {},
+          onClearGarmentScan = {},
+          onTryOnItem = { triedOn = it }
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag("inventory_lazy_list").performScrollToKey("inv_btn_try")
+    composeTestRule.onNodeWithTag("inventory_try_on_inv_btn_try").performClick()
+    assertEquals("Espresso Open Abaya", triedOn?.name)
   }
 }
 

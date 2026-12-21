@@ -107,6 +107,7 @@ import com.example.ui.theme.EditorialScrimBottom
 import com.example.ui.theme.EditorialScrimTop
 import com.example.ui.theme.atelierSwatchColor
 import com.example.ui.viewmodel.DataUiState
+import com.example.util.AtelierPlanningHelper
 import com.example.util.BoutiqueBreakdownEntry
 import com.example.util.ClosetAnalyticsHelper
 import com.example.util.ClosetAnalyticsSummary
@@ -115,6 +116,7 @@ import com.example.util.ClosetSearchHelper.deriveStyleTags
 import com.example.util.ClosetSearchHelper.matchesClosetFilter
 import com.example.util.ColorDistributionEntry
 import com.example.util.OutfitDesignArtworkHelper
+import com.example.util.OutfitPriceBreakdown
 import com.example.util.OutfitShareHelper.toShareableOutfit
 import com.example.util.SizeMatchingHelper.matchesExactSizes
 
@@ -125,12 +127,16 @@ fun MyClosetScreen(
     savedOutfitsState: DataUiState<List<SavedOutfit>>,
     styleProfile: StyleProfile? = null,
     inventoryItems: List<InventoryItem> = emptyList(),
+    capsuleOutfitIds: Set<String> = emptySet(),
     isAuthenticated: Boolean = true,
     onSignInClick: () -> Unit = {},
     onToggleFavorite: (outfitId: String, favorite: Boolean) -> Unit,
     onUpdateOutfitNotes: (outfitId: String, title: String, stylingNotes: String, favorite: Boolean) -> Unit,
     onDeleteOutfit: (outfitId: String) -> Unit,
     onShareOutfit: (AiCuratedOutfit) -> Unit = {},
+    onAddToShopping: (String, OutfitPriceBreakdown) -> Unit = { _, _ -> },
+    onToggleCapsule: (String, String) -> Unit = { _, _ -> },
+    onTryOnOutfit: (SavedOutfit) -> Unit = {},
     onNavigateToStylist: () -> Unit = {}
 ) {
     var selectedFilter by rememberSaveable { mutableStateOf("All") }
@@ -543,8 +549,14 @@ fun MyClosetScreen(
                             }
                         } else {
                             items(filtered, key = { it.id }) { outfit ->
+                                val priceBreakdown = remember(outfit, inventoryItems, activeProfile) {
+                                    AtelierPlanningHelper.estimateForSavedOutfit(outfit, inventoryItems, activeProfile)
+                                }
+                                val priceTag = (if (priceBreakdown.hasEstimatedPrices) "~" else "") +
+                                    AtelierPlanningHelper.formatUsd(priceBreakdown.totalUsd)
                                 ClosetOutfitGridCard(
                                     outfit = outfit,
+                                    estimatedPriceLabel = priceTag,
                                     onClick = { selectedOutfitForDetail = outfit },
                                     onToggleFavorite = {
                                         onToggleFavorite(outfit.id, !outfit.favorite)
@@ -575,6 +587,19 @@ fun MyClosetScreen(
             ?: detailOutfit
         ClosetOutfitDetailDialog(
             outfit = liveOutfit,
+            inventoryItems = inventoryItems,
+            styleProfile = activeProfile,
+            isInCapsule = liveOutfit.id in capsuleOutfitIds,
+            onAddToShopping = { breakdown ->
+                onAddToShopping(liveOutfit.title, breakdown)
+            },
+            onToggleCapsule = {
+                onToggleCapsule(liveOutfit.id, liveOutfit.title)
+            },
+            onTryOn = {
+                selectedOutfitForDetail = null
+                onTryOnOutfit(liveOutfit)
+            },
             onDismiss = { selectedOutfitForDetail = null },
             onToggleFavorite = {
                 onToggleFavorite(liveOutfit.id, !liveOutfit.favorite)
@@ -609,6 +634,7 @@ fun MyClosetScreen(
 @Composable
 private fun ClosetOutfitGridCard(
     outfit: SavedOutfit,
+    estimatedPriceLabel: String = "",
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     onEditNotes: () -> Unit,
@@ -703,6 +729,21 @@ private fun ClosetOutfitGridCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                }
+
+                if (estimatedPriceLabel.isNotBlank()) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+                        shape = CircleShape,
+                        modifier = Modifier.align(Alignment.BottomEnd)
+                    ) {
+                        Text(
+                            text = estimatedPriceLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
                 }
                 }
             }

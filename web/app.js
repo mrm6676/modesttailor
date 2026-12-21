@@ -3,7 +3,8 @@ const STORAGE_KEYS = {
   closet: "modest_tailor_closet_v1",
   feedback: "modest_tailor_feedback_v1",
   inventory: "modest_tailor_inventory_v1",
-  stockAlerts: "modest_tailor_stock_alerts_v1"
+  stockAlerts: "modest_tailor_stock_alerts_v1",
+  planner: "modest_tailor_planner_v1"
 };
 
 const CATALOG = {
@@ -94,6 +95,13 @@ const CATALOG = {
     "Autumn",
     "Winter",
     "Hijab-Friendly"
+  ],
+  tripClimates: [
+    "Mild / All-Season",
+    "Warm & Breezy",
+    "Crisp Autumn",
+    "Cool Winter Layering",
+    "Humid Coastal"
   ]
 };
 
@@ -279,6 +287,19 @@ const TAG_KEYWORD_RULES = [
   ["Hijab-Friendly", ["hijab", "headscarf", "shawl", "scarf", "wrap"]]
 ];
 
+const DEFAULT_PLANNER_STATE = {
+  budgetCapUsd: 350,
+  shoppingList: [],
+  capsule: {
+    tripName: "Weekend Getaway",
+    daysCount: 3,
+    climate: "Mild / All-Season",
+    includedOutfitIds: [],
+    customItems: [],
+    packedItemKeys: []
+  }
+};
+
 const state = {
   activeView: "studio",
   profile: loadProfile(),
@@ -297,7 +318,10 @@ const state = {
   closetSearch: "",
   closetExactSizeOnly: false,
   closetAnalyticsExpanded: true,
+  planner: loadPlanner(),
+  plannerSection: "shopping",
   activeDetailOutfitId: null,
+  activeDetailOutfit: null,
   editingOutfitId: null,
   draftColors: [],
   draftTrends: []
@@ -1656,6 +1680,309 @@ function renderClosetAnalytics(outfits) {
   }
 }
 
+/* Pricing, Fabric Comfort Guide & Wardrobe Planner Helpers */
+function loadPlanner() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.planner);
+    if (!raw) return structuredCloneFallback(DEFAULT_PLANNER_STATE);
+    const parsed = JSON.parse(raw);
+    const cap = Number(parsed?.budgetCapUsd);
+    const capsule = parsed?.capsule || {};
+    return {
+      budgetCapUsd: Number.isFinite(cap) && cap >= 10 ? cap : 350,
+      shoppingList: Array.isArray(parsed?.shoppingList) ? parsed.shoppingList : [],
+      capsule: {
+        tripName: typeof capsule.tripName === "string" && capsule.tripName.trim() ? capsule.tripName.trim() : "Weekend Getaway",
+        daysCount: Math.min(30, Math.max(1, Number(capsule.daysCount) || 3)),
+        climate: typeof capsule.climate === "string" && capsule.climate.trim() ? capsule.climate.trim() : "Mild / All-Season",
+        includedOutfitIds: Array.isArray(capsule.includedOutfitIds) ? capsule.includedOutfitIds : [],
+        customItems: Array.isArray(capsule.customItems) ? capsule.customItems : [],
+        packedItemKeys: Array.isArray(capsule.packedItemKeys) ? capsule.packedItemKeys : []
+      }
+    };
+  } catch {
+    return structuredCloneFallback(DEFAULT_PLANNER_STATE);
+  }
+}
+
+function structuredCloneFallback(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+
+function savePlannerToStorage(planner) {
+  try {
+    localStorage.setItem(STORAGE_KEYS.planner, JSON.stringify(planner));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function formatUsd(amount) {
+  const safe = Number.isFinite(Number(amount)) ? Number(amount) : 0;
+  const absVal = Math.abs(safe);
+  const formatted = Math.abs(absVal - Math.round(absVal)) < 0.005
+    ? String(Math.round(absVal))
+    : absVal.toFixed(2);
+  return safe < -0.005 ? `-$${formatted}` : `$${formatted}`;
+}
+
+function inferPieceCategoryJs(pieceText) {
+  const lower = String(pieceText || "").toLowerCase();
+  if (/(hijab|shawl|scarf|wrap|headscarf|undercap|khimar|brooch|bag|tote|belt|shoe|loafer|flat|sandal|sneaker|boot)/.test(lower)) {
+    return "Headwear & Accessory";
+  }
+  if (/(abaya|maxi dress|midi dress|dress|kaftan|gown|jumpsuit|sundress)/.test(lower)) {
+    return "Dress & Abaya";
+  }
+  if (/(trench|coat|blazer|cardigan|jacket|kimono|duster|vest|outerwear|cape)/.test(lower)) {
+    return "Outerwear";
+  }
+  if (/(co-ord|coord|two-piece|2-piece|matching set|\bset\b)/.test(lower)) {
+    return "Set & Co-ord";
+  }
+  if (/(skirt|trouser|pant|culotte|palazzo|jean|denim|slack)/.test(lower)) {
+    return "Bottom";
+  }
+  if (/(blouse|shirt|tunic|top|knit|sweater|pullover|tee|shell|camisole|slip)/.test(lower)) {
+    return "Top";
+  }
+  return "General";
+}
+
+function estimateFallbackPriceUsdJs(category, pieceText = "") {
+  const lower = String(pieceText || "").toLowerCase();
+  if (/(shoe|loafer|boot|flat|sandal)/.test(lower)) return 74;
+  if (/(bag|tote|crossbody)/.test(lower)) return 64;
+  if (/(silk|velvet|cashmere)/.test(lower)) {
+    if (category === "Dress & Abaya") return 158;
+    if (category === "Outerwear") return 142;
+    if (category === "Top") return 86;
+    if (category === "Headwear & Accessory") return 42;
+    return 98;
+  }
+  const map = {
+    "Dress & Abaya": 125,
+    Outerwear: 110,
+    "Set & Co-ord": 88,
+    Bottom: 68,
+    Top: 58,
+    "Headwear & Accessory": 28
+  };
+  return map[category] || 62;
+}
+
+function resolveFabricComfortGuideJs(text, season = "", profile = state.profile) {
+  const lower = `${text || ""} ${season || ""}`.toLowerCase();
+  const sleeveNote = profile?.sleeveRule ? ` (${profile.sleeveRule})` : "";
+  const neckNote = profile?.necklineRule ? ` (${profile.necklineRule})` : "";
+
+  let base;
+  if (/(chiffon|georgette|organza|tulle|voile)/.test(lower)) {
+    base = {
+      fabricFamily: "Chiffon / Georgette",
+      opacityLevel: "Semi-Sheer \u2014 Layer Slip",
+      opacityScore: 1,
+      layeringAdvice: `Pair with a breathable full-length cotton or bamboo slip plus an opaque under-top to keep coverage seamless${neckNote}.`,
+      climateTip: "Airy and featherlight in warm weather; add a matte blazer or trench indoors.",
+      careNote: "Hand wash cold or delicate bag; steam upright to keep drape crisp."
+    };
+  } else if (/(linen|chambray)/.test(lower)) {
+    base = {
+      fabricFamily: "Breathable Linen",
+      opacityLevel: "Opaque (Light Weave)",
+      opacityScore: 2,
+      layeringAdvice: `Darker dyes are opaque; for ivory or cream linen, wear a nude seamless under-layer or camisole${sleeveNote}.`,
+      climateTip: "Top airflow for sunlit spring and humid summer days; softens beautifully with wear.",
+      careNote: "Wash cool on gentle cycle and hang dry slightly damp to reduce creases."
+    };
+  } else if (/(satin|silk|charmeuse)/.test(lower)) {
+    base = {
+      fabricFamily: "Silk / Satin Drape",
+      opacityLevel: "Opaque (Fluid Drape)",
+      opacityScore: 2,
+      layeringAdvice: "Wear a smooth matte base shell beneath open collars and choose a relaxed cut so satin glides rather than clings.",
+      climateTip: "Naturally temperature-balancing for evening events, formal dinners, and AC venues.",
+      careNote: "Dry clean or cold hand wash with mild soap; steam from the reverse side."
+    };
+  } else if (/(wool|tweed|knit|ribbed|cashmere|fleece|corduroy|twill)/.test(lower)) {
+    base = {
+      fabricFamily: "Structured Knit / Wool",
+      opacityLevel: "Fully Opaque",
+      opacityScore: 3,
+      layeringAdvice: "Thick weave provides reliable coverage on its own; add a thin cotton mock-neck beneath V-knits or open trenches.",
+      climateTip: "Ideal insulation for crisp autumn commutes and cool winter layering.",
+      careNote: "Air out between wears; fold knits flat instead of hanging to preserve shoulders."
+    };
+  } else if (/(denim|canvas|gabardine|trench)/.test(lower)) {
+    base = {
+      fabricFamily: "Cotton Twill / Denim",
+      opacityLevel: "Fully Opaque",
+      opacityScore: 3,
+      layeringAdvice: "Zero sheer risk \u2014 use as your structured outer or bottom anchor over lighter blouses or modal tees.",
+      climateTip: "Wind-resistant across shoulder seasons; pair with breathable inner layers.",
+      careNote: "Wash inside out in cold water to preserve deep dyes and crisp structure."
+    };
+  } else if (/(crepe|nidha|medina|ponte|scuba)/.test(lower)) {
+    base = {
+      fabricFamily: "Medina Crepe / Nidha",
+      opacityLevel: "Fully Opaque",
+      opacityScore: 3,
+      layeringAdvice: "Naturally matte and non-clingy; minimal under-layering needed for everyday modest wear.",
+      climateTip: "All-season hero weave \u2014 wrinkle-resistant for workdays and suitcase travel.",
+      careNote: "Machine wash cold delicate and hang on padded hangers; rarely needs ironing."
+    };
+  } else if (/(modal|jersey|viscose|rayon|bamboo)/.test(lower)) {
+    base = {
+      fabricFamily: "Modal / Soft Jersey",
+      opacityLevel: "Opaque (Drape Layer)",
+      opacityScore: 2,
+      layeringAdvice: "Great breathable base or hijab; choose a slightly relaxed fit over light undergarments to prevent static cling.",
+      climateTip: "Ultra-soft and moisture-wicking for full-day comfort and travel.",
+      careNote: "Wash cold without fabric softener; lay flat or line dry in shade."
+    };
+  } else {
+    base = {
+      fabricFamily: "Cotton / Poplin Blend",
+      opacityLevel: "Opaque (Everyday)",
+      opacityScore: 3,
+      layeringAdvice: `Crisp everyday coverage \u2014 add a cropped cardigan, vest, or longline topper if adjusting sleeve or neck coverage${sleeveNote}.`,
+      climateTip: "Versatile year-round comfort; breathes well indoors and layers easily outdoors.",
+      careNote: "Cold gentle wash and low tumble or hang dry to keep seams sharp."
+    };
+  }
+
+  const lowerSeason = String(season || "").toLowerCase();
+  if (/(winter|autumn)/.test(lowerSeason)) {
+    base.climateTip += " Layer tip: keep a thermal cotton tee ready underneath for crisp air.";
+  } else if (/(summer|warm)/.test(lowerSeason)) {
+    base.climateTip += " Layer tip: choose breathable natural fibers for base layers.";
+  }
+  return base;
+}
+
+function estimateOutfitPriceBreakdownJs(outfit, season = "") {
+  const rawPieces = Array.isArray(outfit?.matchedPieces) ? outfit.matchedPieces : [];
+  const boutiqueSources = Array.isArray(outfit?.boutiqueSources) ? outfit.boutiqueSources : [];
+  const pricedPieces = rawPieces.map((rawPiece, idx) => {
+    const matched = findMatchingInventoryItemForPiece(rawPiece);
+    const cleanLabel = String(rawPiece || "").replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim() || String(rawPiece || "");
+    const category = matched?.category || inferPieceCategoryJs(cleanLabel);
+    const isOwnedOrCloset = Boolean(matched && Number(matched.priceUsd) <= 0);
+    const priceUsd = matched ? Math.max(0, Number(matched.priceUsd) || 0) : estimateFallbackPriceUsdJs(category, cleanLabel);
+    const boutiqueName = matched?.boutiqueName || boutiqueSources[idx % Math.max(1, boutiqueSources.length)] || "Local Atelier";
+    const comfortGuide = resolveFabricComfortGuideJs(
+      [cleanLabel, matched?.name, matched?.coverageSummary, matched?.trendTag].filter(Boolean).join(" "),
+      season || outfit?.occasion || ""
+    );
+    return {
+      pieceLabel: rawPiece,
+      matchedItem: matched,
+      displayName: matched?.name || cleanLabel,
+      priceUsd,
+      isEstimatedPrice: !matched,
+      isOwnedOrCloset,
+      boutiqueName,
+      inStock: matched ? matched.inStock !== false : true,
+      sizeRange: matched?.sizeRange || "",
+      category,
+      comfortGuide
+    };
+  });
+
+  const totalUsd = pricedPieces.reduce((sum, p) => sum + p.priceUsd, 0);
+  const hasEstimatedPrices = pricedPieces.some((p) => p.isEstimatedPrice);
+  const lowestOpacity = pricedPieces.reduce((acc, p) => (
+    !acc || p.comfortGuide.opacityScore < acc.opacityScore ? p.comfortGuide : acc
+  ), null);
+  const comfortGuide = lowestOpacity && lowestOpacity.opacityScore === 1
+    ? lowestOpacity
+    : resolveFabricComfortGuideJs(
+        [...rawPieces, outfit?.coverageVerification || "", outfit?.stylingNotes || ""].join(" "),
+        season || outfit?.occasion || ""
+      );
+
+  const primaryBoutiques = Array.from(new Set(pricedPieces.map((p) => p.boutiqueName).filter(Boolean)));
+  return {
+    pieces: pricedPieces,
+    totalUsd,
+    hasEstimatedPrices,
+    primaryBoutiques: primaryBoutiques.length > 0 ? primaryBoutiques : boutiqueSources,
+    comfortGuide
+  };
+}
+
+function buildPackingListJs(capsule, savedOutfits) {
+  const includedSet = new Set(capsule?.includedOutfitIds || []);
+  const selected = (savedOutfits || []).filter((o) => includedSet.has(o.id));
+  const grouped = new Map();
+
+  selected.forEach((outfit) => {
+    (outfit.matchedPieces || []).forEach((raw) => {
+      const clean = String(raw || "").replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim() || String(raw || "").trim();
+      if (!clean) return;
+      const key = `piece:${clean.toLowerCase()}`;
+      if (!grouped.has(key)) grouped.set(key, { label: clean, sources: [] });
+      const entry = grouped.get(key);
+      if (!entry.sources.includes(outfit.title)) entry.sources.push(outfit.title);
+    });
+  });
+
+  const packedSet = new Set(capsule?.packedItemKeys || []);
+  const entries = [];
+  grouped.forEach((val, key) => {
+    entries.push({
+      key,
+      label: val.label,
+      category: inferPieceCategoryJs(val.label),
+      qtyHint: val.sources.length > 1 ? `Wear \u00D7${val.sources.length}` : "1 pc",
+      sourceOutfits: val.sources,
+      isCustom: false,
+      packed: packedSet.has(key)
+    });
+  });
+
+  (capsule?.customItems || []).forEach((item) => {
+    const clean = String(item || "").trim();
+    if (!clean) return;
+    const key = `custom:${clean.toLowerCase()}`;
+    entries.push({
+      key,
+      label: clean,
+      category: inferPieceCategoryJs(clean),
+      qtyHint: "Custom",
+      sourceOutfits: [],
+      isCustom: true,
+      packed: packedSet.has(key)
+    });
+  });
+
+  if (entries.length > 0 && !entries.some((e) => e.label.toLowerCase().includes("slip"))) {
+    const slipCount = Math.max(1, Math.floor((Number(capsule?.daysCount) || 3) / 2));
+    entries.push(
+      {
+        key: "essential:layering_slip",
+        label: "Slip / layering tee",
+        category: "Travel Essential",
+        qtyHint: `${slipCount} pc${slipCount === 1 ? "" : "s"}`,
+        sourceOutfits: [],
+        isCustom: false,
+        packed: packedSet.has("essential:layering_slip")
+      },
+      {
+        key: "essential:hijab_kit",
+        label: "Hijab pins & undercap",
+        category: "Travel Essential",
+        qtyHint: "Kit",
+        sourceOutfits: [],
+        isCustom: false,
+        packed: packedSet.has("essential:hijab_kit")
+      }
+    );
+  }
+
+  return entries.sort((a, b) => Number(a.packed) - Number(b.packed) || a.label.localeCompare(b.label));
+}
+
 /* Safe DOM Helpers */
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -1946,6 +2273,9 @@ function buildOutfitCardElement(outfit, options = {}) {
     el("span", "pill pill-brass", `Look 0${index + 1}${total > 1 ? ` / 0${total}` : ""}`)
   );
   mediaWrap.append(img, scrim, head);
+  const priceBreakdown = estimateOutfitPriceBreakdownJs(outfit, state.selectedSeason);
+  const priceBadgeText = `${priceBreakdown.hasEstimatedPrices ? "~" : ""}${formatUsd(priceBreakdown.totalUsd)} est.`;
+  mediaWrap.append(el("span", "outfit-price-badge", priceBadgeText));
   card.append(mediaWrap);
 
   const titleEl = el("h3", "serif-title outfit-title", outfit.title);
@@ -2010,11 +2340,15 @@ function buildOutfitCardElement(outfit, options = {}) {
   saveBtn.type = "button";
   saveBtn.addEventListener("click", () => toggleSaveOutfit(outfit));
 
+  const detailsBtn = el("button", "btn btn-sm btn-outline", "Details");
+  detailsBtn.type = "button";
+  detailsBtn.addEventListener("click", () => openRichOutfitDetailModal(outfit, { isSavedCloset: false, imageSrc: img.src }));
+
   const shareBtn = el("button", "btn btn-sm btn-outline", "Share");
   shareBtn.type = "button";
   shareBtn.addEventListener("click", () => shareOutfit(outfit));
 
-  actionsRow.append(saveBtn, shareBtn);
+  actionsRow.append(saveBtn, detailsBtn, shareBtn);
   card.append(actionsRow);
 
   if (saved) {
@@ -2035,23 +2369,29 @@ function switchView(viewName) {
   const studioEl = document.getElementById("view-studio");
   const inventoryEl = document.getElementById("view-inventory");
   const closetEl = document.getElementById("view-closet");
+  const plannerEl = document.getElementById("view-planner");
   const tabStudio = document.getElementById("nav-tab-studio");
   const tabInventory = document.getElementById("nav-tab-inventory");
   const tabCloset = document.getElementById("nav-tab-closet");
+  const tabPlanner = document.getElementById("nav-tab-planner");
 
   studioEl.classList.toggle("hidden", viewName !== "studio");
   inventoryEl.classList.toggle("hidden", viewName !== "inventory");
   closetEl.classList.toggle("hidden", viewName !== "closet");
+  if (plannerEl) plannerEl.classList.toggle("hidden", viewName !== "planner");
 
   tabStudio.classList.toggle("active", viewName === "studio");
   tabInventory.classList.toggle("active", viewName === "inventory");
   tabCloset.classList.toggle("active", viewName === "closet");
+  if (tabPlanner) tabPlanner.classList.toggle("active", viewName === "planner");
 
   if (viewName === "closet") {
     // Re-render closet after unhiding so Recharts ResponsiveContainer measures non-zero bounds
     renderCloset();
   } else if (viewName === "inventory") {
     renderInventory();
+  } else if (viewName === "planner") {
+    renderPlanner();
   }
   window.scrollTo({ top: 0, behavior: "smooth" });
   requestAnimationFrame(updateScrollNavState);
@@ -2362,7 +2702,9 @@ function renderCloset() {
     bannerTop.append(favBtn);
 
     const occasionSpan = el("span", "small closet-banner-occasion", outfit.occasion || "Curated Look");
-    banner.append(bannerImg, bannerScrim, bannerTop, occasionSpan);
+    const closetBreakdown = estimateOutfitPriceBreakdownJs(outfit);
+    const closetPriceLabel = `${closetBreakdown.hasEstimatedPrices ? "~" : ""}${formatUsd(closetBreakdown.totalUsd)}`;
+    banner.append(bannerImg, bannerScrim, bannerTop, occasionSpan, el("span", "closet-price-badge", closetPriceLabel));
     card.append(banner);
 
     const body = el("div", "closet-card-body");
@@ -2551,6 +2893,265 @@ function handleDeleteInventoryItem(itemId) {
   showToast("Removed item from Boutique Inventory.");
 }
 
+function renderPlanner() {
+  const planner = state.planner || DEFAULT_PLANNER_STATE;
+  const pendingCount = planner.shoppingList.filter((i) => !i.purchased).length;
+  const navPlannerBadge = document.getElementById("nav-planner-badge");
+  if (navPlannerBadge) {
+    navPlannerBadge.textContent = pendingCount > 99 ? "99+" : String(pendingCount);
+    navPlannerBadge.classList.toggle("hidden", pendingCount <= 0);
+  }
+
+  const isShopping = state.plannerSection !== "capsule";
+  const tabShop = document.getElementById("planner-tab-shopping");
+  const tabCap = document.getElementById("planner-tab-capsule");
+  const panelShop = document.getElementById("planner-shopping-panel");
+  const panelCap = document.getElementById("planner-capsule-panel");
+  if (!tabShop || !panelShop || !panelCap) return;
+
+  tabShop.classList.toggle("active", isShopping);
+  tabShop.setAttribute("aria-selected", isShopping ? "true" : "false");
+  tabCap.classList.toggle("active", !isShopping);
+  tabCap.setAttribute("aria-selected", !isShopping ? "true" : "false");
+  panelShop.classList.toggle("hidden", !isShopping);
+  panelCap.classList.toggle("hidden", isShopping);
+
+  renderPlannerShopping(planner);
+  renderPlannerCapsule(planner);
+}
+
+function renderPlannerShopping(planner) {
+  const items = planner.shoppingList || [];
+  const cap = Number(planner.budgetCapUsd) || 350;
+  const planned = items.reduce((s, i) => s + Math.max(0, Number(i.priceUsd) || 0), 0);
+  const purchased = items.filter((i) => i.purchased).reduce((s, i) => s + Math.max(0, Number(i.priceUsd) || 0), 0);
+  const remaining = cap - planned;
+  const isOver = remaining < -0.005;
+  const pct = cap > 0 ? Math.min(100, Math.round((planned / cap) * 100)) : 0;
+
+  document.getElementById("planner-budget-cap-label").textContent = `Budget Cap: ${formatUsd(cap)}`;
+  const fill = document.getElementById("planner-budget-fill");
+  fill.style.width = `${pct}%`;
+  fill.classList.toggle("is-over", isOver);
+  document.getElementById("planner-budget-track").setAttribute("aria-valuenow", String(pct));
+
+  document.getElementById("planner-metric-planned").textContent = formatUsd(planned);
+  document.getElementById("planner-metric-purchased").textContent = formatUsd(purchased);
+  document.getElementById("planner-metric-remaining").textContent = formatUsd(remaining);
+  document.getElementById("planner-remaining-label").textContent = isOver ? "Over Budget" : "Remaining";
+  const remTile = document.getElementById("planner-remaining-tile");
+  remTile.classList.toggle("metric-error-soft", isOver);
+  remTile.classList.toggle("metric-brass-soft", !isOver);
+
+  const hasPurchased = items.some((i) => i.purchased);
+  document.getElementById("planner-clear-purchased-btn").classList.toggle("hidden", !hasPurchased);
+
+  const listEl = document.getElementById("planner-shopping-list");
+  const emptyEl = document.getElementById("planner-shopping-empty");
+  emptyEl.classList.toggle("hidden", items.length > 0);
+  if (items.length === 0) {
+    listEl.replaceChildren();
+    return;
+  }
+
+  listEl.replaceChildren(
+    ...items.map((item) => {
+      const row = el("div", `planner-row-card${item.purchased ? " is-checked" : ""}`);
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.className = "planner-row-check";
+      cb.checked = Boolean(item.purchased);
+      cb.setAttribute("aria-label", `Mark ${item.name} purchased`);
+      cb.addEventListener("change", () => {
+        state.planner.shoppingList = state.planner.shoppingList.map((x) =>
+          x.id === item.id ? { ...x, purchased: !x.purchased } : x
+        );
+        savePlannerToStorage(state.planner);
+        renderPlanner();
+      });
+
+      const body = el("div", "planner-row-body");
+      body.append(el("span", "planner-row-title", item.name));
+      const meta = [item.boutiqueName || "Local Boutique", item.sizeNote, item.sourceOutfitTitle !== "Custom" ? item.sourceOutfitTitle : ""]
+        .filter(Boolean)
+        .join(" \u2022 ");
+      body.append(el("span", "planner-row-sub", meta));
+
+      const price = el(
+        "span",
+        `detail-piece-price${Number(item.priceUsd) <= 0 ? " is-owned" : ""}`,
+        Number(item.priceUsd) <= 0 ? "Owned" : formatUsd(item.priceUsd)
+      );
+
+      const delBtn = el("button", "btn btn-sm btn-ghost", "Remove");
+      delBtn.type = "button";
+      delBtn.addEventListener("click", () => {
+        state.planner.shoppingList = state.planner.shoppingList.filter((x) => x.id !== item.id);
+        savePlannerToStorage(state.planner);
+        renderPlanner();
+      });
+
+      row.append(cb, body, price, delBtn);
+      return row;
+    })
+  );
+}
+
+function renderPlannerCapsule(planner) {
+  const cap = planner.capsule;
+  const nameInput = document.getElementById("capsule-trip-name-input");
+  if (nameInput && nameInput !== document.activeElement && nameInput.value !== cap.tripName) {
+    nameInput.value = cap.tripName;
+  }
+  document.getElementById("capsule-days-label").textContent = `${cap.daysCount} day${cap.daysCount === 1 ? "" : "s"}`;
+
+  const climateRow = document.getElementById("capsule-climate-chips");
+  climateRow.replaceChildren(
+    ...CATALOG.tripClimates.map((climate) => {
+      const btn = el("button", `filter-chip ${cap.climate === climate ? "active" : ""}`, climate);
+      btn.type = "button";
+      btn.addEventListener("click", () => {
+        state.planner.capsule.climate = climate;
+        savePlannerToStorage(state.planner);
+        renderPlannerCapsule(state.planner);
+      });
+      return btn;
+    })
+  );
+
+  const includedSet = new Set(cap.includedOutfitIds || []);
+  const selectedCount = state.closet.filter((o) => includedSet.has(o.id)).length;
+  document.getElementById("capsule-selected-count-pill").textContent = `${selectedCount} selected`;
+
+  const selectorEl = document.getElementById("capsule-outfits-selector");
+  if (state.closet.length === 0) {
+    selectorEl.replaceChildren(el("p", "small muted", "Save outfits to My Closet first to include them in your trip packing capsule."));
+  } else {
+    selectorEl.replaceChildren(
+      ...state.closet.map((outfit) => {
+        const checked = includedSet.has(outfit.id);
+        const row = el("div", `planner-row-card${checked ? "" : ""}`);
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.className = "planner-row-check";
+        cb.checked = checked;
+        cb.addEventListener("change", () => toggleOutfitInCapsule(outfit.id, outfit.title));
+
+        const body = el("div", "planner-row-body");
+        body.append(
+          el("span", "planner-row-title", outfit.title),
+          el("span", "planner-row-sub", `${outfit.occasion || "Curated"} \u2022 ${(outfit.matchedPieces || []).length} pieces`)
+        );
+        row.append(cb, body);
+        return row;
+      })
+    );
+  }
+
+  const packingList = buildPackingListJs(cap, state.closet);
+  const packedCount = packingList.filter((e) => e.packed).length;
+  const packPct = packingList.length > 0 ? Math.round((packedCount / packingList.length) * 100) : 0;
+  document.getElementById("capsule-packed-progress-label").textContent = `${packedCount} / ${packingList.length} packed`;
+  document.getElementById("capsule-packed-progress-fill").style.width = `${packPct}%`;
+
+  const packListEl = document.getElementById("capsule-packing-list");
+  if (packingList.length === 0) {
+    packListEl.replaceChildren(el("p", "small muted", "Select outfits above or add custom travel essentials to build your packing list."));
+    return;
+  }
+
+  packListEl.replaceChildren(
+    ...packingList.map((entry) => {
+      const row = el("div", `planner-row-card${entry.packed ? " is-checked" : ""}`);
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.className = "planner-row-check";
+      cb.checked = entry.packed;
+      cb.addEventListener("change", () => {
+        const set = new Set(state.planner.capsule.packedItemKeys || []);
+        if (set.has(entry.key)) set.delete(entry.key);
+        else set.add(entry.key);
+        state.planner.capsule.packedItemKeys = Array.from(set);
+        savePlannerToStorage(state.planner);
+        renderPlannerCapsule(state.planner);
+      });
+
+      const body = el("div", "planner-row-body");
+      body.append(el("span", "planner-row-title", entry.label));
+      const sub = entry.sourceOutfits.length > 0
+        ? `${entry.category} \u2022 ${entry.sourceOutfits.join(", ")}`
+        : entry.category;
+      body.append(el("span", "planner-row-sub", sub));
+
+      const qty = el("span", "pill pill-brass", entry.qtyHint);
+      row.append(cb, body, qty);
+
+      if (entry.isCustom) {
+        const rm = el("button", "btn btn-sm btn-ghost", "Remove");
+        rm.type = "button";
+        rm.addEventListener("click", () => {
+          state.planner.capsule.customItems = state.planner.capsule.customItems.filter(
+            (x) => x.toLowerCase() !== entry.label.toLowerCase()
+          );
+          state.planner.capsule.packedItemKeys = state.planner.capsule.packedItemKeys.filter((k) => k !== entry.key);
+          savePlannerToStorage(state.planner);
+          renderPlannerCapsule(state.planner);
+        });
+        row.append(rm);
+      }
+      return row;
+    })
+  );
+}
+
+function addShoppingItemsFromOutfit(outfit) {
+  const breakdown = estimateOutfitPriceBreakdownJs(outfit);
+  const existingKeys = new Set(
+    (state.planner.shoppingList || []).map((i) => `${i.name.trim().toLowerCase()}|${(i.sourceOutfitTitle || "").trim().toLowerCase()}`)
+  );
+  let added = 0;
+  breakdown.pieces.forEach((p) => {
+    const key = `${p.displayName.trim().toLowerCase()}|${String(outfit.title || "").trim().toLowerCase()}`;
+    if (existingKeys.has(key)) return;
+    existingKeys.add(key);
+    state.planner.shoppingList.unshift({
+      id: `shop-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: p.displayName,
+      boutiqueName: p.boutiqueName,
+      priceUsd: p.priceUsd,
+      sizeNote: p.sizeRange || (p.category === "Bottom" ? state.profile.bottomSize : state.profile.topSize),
+      sourceOutfitTitle: outfit.title,
+      category: p.category,
+      purchased: Boolean(p.isOwnedOrCloset)
+    });
+    added += 1;
+  });
+  savePlannerToStorage(state.planner);
+  renderPlanner();
+  if (added > 0) {
+    showToast(`Added ${added} piece${added === 1 ? "" : "s"} from "${outfit.title}" to Shopping List.`);
+  } else {
+    showToast(`Pieces from "${outfit.title}" are already on your Shopping List.`);
+  }
+}
+
+function toggleOutfitInCapsule(outfitId, outfitTitle = "") {
+  const set = new Set(state.planner.capsule.includedOutfitIds || []);
+  let added = false;
+  if (set.has(outfitId)) {
+    set.delete(outfitId);
+  } else {
+    set.add(outfitId);
+    added = true;
+  }
+  state.planner.capsule.includedOutfitIds = Array.from(set);
+  savePlannerToStorage(state.planner);
+  renderPlanner();
+  if (outfitTitle) {
+    showToast(added ? `Added "${outfitTitle}" to Travel Capsule.` : `Removed "${outfitTitle}" from Travel Capsule.`);
+  }
+}
+
 function renderAll() {
   state.stockAlerts = evaluateExactSizeStockAlerts(state.inventory, state.profile);
   renderStockAlertIndicators();
@@ -2560,6 +3161,7 @@ function renderAll() {
   renderComposerResults();
   renderInventory();
   renderCloset();
+  renderPlanner();
   requestAnimationFrame(updateScrollNavState);
 }
 
@@ -2664,35 +3266,110 @@ function closePreferencesModal() {
 function openClosetDetailModal(outfitId) {
   const outfit = state.closet.find((o) => o.id === outfitId);
   if (!outfit) return;
-  state.activeDetailOutfitId = outfitId;
+  openRichOutfitDetailModal(outfit, { isSavedCloset: true });
+}
 
+function openRichOutfitDetailModal(outfit, options = {}) {
+  const { isSavedCloset = false, imageSrc = "" } = options;
+  state.activeDetailOutfitId = isSavedCloset ? outfit.id : null;
+  state.activeDetailOutfit = outfit;
+
+  const breakdown = estimateOutfitPriceBreakdownJs(outfit, state.selectedSeason);
   document.getElementById("detail-audience-pill").textContent = outfit.audience || "Ladies";
   document.getElementById("detail-modal-title").textContent = outfit.title;
   document.getElementById("detail-occasion-line").textContent = outfit.occasion || "Curated Look";
+
   const detailImg = document.getElementById("detail-design-img");
   if (detailImg) {
-    detailImg.src = resolveOutfitDesignImage(outfit);
-    detailImg.alt = `${outfit.title || "Saved outfit"} design preview`;
+    detailImg.src = imageSrc || resolveOutfitDesignImage(outfit);
+    detailImg.alt = `${outfit.title || "Modest outfit"} design preview`;
+  }
+  const priceBadge = document.getElementById("detail-price-badge");
+  if (priceBadge) {
+    priceBadge.textContent = `${breakdown.hasEstimatedPrices ? "~" : ""}${formatUsd(breakdown.totalUsd)} est.`;
+    priceBadge.classList.remove("hidden");
   }
   document.getElementById("detail-coverage-box").textContent =
     outfit.coverageVerification || "Verified modest coverage";
+
+  // Price Breakdown Box
+  const priceBox = document.getElementById("detail-price-breakdown-box");
+  if (priceBox) {
+    const head = el("div", "detail-info-head");
+    head.append(
+      el("strong", "small", "Item Prices & Availability"),
+      el("strong", "small detail-piece-price", `${breakdown.hasEstimatedPrices ? "~" : ""}${formatUsd(breakdown.totalUsd)}`)
+    );
+    const rows = breakdown.pieces.map((p) => {
+      const row = el("div", "detail-price-row");
+      const meta = el("div", "detail-piece-meta");
+      meta.append(el("span", "detail-piece-name", p.displayName));
+      const status = p.isOwnedOrCloset
+        ? "Owned"
+        : p.matchedItem
+          ? (p.inStock ? "In Stock" : "Out of Stock")
+          : "Estimated";
+      const subParts = [p.boutiqueName, status, p.sizeRange].filter(Boolean).join(" \u2022 ");
+      meta.append(el("span", "detail-piece-sub", subParts));
+      const priceText = p.isOwnedOrCloset
+        ? "Owned"
+        : `${p.isEstimatedPrice ? "~" : ""}${formatUsd(p.priceUsd)}`;
+      row.append(meta, el("span", `detail-piece-price${p.isOwnedOrCloset ? " is-owned" : ""}`, priceText));
+      return row;
+    });
+    const children = [head, ...rows];
+    if (breakdown.hasEstimatedPrices) {
+      children.push(el("span", "detail-piece-sub", "~ indicates category estimate for unmatched local pieces"));
+    }
+    priceBox.replaceChildren(...children);
+  }
+
+  // Fabric, Opacity & Layering Comfort Guide Box
+  const guideBox = document.getElementById("detail-comfort-guide-box");
+  if (guideBox) {
+    const g = breakdown.comfortGuide;
+    const head = el("div", "detail-info-head");
+    head.append(el("strong", "small", "Fabric, Opacity & Layering Guide"));
+    const badges = el("div", "comfort-badges-row");
+    badges.append(
+      el("span", "pill pill-sage", g.fabricFamily),
+      el("span", `opacity-pill level-${g.opacityScore}`, g.opacityLevel)
+    );
+    guideBox.replaceChildren(
+      head,
+      badges,
+      el("p", "small", g.layeringAdvice),
+      el("p", "detail-piece-sub", `${g.climateTip} Care: ${g.careNote}`)
+    );
+  }
+
   document.getElementById("detail-trend-text").textContent = outfit.trendHighlight || "Editorial capsule";
   document.getElementById("detail-boutiques-text").textContent =
-    (outfit.boutiqueSources || ["Local Atelier"]).join(" \u2022 ");
+    (breakdown.primaryBoutiques || ["Local Atelier"]).join(" \u2022 ");
   document.getElementById("detail-notes-text").textContent = outfit.stylingNotes || "";
 
-  const piecesRow = document.getElementById("detail-pieces-row");
-  piecesRow.replaceChildren(
-    ...(outfit.matchedPieces || []).map((piece) => el("span", "tag-chip", piece))
-  );
+  const favBtn = document.getElementById("detail-fav-btn");
+  const editBtn = document.getElementById("detail-edit-btn");
+  const delBtn = document.getElementById("detail-delete-btn");
+  const capBtn = document.getElementById("detail-toggle-capsule-btn");
 
-  document.getElementById("detail-fav-btn").textContent =
-    outfit.favorite ? "\u2665 Favorited" : "\u2661 Favorite";
+  favBtn.classList.toggle("hidden", !isSavedCloset);
+  editBtn.classList.toggle("hidden", !isSavedCloset);
+  delBtn.classList.toggle("hidden", !isSavedCloset);
+  capBtn.classList.toggle("hidden", !isSavedCloset);
+
+  if (isSavedCloset) {
+    favBtn.textContent = outfit.favorite ? "\u2665 Favorited" : "\u2661 Favorite";
+    const inCapsule = (state.planner.capsule.includedOutfitIds || []).includes(outfit.id);
+    capBtn.textContent = inCapsule ? "\u2713 In Capsule" : "Add to Capsule";
+  }
+
   document.getElementById("closet-detail-modal").classList.remove("hidden");
 }
 
 function closeClosetDetailModal() {
   state.activeDetailOutfitId = null;
+  state.activeDetailOutfit = null;
   document.getElementById("closet-detail-modal").classList.add("hidden");
 }
 
@@ -2787,6 +3464,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("nav-tab-studio").addEventListener("click", () => switchView("studio"));
   document.getElementById("nav-tab-inventory").addEventListener("click", () => switchView("inventory"));
   document.getElementById("nav-tab-closet").addEventListener("click", () => switchView("closet"));
+  document.getElementById("nav-tab-planner").addEventListener("click", () => switchView("planner"));
   document.getElementById("brand-home-link").addEventListener("click", (e) => {
     e.preventDefault();
     switchView("studio");
@@ -2950,13 +3628,23 @@ document.addEventListener("DOMContentLoaded", () => {
     showToast("Saved modesty charter, clothing sizes & refreshed recommendations.");
   });
 
-  // Closet Detail & Edit Modals
+  // Closet Detail, Planner Actions & Edit Modals
   document.getElementById("close-detail-btn").addEventListener("click", closeClosetDetailModal);
+  document.getElementById("detail-add-shopping-btn").addEventListener("click", () => {
+    if (state.activeDetailOutfit) addShoppingItemsFromOutfit(state.activeDetailOutfit);
+  });
+  document.getElementById("detail-toggle-capsule-btn").addEventListener("click", () => {
+    if (state.activeDetailOutfitId && state.activeDetailOutfit) {
+      toggleOutfitInCapsule(state.activeDetailOutfitId, state.activeDetailOutfit.title);
+      const inCap = state.planner.capsule.includedOutfitIds.includes(state.activeDetailOutfitId);
+      document.getElementById("detail-toggle-capsule-btn").textContent = inCap ? "\u2713 In Capsule" : "Add to Capsule";
+    }
+  });
   document.getElementById("detail-fav-btn").addEventListener("click", () => {
     if (state.activeDetailOutfitId) toggleClosetFavorite(state.activeDetailOutfitId);
   });
   document.getElementById("detail-share-btn").addEventListener("click", () => {
-    const outfit = state.closet.find((o) => o.id === state.activeDetailOutfitId);
+    const outfit = state.activeDetailOutfit || state.closet.find((o) => o.id === state.activeDetailOutfitId);
     if (outfit) shareOutfit(outfit);
   });
   document.getElementById("detail-edit-btn").addEventListener("click", () => {
@@ -2966,6 +3654,96 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   document.getElementById("detail-delete-btn").addEventListener("click", () => {
     if (state.activeDetailOutfitId) deleteClosetOutfit(state.activeDetailOutfitId);
+  });
+
+  // Planner View Controls
+  document.getElementById("planner-tab-shopping").addEventListener("click", () => {
+    state.plannerSection = "shopping";
+    renderPlanner();
+  });
+  document.getElementById("planner-tab-capsule").addEventListener("click", () => {
+    state.plannerSection = "capsule";
+    renderPlanner();
+  });
+  document.getElementById("planner-edit-budget-btn").addEventListener("click", () => {
+    document.getElementById("budget-cap-input").value = String(Math.round(state.planner.budgetCapUsd || 350));
+    document.getElementById("edit-budget-modal").classList.remove("hidden");
+  });
+  document.getElementById("close-budget-btn").addEventListener("click", () => document.getElementById("edit-budget-modal").classList.add("hidden"));
+  document.getElementById("cancel-budget-btn").addEventListener("click", () => document.getElementById("edit-budget-modal").classList.add("hidden"));
+  document.getElementById("edit-budget-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const val = Math.max(10, Number(document.getElementById("budget-cap-input").value) || 350);
+    state.planner.budgetCapUsd = val;
+    savePlannerToStorage(state.planner);
+    document.getElementById("edit-budget-modal").classList.add("hidden");
+    renderPlanner();
+    showToast(`Updated budget cap to ${formatUsd(val)}.`);
+  });
+
+  document.getElementById("planner-add-item-btn").addEventListener("click", () => {
+    document.getElementById("shop-name-input").value = "";
+    document.getElementById("shop-boutique-input").value = "";
+    document.getElementById("shop-price-input").value = "68";
+    document.getElementById("shop-size-input").value = state.profile.topSize || "M";
+    document.getElementById("add-shopping-modal").classList.remove("hidden");
+  });
+  document.getElementById("close-add-shop-btn").addEventListener("click", () => document.getElementById("add-shopping-modal").classList.add("hidden"));
+  document.getElementById("cancel-add-shop-btn").addEventListener("click", () => document.getElementById("add-shopping-modal").classList.add("hidden"));
+  document.getElementById("add-shopping-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = document.getElementById("shop-name-input").value.trim();
+    if (!name) return;
+    const boutiqueName = document.getElementById("shop-boutique-input").value.trim() || "Local Boutique";
+    const priceUsd = Math.max(0, Number(document.getElementById("shop-price-input").value) || 0);
+    const sizeNote = document.getElementById("shop-size-input").value.trim();
+    state.planner.shoppingList.unshift({
+      id: `shop-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name,
+      boutiqueName,
+      priceUsd,
+      sizeNote,
+      sourceOutfitTitle: "Custom",
+      category: inferPieceCategoryJs(name),
+      purchased: false
+    });
+    savePlannerToStorage(state.planner);
+    document.getElementById("add-shopping-modal").classList.add("hidden");
+    renderPlanner();
+    showToast(`Added "${name}" (${formatUsd(priceUsd)}) to Shopping List.`);
+  });
+
+  document.getElementById("planner-clear-purchased-btn").addEventListener("click", () => {
+    state.planner.shoppingList = state.planner.shoppingList.filter((i) => !i.purchased);
+    savePlannerToStorage(state.planner);
+    renderPlanner();
+    showToast("Cleared purchased shopping items.");
+  });
+
+  document.getElementById("capsule-trip-name-input").addEventListener("input", (e) => {
+    state.planner.capsule.tripName = e.target.value;
+    savePlannerToStorage(state.planner);
+  });
+  document.getElementById("capsule-days-dec-btn").addEventListener("click", () => {
+    state.planner.capsule.daysCount = Math.max(1, (state.planner.capsule.daysCount || 3) - 1);
+    savePlannerToStorage(state.planner);
+    renderPlannerCapsule(state.planner);
+  });
+  document.getElementById("capsule-days-inc-btn").addEventListener("click", () => {
+    state.planner.capsule.daysCount = Math.min(30, (state.planner.capsule.daysCount || 3) + 1);
+    savePlannerToStorage(state.planner);
+    renderPlannerCapsule(state.planner);
+  });
+  document.getElementById("capsule-add-custom-btn").addEventListener("click", () => {
+    const input = document.getElementById("capsule-custom-item-input");
+    const val = input.value.trim();
+    if (!val) return;
+    if (!state.planner.capsule.customItems.some((x) => x.toLowerCase() === val.toLowerCase())) {
+      state.planner.capsule.customItems.push(val);
+      savePlannerToStorage(state.planner);
+    }
+    input.value = "";
+    renderPlannerCapsule(state.planner);
   });
 
   document.getElementById("close-edit-btn").addEventListener("click", closeClosetEditModal);

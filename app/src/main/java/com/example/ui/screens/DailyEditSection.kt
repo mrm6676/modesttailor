@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Storefront
@@ -65,17 +66,23 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import androidx.compose.runtime.remember
 import com.example.data.model.AiCuratedOutfit
 import com.example.data.model.FeedbackVote
+import com.example.data.model.InventoryItem
+import com.example.data.model.StyleProfile
 import com.example.ui.theme.EditorialScrimBottom
 import com.example.ui.theme.EditorialScrimTop
 import com.example.ui.viewmodel.DailyEditUiState
+import com.example.util.AtelierPlanningHelper
 import com.example.util.OutfitDesignArtworkHelper
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DailyPersonalizedEditSection(
     dailyEditState: DailyEditUiState,
+    inventoryItems: List<InventoryItem> = emptyList(),
+    styleProfile: StyleProfile? = null,
     savedLookTitles: Set<String>,
     savingOutfitTitles: Set<String>,
     sharingOutfitTitle: String? = null,
@@ -84,6 +91,8 @@ internal fun DailyPersonalizedEditSection(
     onRefreshDailyEdit: () -> Unit,
     onSaveOutfit: (AiCuratedOutfit) -> Unit,
     onShareOutfit: (AiCuratedOutfit) -> Unit = {},
+    onInspectOutfit: (AiCuratedOutfit, Int) -> Unit = { _, _ -> },
+    onTryOnOutfit: (AiCuratedOutfit) -> Unit = {},
     onDailyOutfitFeedback: (AiCuratedOutfit, FeedbackVote, String) -> Unit = { _, _, _ -> },
     onNavigateToCloset: () -> Unit
 ) {
@@ -284,13 +293,22 @@ internal fun DailyPersonalizedEditSection(
                             val currentVote = dailyFeedbackVotes["${rec.dateKey}|$normalizedTitle"]
                             val isSubmittingFeedback = normalizedTitle in submittingFeedbackTitles
 
+                            val resolvedImage = resolvedDailyImages.getOrElse(index) {
+                                OutfitDesignArtworkHelper.resolveOutfitImage(outfit)
+                            }
+                            val priceBreakdown = remember(outfit, inventoryItems, styleProfile) {
+                                AtelierPlanningHelper.estimateForCuratedOutfit(outfit, inventoryItems, styleProfile)
+                            }
+                            val priceLabel = (if (priceBreakdown.hasEstimatedPrices) "~" else "") +
+                                AtelierPlanningHelper.formatUsd(priceBreakdown.totalUsd)
+
                             DailyLookbookPagerCard(
                                 index = index,
                                 totalCount = outfits.size,
                                 outfit = outfit,
-                                designImageRes = resolvedDailyImages.getOrElse(index) {
-                                    OutfitDesignArtworkHelper.resolveOutfitImage(outfit)
-                                },
+                                designImageRes = resolvedImage,
+                                priceLabel = priceLabel,
+                                opacityBadge = priceBreakdown.comfortGuide.opacityLevel,
                                 alreadySaved = alreadySaved,
                                 isSaving = isSaving,
                                 isSharing = isSharing,
@@ -298,6 +316,8 @@ internal fun DailyPersonalizedEditSection(
                                 isSubmittingFeedback = isSubmittingFeedback,
                                 onSaveOutfit = { onSaveOutfit(outfit) },
                                 onShareOutfit = { onShareOutfit(outfit) },
+                                onInspect = { onInspectOutfit(outfit, resolvedImage) },
+                                onTryOn = { onTryOnOutfit(outfit) },
                                 onFeedback = { vote ->
                                     onDailyOutfitFeedback(outfit, vote, rec.dateKey)
                                 },
@@ -346,6 +366,8 @@ private fun DailyLookbookPagerCard(
     totalCount: Int,
     outfit: AiCuratedOutfit,
     @androidx.annotation.DrawableRes designImageRes: Int,
+    priceLabel: String = "",
+    opacityBadge: String = "",
     alreadySaved: Boolean,
     isSaving: Boolean,
     isSharing: Boolean,
@@ -353,6 +375,8 @@ private fun DailyLookbookPagerCard(
     isSubmittingFeedback: Boolean,
     onSaveOutfit: () -> Unit,
     onShareOutfit: () -> Unit,
+    onInspect: () -> Unit = {},
+    onTryOn: () -> Unit = {},
     onFeedback: (FeedbackVote) -> Unit,
     onNavigateToCloset: () -> Unit
 ) {
@@ -445,6 +469,22 @@ private fun DailyLookbookPagerCard(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+                if (priceLabel.isNotBlank()) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(10.dp)
+                    ) {
+                        Text(
+                            text = "$priceLabel est.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                         )
                     }
                 }
@@ -692,17 +732,58 @@ private fun DailyLookbookPagerCard(
                 }
             }
 
-            if (alreadySaved && !isSaving) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilledTonalButton(
+                    onClick = onTryOn,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("try_on_daily_outfit_button_$index")
                 ) {
+                    Icon(
+                        imageVector = Icons.Default.AutoAwesome,
+                        contentDescription = stringResource(R.string.cd_try_on_action),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.try_on_cta))
+                }
+                OutlinedButton(
+                    onClick = onInspect,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("inspect_daily_outfit_button_$index")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Payments,
+                        contentDescription = stringResource(R.string.cd_view_outfit_details),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.planner_open_cta))
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                if (alreadySaved && !isSaving) {
                     TextButton(
                         onClick = onNavigateToCloset,
                         modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
                         Text(stringResource(R.string.atelier_view_closet))
                     }
+                } else if (opacityBadge.isNotBlank()) {
+                    Text(
+                        text = opacityBadge,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
                 }
             }
         }

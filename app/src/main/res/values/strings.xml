@@ -28,6 +28,7 @@
     <string name="nav_atelier">Stylist</string>
     <string name="nav_boutique">Inventory</string>
     <string name="nav_lookbook">My Closet</string>
+    <string name="nav_planner">Planner</string>
     <string name="nav_profile">Modesty</string>
 
     <!-- Stylist / Atelier Screen -->
@@ -173,4 +174,64 @@
     <string name="cd_outfit_design_preview">Generated modest outfit design preview</string>
     <string name="cd_scroll_up">Scroll up</string>
     <string name="cd_scroll_down">Scroll down</string>
+
+    <!-- Planner: Budget, Shopping & Travel Capsule -->
+    <string name="planner_title">Wardrobe Planner</string>
+    <string name="planner_subtitle">Track outfit prices, shopping lists &amp; travel packing capsules</string>
+    <string name="planner_tab_shopping">Budget &amp; Shopping</string>
+    <string name="planner_tab_capsule">Travel Capsule</string>
+    <string name="planner_budget_cap_title">Budget Overview</string>
+    <string name="planner_budget_edit_cta">Edit Budget</string>
+    <string name="planner_budget_planned">Planned</string>
+    <string name="planner_budget_purchased">Purchased</string>
+    <string name="planner_budget_remaining">Remaining</string>
+    <string name="planner_budget_over">Over budget</string>
+    <string name="planner_add_item_cta">Add Item</string>
+    <string name="planner_clear_purchased">Clear Purchased</string>
+    <string name="planner_shopping_empty_title">Your Shopping List is Clear</string>
+    <string name="planner_shopping_empty_body">Open any outfit detail sheet to add its pieces with estimated prices, or add a custom boutique find below.</string>
+    <string name="planner_capsule_title">Trip Capsule Builder</string>
+    <string name="planner_capsule_outfits_label">Select Saved Outfits for This Trip</string>
+    <string name="planner_capsule_empty_outfits">Save outfits to My Closet first, then toggle them into your trip capsule to auto-build a deduplicated packing list.</string>
+    <string name="planner_packing_title">Packing Checklist</string>
+    <string name="planner_add_custom_pack_item">Add Packing Item</string>
+    <string name="planner_packing_hint">e.g. Foldable sun hat, travel steamer</string>
+    <string name="planner_open_cta">Details</string>
+
+    <!-- Rich Outfit Detail & Comfort Guide -->
+    <string name="detail_price_breakdown_title">Item Prices &amp; Availability</string>
+    <string name="detail_total_estimate_label">Estimated Outfit Total</string>
+    <string name="detail_est_note">~ indicates category estimate (unmatched local rack)</string>
+    <string name="detail_fabric_guide_title">Fabric, Opacity &amp; Layering Guide</string>
+    <string name="detail_add_to_shopping">Add to Shopping</string>
+    <string name="detail_add_to_capsule">Add to Capsule</string>
+    <string name="detail_in_capsule">In Capsule</string>
+    <string name="cd_view_outfit_details">View outfit price breakdown and fabric comfort guide</string>
+
+    <!-- Virtual Try-On Studio -->
+    <string name="try_on_cta">Try On</string>
+    <string name="try_on_sheet_title">Virtual Try-On Studio</string>
+    <string name="try_on_mode_my_photo">My Photo</string>
+    <string name="try_on_mode_studio">Studio Preview</string>
+    <string name="try_on_pick_photo">Choose Your Photo</string>
+    <string name="try_on_replace_photo">Change Photo</string>
+    <string name="try_on_clear_photo">Remove</string>
+    <string name="try_on_pick_garment">Optional Garment Reference</string>
+    <string name="try_on_photo_privacy_note">Your photo is only used for this live AI fitting render and is not saved to your closet or shared unless you tap Share.</string>
+    <string name="try_on_studio_hint">Preview how this exact modest ensemble looks on an editorial atelier model—no personal photo needed.</string>
+    <string name="try_on_tweak_label">Styling Tweak (Optional)</string>
+    <string name="try_on_tweak_hint">e.g. Pair with ivory chiffon hijab and neutral flats</string>
+    <string name="try_on_generate_cta">Generate Virtual Try-On</string>
+    <string name="try_on_regenerate_cta">Regenerate Look</string>
+    <string name="try_on_loading_title">Tailoring your virtual fitting…</string>
+    <string name="try_on_loading_subtitle">AI image synthesis typically takes 30–60 seconds. Preserving modest coverage and drape.</string>
+    <string name="try_on_before_tab">Original Photo</string>
+    <string name="try_on_after_tab">Try-On Result</string>
+    <string name="try_on_share_cta">Share Try-On</string>
+    <string name="try_on_share_chooser_title">Share Virtual Try-On</string>
+    <string name="try_on_result_badge">AI Fitting Preview</string>
+    <string name="try_on_error_title">Try-On Render Failed</string>
+    <string name="cd_try_on_action">Open Virtual Try-On studio for this look</string>
+    <string name="cd_try_on_user_photo">Selected photo for virtual try-on</string>
+    <string name="cd_try_on_result_image">Generated virtual try-on preview</string>
 </resources>
