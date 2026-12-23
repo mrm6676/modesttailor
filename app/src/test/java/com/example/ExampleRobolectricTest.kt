@@ -27,14 +27,19 @@ import com.example.data.model.OutfitFeedback
 import com.example.data.model.SavedOutfit
 import com.example.data.model.SavedTryOnLook
 import com.example.data.model.StyleProfile
+import com.example.data.model.TailoringMeasurements
+import com.example.data.model.formattedSummary
+import com.example.data.model.hasAnyValue
 import com.example.data.model.outfitFeedbackDocId
 import com.example.data.model.preferenceFingerprint
 import com.example.ui.screens.BoutiqueInventoryScreen
 import com.example.ui.screens.ClosetSubTab
+import com.example.ui.screens.ModestyProfileScreen
 import com.example.ui.screens.MyClosetScreen
 import com.example.ui.screens.PlannerScreen
 import com.example.ui.screens.StylistStudioScreen
 import com.example.ui.screens.VirtualTryOnSheetContent
+import com.example.ui.screens.formatCostPerWear
 import com.example.ui.theme.ModestTailorTheme
 import com.example.ui.viewmodel.DataUiState
 import com.example.ui.viewmodel.GarmentScanUiState
@@ -42,7 +47,10 @@ import com.example.ui.viewmodel.StylistUiState
 import com.example.ui.viewmodel.TryOnRenderState
 import com.example.ui.viewmodel.VirtualTryOnSessionState
 import com.example.ui.viewmodel.VirtualTryOnViewModel
+import com.example.util.AppLanguage
+import com.example.util.AppLanguageProvider
 import com.example.util.AtelierPlannerState
+import com.example.util.InMemoryAppLanguageStore
 import com.example.util.AtelierPlanningHelper
 import com.example.util.ClosetAnalyticsHelper
 import com.example.util.ClosetSearchHelper
@@ -1526,6 +1534,285 @@ class ExampleRobolectricTest {
 
     composeTestRule.onNodeWithTag("try_on_save_gallery_button").performScrollTo().performClick()
     assertEquals(1, saveClicks)
+  }
+
+  @Test
+  fun `tailoring measurements summary formats units and profile screen renders save button`() {
+    assertFalse(TailoringMeasurements().hasAnyValue())
+    assertEquals("", TailoringMeasurements().formattedSummary())
+
+    val inches = TailoringMeasurements(
+      unit = "in",
+      bust = "36",
+      waist = "29",
+      hips = "40",
+      hollowToHem = "55"
+    )
+    assertTrue(inches.hasAnyValue())
+    assertEquals("Bust 36in • Waist 29in • Hips 40in • Hem 55in", inches.formattedSummary())
+
+    val metric = TailoringMeasurements(
+      unit = "cm",
+      shoulderWidth = "40",
+      sleeveLength = "60",
+      inseam = "78"
+    )
+    assertEquals("Shoulder 40cm • Sleeve 60cm • Inseam 78cm", metric.formattedSummary())
+
+    var savedProfile: StyleProfile? = null
+    composeTestRule.setContent {
+      ModestTailorTheme {
+        ModestyProfileScreen(
+          profileState = DataUiState.Success(
+            StyleProfile(
+              userId = "u1",
+              displayName = "Amina",
+              measurements = inches
+            )
+          ),
+          userEmail = "amina@example.com",
+          onSaveProfile = { profile, onSaved ->
+            savedProfile = profile
+            onSaved()
+          },
+          onSignOut = {}
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag("tailoring_measurements_section").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("save_measurements_button").performScrollTo().performClick()
+    assertNotNull(savedProfile)
+    assertEquals("36", savedProfile!!.measurements.bust)
+    assertEquals("in", savedProfile!!.measurements.unit)
+  }
+
+  @Test
+  fun `inventory screen displays alteration badges notes and filters by alterations`() {
+    val items = listOf(
+      InventoryItem(
+        id = "inv_alt_1",
+        userId = "u1",
+        name = "Espresso Open Abaya",
+        category = "Dress & Abaya",
+        audience = "Ladies",
+        boutiqueName = "Atelier Noor",
+        priceUsd = 140.0,
+        sizeRange = "52 - 58 Length",
+        inStock = true,
+        alterationStatus = "At Tailor",
+        alterationNote = "Hem 1.5 in and add wrist snap"
+      ),
+      InventoryItem(
+        id = "inv_clean_2",
+        userId = "u1",
+        name = "Ivory Linen Blouse",
+        category = "Top",
+        audience = "Ladies",
+        boutiqueName = "Olive & Loom",
+        priceUsd = 72.0,
+        sizeRange = "S - XL",
+        inStock = true,
+        alterationStatus = "None",
+        alterationNote = ""
+      )
+    )
+
+    composeTestRule.setContent {
+      ModestTailorTheme {
+        BoutiqueInventoryScreen(
+          inventoryState = DataUiState.Success(items),
+          garmentScanState = GarmentScanUiState.Idle,
+          defaultDistrict = "Oakbrook",
+          onAddItem = {},
+          onToggleStock = { _, _ -> },
+          onDeleteItem = {},
+          onSeedStarterInventory = {},
+          onAnalyzeGarmentBitmap = {},
+          onClearGarmentScan = {}
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag("inventory_filter_row").performScrollToKey("Alterations")
+    composeTestRule.onNodeWithTag("inventory_filter_alterations").performClick()
+    composeTestRule.onNodeWithTag("inventory_lazy_list").performScrollToKey("inv_alt_1")
+    composeTestRule.onNodeWithTag("alteration_badge_inv_alt_1", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithTag("alteration_note_inv_alt_1", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithTag("alteration_badge_inv_clean_2", useUnmergedTree = true).assertDoesNotExist()
+  }
+
+  @Test
+  fun `my closet screen displays cost per wear pill and triggers log wear callback`() {
+    assertNull(formatCostPerWear(180.0, 0))
+    assertEquals("$60 / wear", formatCostPerWear(180.0, 3))
+    assertEquals("$45.50 / wear", formatCostPerWear(91.0, 2))
+
+    val inventory = listOf(
+      InventoryItem(
+        id = "inv_cpw_1",
+        userId = "u1",
+        name = "Sage Linen Trench",
+        category = "Outerwear",
+        audience = "Ladies",
+        boutiqueName = "Atelier Noor",
+        priceUsd = 150.0,
+        sizeRange = "S - XXL",
+        inStock = true
+      )
+    )
+    val outfit = SavedOutfit(
+      id = "cpw_outfit_1",
+      title = "Studio Sage Trench Look",
+      audience = "Ladies",
+      occasion = "Work & Studio",
+      matchedPieces = listOf("Sage Linen Trench"),
+      boutiqueSources = listOf("Atelier Noor"),
+      wearCount = 3,
+      lastWornAt = com.google.firebase.Timestamp(java.util.Date(1700000000000L))
+    )
+
+    var loggedOutfitId: String? = null
+    composeTestRule.setContent {
+      ModestTailorTheme {
+        MyClosetScreen(
+          savedOutfitsState = DataUiState.Success(listOf(outfit)),
+          styleProfile = StyleProfile(userId = "u1"),
+          inventoryItems = inventory,
+          onToggleFavorite = { _, _ -> },
+          onUpdateOutfitNotes = { _, _, _, _ -> },
+          onLogOutfitWear = { loggedOutfitId = it },
+          onDeleteOutfit = {}
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag("my_closet_grid").performScrollToKey("cpw_outfit_1")
+    composeTestRule.onNodeWithTag("outfit_wear_pill_cpw_outfit_1", useUnmergedTree = true).assertExists()
+    composeTestRule.onNodeWithTag("log_wear_button_cpw_outfit_1").performScrollTo().performClick()
+    assertEquals("cpw_outfit_1", loggedOutfitId)
+  }
+
+  @Test
+  fun `try on gallery filters by mode and audience and resets via clear filters`() {
+    val bmp = android.graphics.Bitmap.createBitmap(12, 12, android.graphics.Bitmap.Config.ARGB_8888)
+    val encoded = TryOnImageCodec.encodeBitmapToBase64(bmp)
+    val studioLadies = SavedTryOnLook(
+      id = "look_studio_ladies",
+      userId = "guest",
+      title = "Champagne Abaya Studio",
+      audience = "Ladies",
+      mode = TryOnMode.STUDIO_MODEL.name,
+      imageBase64 = encoded
+    )
+    val photoLadies = SavedTryOnLook(
+      id = "look_photo_ladies",
+      userId = "guest",
+      title = "Silk Trench My Photo",
+      audience = "Ladies",
+      mode = TryOnMode.MY_PHOTO.name,
+      imageBase64 = encoded
+    )
+
+    composeTestRule.setContent {
+      ModestTailorTheme {
+        MyClosetScreen(
+          savedOutfitsState = DataUiState.Success(emptyList()),
+          tryOnLooksState = DataUiState.Success(listOf(studioLadies, photoLadies)),
+          styleProfile = StyleProfile(userId = "guest"),
+          initialTab = ClosetSubTab.TRY_ON_GALLERY,
+          onToggleFavorite = { _, _ -> },
+          onUpdateOutfitNotes = { _, _, _, _ -> },
+          onDeleteOutfit = {}
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag("try_on_look_card_look_studio_ladies").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("try_on_look_card_look_photo_ladies").assertIsDisplayed()
+
+    composeTestRule.onNodeWithTag("gallery_filter_mode_my_photo").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("try_on_look_card_look_photo_ladies").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("try_on_look_card_look_studio_ladies").assertDoesNotExist()
+
+    composeTestRule.onNodeWithTag("gallery_filter_audience_girls").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("try_on_gallery_filtered_empty").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("gallery_clear_filters_button").performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("try_on_gallery_filtered_empty").assertDoesNotExist()
+
+    composeTestRule.onNodeWithTag("try_on_gallery_grid").performScrollToKey("look_studio_ladies")
+    composeTestRule.onNodeWithTag("try_on_look_card_look_studio_ladies").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("try_on_gallery_grid").performScrollToKey("look_photo_ladies")
+    composeTestRule.onNodeWithTag("try_on_look_card_look_photo_ladies").assertIsDisplayed()
+  }
+
+  @Test
+  fun `app language enum parses tags resolves RTL direction and persists selection`() {
+    assertEquals(AppLanguage.ENGLISH, AppLanguage.fromTag(null))
+    assertEquals(AppLanguage.ENGLISH, AppLanguage.fromTag("unknown"))
+    assertEquals(AppLanguage.ARABIC, AppLanguage.fromTag("ar"))
+    assertEquals(AppLanguage.ARABIC, AppLanguage.fromTag("ar-SA"))
+    assertEquals(AppLanguage.FRENCH, AppLanguage.fromTag("fr-FR"))
+    assertEquals(AppLanguage.TURKISH, AppLanguage.fromTag("tr"))
+    assertEquals(AppLanguage.URDU, AppLanguage.fromTag("ur-PK"))
+
+    assertTrue(AppLanguage.ARABIC.isRtl)
+    assertTrue(AppLanguage.URDU.isRtl)
+    assertFalse(AppLanguage.ENGLISH.isRtl)
+    assertFalse(AppLanguage.FRENCH.isRtl)
+    assertFalse(AppLanguage.TURKISH.isRtl)
+
+    val store = InMemoryAppLanguageStore(AppLanguage.ENGLISH)
+    assertEquals(AppLanguage.ENGLISH, store.load())
+    store.save(AppLanguage.ARABIC)
+    assertEquals(AppLanguage.ARABIC, store.load())
+  }
+
+  @Test
+  fun `language picker dialog switches studio UI language and RTL direction immediately`() {
+    val store = InMemoryAppLanguageStore(AppLanguage.ENGLISH)
+    var observedDirection: androidx.compose.ui.unit.LayoutDirection? = null
+    var observedTitle: String? = null
+
+    composeTestRule.setContent {
+      AppLanguageProvider(store = store) {
+        observedDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
+        observedTitle = androidx.compose.ui.res.stringResource(R.string.atelier_header_title)
+        ModestTailorTheme {
+          StylistStudioScreen(
+            profileState = DataUiState.Success(StyleProfile(userId = "guest")),
+            inventoryState = DataUiState.Success(emptyList()),
+            stylistState = StylistUiState.Idle,
+            savedLookTitles = emptySet(),
+            onGenerateOutfits = { _, _, _ -> },
+            onSaveOutfit = {},
+            onSeedStarterInventory = {},
+            onNavigateToProfile = {}
+          )
+        }
+      }
+    }
+
+    assertEquals(androidx.compose.ui.unit.LayoutDirection.Ltr, observedDirection)
+    assertEquals("Modest Tailor Studio", observedTitle)
+
+    composeTestRule.onNodeWithTag("language_mode_button").performClick()
+    composeTestRule.onNodeWithTag("language_picker_dialog").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("language_option_ar").performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+
+    assertEquals(AppLanguage.ARABIC, store.load())
+    assertEquals(androidx.compose.ui.unit.LayoutDirection.Rtl, observedDirection)
+    assertEquals("استوديو الخياط المحتشم", observedTitle)
+
+    composeTestRule.onNodeWithTag("language_mode_button").performClick()
+    composeTestRule.onNodeWithTag("language_option_fr").performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+
+    assertEquals(AppLanguage.FRENCH, store.load())
+    assertEquals(androidx.compose.ui.unit.LayoutDirection.Ltr, observedDirection)
+    assertEquals("Studio Modest Tailor", observedTitle)
   }
 }
 

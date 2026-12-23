@@ -14,13 +14,27 @@
     href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
+  <meta name="theme-color" content="#6e3b49" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="shortcut icon" href="/favicon.ico" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
       <a href="#studio" id="brand-home-link" class="brand" aria-label="Modest Tailor Studio home">
-        <span class="brand-mark" aria-hidden="true">MT</span>
+        <img
+          src="/assets/app-logo.png"
+          alt="Modest Tailor logo"
+          class="brand-mark"
+          width="40"
+          height="40"
+        />
         <span class="brand-text">
           <span class="brand-eyebrow">BESPOKE MODEST ATELIER</span>
           <span class="brand-name">Modest Tailor</span>
@@ -29,28 +43,39 @@
 
       <nav class="nav-tabs" aria-label="Primary studio navigation">
         <button type="button" class="nav-tab active" data-view="studio" id="nav-tab-studio">
-          Tailor Studio
+          <span id="nav-label-studio">Tailor Studio</span>
         </button>
         <button type="button" class="nav-tab" data-view="inventory" id="nav-tab-inventory">
-          Boutique Stock <span class="nav-badge nav-badge-alert hidden" id="nav-stock-alert-badge" aria-live="polite">0</span>
+          <span id="nav-label-inventory">Boutique Stock</span> <span class="nav-badge nav-badge-alert hidden" id="nav-stock-alert-badge" aria-live="polite">0</span>
         </button>
         <button type="button" class="nav-tab" data-view="closet" id="nav-tab-closet">
-          My Closet <span class="nav-badge" id="nav-closet-badge">0</span>
+          <span id="nav-label-closet">My Closet</span> <span class="nav-badge" id="nav-closet-badge">0</span>
         </button>
         <button type="button" class="nav-tab" data-view="planner" id="nav-tab-planner">
-          Planner <span class="nav-badge hidden" id="nav-planner-badge">0</span>
+          <span id="nav-label-planner">Planner</span> <span class="nav-badge hidden" id="nav-planner-badge">0</span>
         </button>
         <button type="button" class="nav-tab" id="nav-open-preferences">
-          Charter &amp; Sizes
+          <span id="nav-label-preferences">Charter &amp; Sizes</span>
         </button>
       </nav>
 
       <div class="topbar-actions">
+        <button
+          type="button"
+          class="btn btn-sm btn-outline lang-switcher-btn"
+          id="language-switcher-btn"
+          aria-label="Change language"
+          title="Change language"
+        >
+          <span aria-hidden="true">&#127760;</span>
+          <span id="language-switcher-code">EN</span>
+        </button>
         <a
           href="https://ais-pre-nopubfwhecqdrsdmdwhk2v-888706755039.europe-west2.run.app"
           target="_blank"
           rel="noopener noreferrer"
           class="btn btn-sm btn-primary"
+          id="topbar-android-link"
         >
           Android App
         </a>
@@ -83,8 +108,8 @@
       <div class="masthead">
         <div class="masthead-top">
           <div>
-            <p class="eyebrow">PERSONALIZED MODEST STYLING</p>
-            <h1 class="page-title serif-title">Modest Tailor Studio</h1>
+            <p class="eyebrow" id="studio-eyebrow">PERSONALIZED MODEST STYLING</p>
+            <h1 class="page-title serif-title" id="studio-title">Modest Tailor Studio</h1>
           </div>
           <div class="masthead-pills">
             <span class="district-pill" id="masthead-district">Oakbrook &amp; Promenade</span>
@@ -172,6 +197,7 @@
           </div>
           <p class="charter-rules-line" id="charter-rules-summary"></p>
           <p class="charter-sizes-line" id="charter-sizes-summary"></p>
+          <p class="charter-measurements-line hidden" id="charter-measurements-summary"></p>
           <div class="swatch-row" id="charter-color-swatches"></div>
         </button>
       </div>
@@ -285,9 +311,9 @@
     <section id="view-closet" class="closet-view hidden" aria-label="My Closet">
       <div class="closet-header">
         <div>
-          <p class="eyebrow">SAVED LOOKBOOK</p>
-          <h1 class="page-title serif-title">My Closet</h1>
-          <p class="muted small">
+          <p class="eyebrow" id="closet-eyebrow">SAVED LOOKBOOK</p>
+          <h1 class="page-title serif-title" id="closet-title">My Closet</h1>
+          <p class="muted small" id="closet-subtitle">
             Bookmarked modest ensembles, personal styling notes, and instant shareable look cards.
           </p>
         </div>
@@ -405,7 +431,20 @@
           </button>
         </div>
 
+        <div id="tryon-gallery-filters" class="surface-panel tryon-gallery-filters hidden">
+          <div class="chip-row" id="tryon-filter-mode-chips" aria-label="Filter try-on looks by mode"></div>
+          <div class="chip-row" id="tryon-filter-audience-chips" aria-label="Filter try-on looks by audience"></div>
+        </div>
+
         <div id="try-on-gallery-grid" class="tryon-gallery-grid"></div>
+
+        <div id="tryon-gallery-filtered-empty" class="surface-panel empty-state hidden">
+          <h2 class="serif-title">No Matching Saved Looks</h2>
+          <p class="muted">Adjust or clear the mode and audience filters to see all saved try-on renders.</p>
+          <div class="hero-actions" style="justify-content: center; margin-top: 12px;">
+            <button type="button" class="btn btn-outline" id="tryon-clear-filters-btn">Clear Filters</button>
+          </div>
+        </div>
 
         <div id="try-on-gallery-empty" class="surface-panel empty-state hidden">
           <h2 class="serif-title">No Saved Try-On Looks Yet</h2>
@@ -425,8 +464,8 @@
     <section id="view-inventory" class="inventory-view hidden" aria-label="Local Boutique Stock">
       <div class="closet-header">
         <div>
-          <p class="eyebrow">LOCAL BOUTIQUE STOCK</p>
-          <h1 class="page-title serif-title">Boutique Inventory</h1>
+          <p class="eyebrow" id="inventory-eyebrow">LOCAL BOUTIQUE STOCK</p>
+          <h1 class="page-title serif-title" id="inventory-title">Boutique Inventory</h1>
           <p class="muted small" id="inventory-subtitle">
             Browse local pieces, add new boutique arrivals, or restock items to check exact-size fit alerts.
           </p>
@@ -480,9 +519,9 @@
     <section id="view-planner" class="planner-view hidden" aria-label="Wardrobe Planner">
       <div class="closet-header">
         <div>
-          <p class="eyebrow">BUDGET &amp; PACKING</p>
-          <h1 class="page-title serif-title">Wardrobe Planner</h1>
-          <p class="muted small">
+          <p class="eyebrow" id="planner-eyebrow">BUDGET &amp; PACKING</p>
+          <h1 class="page-title serif-title" id="planner-title">Wardrobe Planner</h1>
+          <p class="muted small" id="planner-subtitle">
             Track estimated outfit costs, shopping checklists, and deduplicated travel capsule packing lists.
           </p>
         </div>
@@ -602,6 +641,10 @@
       </div>
 
       <form id="preferences-form" class="modal-body-scroll">
+        <div class="form-field" style="margin-bottom: 12px;">
+          <label for="pref-language-select" id="pref-language-label">App Language</label>
+          <select id="pref-language-select" class="text-input"></select>
+        </div>
         <div class="form-grid-2">
           <div class="form-field">
             <label for="pref-audience">Audience Focus</label>
@@ -658,6 +701,49 @@
           </div>
         </div>
 
+        <h3 class="modal-subheading">Tailoring Measurements</h3>
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="pref-meas-unit">Unit</label>
+            <select id="pref-meas-unit" class="text-input">
+              <option value="in">Inches (in)</option>
+              <option value="cm">Centimeters (cm)</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="pref-meas-bust">Bust</label>
+            <input id="pref-meas-bust" type="text" class="text-input" placeholder="e.g., 36" />
+          </div>
+          <div class="form-field">
+            <label for="pref-meas-waist">Waist</label>
+            <input id="pref-meas-waist" type="text" class="text-input" placeholder="e.g., 29" />
+          </div>
+          <div class="form-field">
+            <label for="pref-meas-hips">Hips</label>
+            <input id="pref-meas-hips" type="text" class="text-input" placeholder="e.g., 39" />
+          </div>
+          <div class="form-field">
+            <label for="pref-meas-shoulder">Shoulder Width</label>
+            <input id="pref-meas-shoulder" type="text" class="text-input" placeholder="e.g., 15.5" />
+          </div>
+          <div class="form-field">
+            <label for="pref-meas-sleeve">Sleeve Length</label>
+            <input id="pref-meas-sleeve" type="text" class="text-input" placeholder="e.g., 23.5" />
+          </div>
+          <div class="form-field">
+            <label for="pref-meas-hem">Hollow-to-Hem</label>
+            <input id="pref-meas-hem" type="text" class="text-input" placeholder="e.g., 54" />
+          </div>
+          <div class="form-field">
+            <label for="pref-meas-inseam">Inseam</label>
+            <input id="pref-meas-inseam" type="text" class="text-input" placeholder="e.g., 29" />
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="pref-meas-notes">Tailor &amp; Alteration Preferences</label>
+          <textarea id="pref-meas-notes" rows="2" class="text-input" placeholder="e.g., Prefer 2 in hem allowance, slim cuff snaps..."></textarea>
+        </div>
+
         <div class="form-field">
           <label>Favorite Palette</label>
           <div id="pref-colors-chips" class="chip-row"></div>
@@ -695,6 +781,7 @@
         <div class="coverage-pill" id="detail-coverage-box"></div>
         <div class="detail-info-card" id="detail-price-breakdown-box"></div>
         <div class="detail-info-card" id="detail-comfort-guide-box"></div>
+        <div class="detail-info-card hidden" id="detail-wear-tracker-box"></div>
         <div>
           <strong class="small">Trend Highlight</strong>
           <p class="small muted" id="detail-trend-text"></p>
@@ -909,6 +996,21 @@
           <input type="checkbox" id="edit-inv-wishlist-input" />
           <span>Track on Restock Wishlist</span>
         </label>
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="edit-inv-alteration-status">Alteration Status</label>
+            <select id="edit-inv-alteration-status" class="text-input">
+              <option value="None">None</option>
+              <option value="Needed">Needed</option>
+              <option value="At Tailor">At Tailor</option>
+              <option value="Done">Done</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="edit-inv-alteration-note">Alteration Note</label>
+            <input id="edit-inv-alteration-note" type="text" class="text-input" placeholder="e.g., Hem 1.5 in, adjust cuff" maxlength="180" />
+          </div>
+        </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" id="cancel-edit-inv-btn">Cancel</button>
           <button type="submit" class="btn btn-primary">Save Changes</button>
@@ -985,6 +1087,28 @@
       <div class="modal-footer modal-footer-wrap">
         <a id="tryon-detail-download-link" class="btn btn-sm btn-primary" download="modest-tailor-look.jpg">Download Image</a>
         <button type="button" class="btn btn-sm btn-danger" id="tryon-detail-delete-btn">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: LANGUAGE MODE PICKER -->
+  <div id="language-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="language-modal-title">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow" id="language-modal-eyebrow">DISPLAY LANGUAGE</p>
+          <h2 id="language-modal-title" class="serif-title">Choose Language</h2>
+        </div>
+        <button type="button" class="icon-close-btn" id="close-language-btn" aria-label="Close language picker">&times;</button>
+      </div>
+      <div class="modal-body-scroll">
+        <p class="muted small" id="language-modal-subtitle" style="margin-top: 0;">
+          Switch the interface language immediately. Arabic and Urdu automatically mirror layouts right-to-left.
+        </p>
+        <div id="language-options-list" class="lang-options-grid"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="cancel-language-btn">Close</button>
       </div>
     </div>
   </div>

@@ -1,0 +1,298 @@
+<resources>
+    <string name="app_name">Modest Tailor</string>
+
+    <!-- Auth Screen -->
+    <string name="auth_brand_subtitle">تنسيق محتشم راقٍ للسيدات والفتيات</string>
+    <string name="auth_headline">أناقة عصرية مصممة حسب معايير احتشامك</string>
+    <string name="auth_body">اجمعي بين قواعد الاحتشام الخاصة بك وأحدث القصّات العالمية مع قطع حقيقية من المتاجر المحلية وخزانتك.</string>
+    <string name="auth_tab_sign_in">تسجيل الدخول</string>
+    <string name="auth_tab_sign_up">إنشاء حساب</string>
+    <string name="auth_login_subtitle">مرحباً بعودتك إلى خزانتك المحتشمة المتزامنة ومخزون المتاجر ودفتر الإطلالات.</string>
+    <string name="auth_signup_subtitle">أنشئي ملفك الشخصي بنقرة واحدة عبر Google وحددي تفضيلات الاحتشام.</string>
+    <string name="auth_signup_focus_label">لمن تقومين بالتنسيق؟</string>
+    <string name="auth_signup_hijab_toggle">تضمين تنسيق الحجاب والأوشحة المتناغمة</string>
+    <string name="auth_sign_in_google">تسجيل الدخول عبر Google</string>
+    <string name="auth_sign_up_google">التسجيل عبر Google</string>
+    <string name="auth_provider_badge">مؤمّن عبر Firebase Auth وتسجيل دخول Google</string>
+    <string name="auth_provider_note">Google هو مزود الهوية الأساسي — سجلي الدخول أو أنشئي ملفك بدون كلمة مرور إضافية.</string>
+    <string name="auth_switch_to_signup">جديدة في Modest Tailor؟ أنشئي حساباً</string>
+    <string name="auth_switch_to_signin">لديك حساب بالفعل؟ سجلي الدخول</string>
+    <string name="auth_checking_session">جارٍ التحقق من جلسة Google…</string>
+    <string name="auth_feature_ladies_girls">مقاسات السيدات والمراهقات والفتيات</string>
+    <string name="auth_feature_coverage">تحقق من تغطية الياقة والأكمام والطول</string>
+    <string name="auth_feature_local">مزامنة مخزون المتاجر المحلية والخزانة</string>
+    <string name="auth_continue_guest">متابعة التصفح</string>
+    <string name="auth_skip_for_now">لاحقاً — استمري في تصفح الاستوديو</string>
+
+    <!-- Navigation Destinations -->
+    <string name="nav_atelier">المنسّقة</string>
+    <string name="nav_boutique">المخزون</string>
+    <string name="nav_lookbook">خزانتي</string>
+    <string name="nav_planner">المخطط</string>
+    <string name="nav_profile">الاحتشام</string>
+
+    <!-- Stylist / Atelier Screen -->
+    <string name="atelier_header_title">استوديو الخياط المحتشم</string>
+    <string name="atelier_header_subtitle">إطلالات منتقاة من مخزونك المحلي وقواعد التغطية</string>
+    <string name="atelier_sign_in_chip">دخول</string>
+    <string name="cd_sign_in_account">تسجيل الدخول عبر Google لمزامنة خزانتك وتفضيلاتك</string>
+    <string name="atelier_daily_badge">ترشيحات الذكاء الاصطناعي اليومية</string>
+    <string name="atelier_daily_loading">جارٍ تنسيق إطلالات اليوم المحتشمة من تفضيلاتك المحفوظة…</string>
+    <string name="atelier_daily_refresh_cd">تحديث إطلالات اليوم المخصصة</string>
+    <string name="cd_thumbs_up_outfit">أعجبني هذا التنسيق اليومي</string>
+    <string name="cd_thumbs_down_outfit">لم يعجبني هذا التنسيق اليومي</string>
+    <string name="atelier_feedback_liked_hint">أعجبك • ستميل الإطلالات القادمة لهذا الأسلوب</string>
+    <string name="atelier_feedback_disliked_hint">غير مناسب • ستتنوع الإطلالات القادمة بشكل مختلف</string>
+    <string name="atelier_feedback_prompt">قيّمي الإطلالة للذكاء الاصطناعي:</string>
+    <string name="atelier_custom_section_title">منسّقة المناسبات والفصول المخصصة</string>
+    <string name="atelier_occasion_label">المناسبة والأجواء</string>
+    <string name="atelier_season_label">الفصل والمناخ</string>
+    <string name="atelier_prompt_label">ملاحظة تنسيق مخصصة (اختياري)</string>
+    <string name="atelier_prompt_hint">مثال: إطلالة متناغمة للأم والابنة بألوان باستيل</string>
+    <string name="atelier_generate_cta">نسّقي إطلالات مخصصة</string>
+    <string name="atelier_generating_status">جارٍ تصميم الإطلالات ومطابقة المخزون المحلي…</string>
+    <string name="atelier_save_look">حفظ في الخزانة</string>
+    <string name="atelier_saving_look">جارٍ الحفظ…</string>
+    <string name="atelier_saved_badge">محفوظ في الخزانة</string>
+    <string name="atelier_view_closet">خزانتي</string>
+    <string name="atelier_share_look">مشاركة</string>
+    <string name="atelier_share_chooser_title">مشاركة الإطلالة المحتشمة</string>
+    <string name="cd_share_outfit">مشاركة بطاقة الإطلالة والرابط المباشر</string>
+    <string name="atelier_empty_inventory_banner">أضيفي قطعاً من المتاجر المحلية في المخزون ليطابقها الذكاء الاصطناعي.</string>
+    <string name="atelier_seed_starter_cta">تحميل تشكيلة المتاجر المحلية</string>
+    <string name="atelier_masthead_eyebrow">أتيليه محتشم مخصص</string>
+    <string name="atelier_charter_title">ميثاق الاحتشام والمقاس النشط</string>
+    <string name="atelier_charter_edit">تعديل الميثاق</string>
+    <string name="atelier_quick_capsules_title">بدايات كبسولات أنيقة</string>
+    <string name="atelier_capsule_ladies_title">مختارات السيدات</string>
+    <string name="atelier_capsule_ladies_sub">حرير بطيات ومعاطف طويلة وإطلالات عمل</string>
+    <string name="atelier_capsule_girls_title">كبسولة الفتيات والمراهقات</string>
+    <string name="atelier_capsule_girls_sub">قطن مريح وطبقات ناعمة ودنيم محتشم</string>
+    <string name="atelier_composer_eyebrow">طلب تنسيق خاص</string>
+    <string name="atelier_nav_inventory_pill">مخزون المتاجر</string>
+    <string name="atelier_nav_closet_pill">الإطلالات المحفوظة</string>
+    <string name="atelier_quick_actions_title">إجراءات سريعة</string>
+    <string name="quick_action_daily">عرض توصية اليوم</string>
+    <string name="quick_action_daily_sub">دفتر إطلالات اليوم</string>
+    <string name="quick_action_closet">استكشاف خزانتي</string>
+    <string name="quick_action_preferences">تحديث التفضيلات</string>
+    <string name="quick_action_preferences_sub">المقاسات والاحتشام</string>
+
+    <!-- Boutique / Local Inventory Screen -->
+    <string name="inventory_title">المتاجر المحلية والخزانة</string>
+    <string name="inventory_subtitle">أديري قطع المتاجر المحلية وخزانتك المتاحة للتنسيق</string>
+    <string name="inventory_add_item">إضافة قطعة</string>
+    <string name="inventory_scan_photo">تحليل صورة القطعة</string>
+    <string name="inventory_scanning_photo">جارٍ تحليل التغطية والقصة…</string>
+    <string name="inventory_empty_title">رفك المحلي فارغ</string>
+    <string name="inventory_empty_body">أضيفي قطعاً من المتاجر القريبة أو حمّلي مجموعة البداية للسيدات والفتيات.</string>
+    <string name="inventory_in_stock">متوفر</string>
+    <string name="inventory_out_of_stock">غير متوفر</string>
+    <string name="inventory_filter_all">الكل</string>
+    <string name="inventory_filter_ladies">سيدات</string>
+    <string name="inventory_filter_girls">فتيات</string>
+    <string name="inventory_filter_teens">مراهقات</string>
+    <string name="inventory_filter_wishlist">قائمة الرغبات</string>
+    <string name="inventory_wishlist_restock_badge">بانتظار التوفر</string>
+    <string name="inventory_wishlist_instock_badge">متوفر الآن</string>
+    <string name="inventory_edit_item_title">تعديل السعر والتفاصيل</string>
+    <string name="inventory_edit_save_cta">حفظ التغييرات</string>
+    <string name="inventory_wishlist_switch_label">متابعة عند إعادة التوفر</string>
+    <string name="inventory_desired_size_label">ملاحظة المقاس المطلوب (اختياري)</string>
+    <string name="inventory_desired_size_hint">مثال: M أو طول 54 إنش</string>
+    <string name="cd_edit_inventory_item">تعديل السعر والتفاصيل</string>
+    <string name="cd_toggle_wishlist">إضافة أو إزالة من قائمة الرغبات</string>
+    <string name="stock_alert_badge_label">%1$d جديد</string>
+    <string name="stock_alert_new_fit_pill">مقاس مطابق</string>
+    <string name="stock_alert_banner_title_one">قطعة واحدة جديدة تطابق مقاسك تماماً</string>
+    <string name="stock_alert_banner_title_many">%1$d قطع جديدة تطابق مقاسك تماماً</string>
+    <string name="stock_alert_view_cta">عرض المخزون</string>
+    <string name="stock_alert_dismiss_cta">تمت المشاهدة</string>
+    <string name="cd_stock_alert_bell">مخزون جديد يطابق مقاساتك الدقيقة</string>
+
+    <!-- My Closet Screen -->
+    <string name="lookbook_title">خزانتي</string>
+    <string name="lookbook_subtitle">إطلالاتك المحفوظة والمتزامنة مباشرة عبر Firestore</string>
+    <string name="lookbook_subtitle_guest">إطلالات الجلسة الحالية — سجلي الدخول للمزامنة السحابية</string>
+    <string name="closet_guest_sync_title">تصفح بدون حساب</string>
+    <string name="closet_guest_sync_body">تُحفظ الإطلالات في هذه الجلسة. سجلي الدخول عبر Google لحفظها على أجهزتك.</string>
+    <string name="lookbook_empty_title">خزانتك فارغة</string>
+    <string name="lookbook_empty_body">اضغطي \"حفظ في الخزانة\" على أي إطلالة لإضافتها هنا.</string>
+    <string name="my_closet_explore_stylist">استكشاف استوديو المنسّقة</string>
+    <string name="closet_search_placeholder">ابحثي بالوسم (صيف، رسمي، عمل) أو بالقطعة…</string>
+    <string name="closet_quick_tags_label">وسوم الأسلوب السريعة</string>
+    <string name="closet_clear_filters">مسح الفلاتر</string>
+    <string name="closet_exact_size_title">تطابق المقاس الدقيق</string>
+    <string name="closet_exact_size_off_hint">عرض الإطلالات المناسبة لـ %1$s</string>
+    <string name="closet_exact_size_on_hint">التطابق الدقيق مفعل • %1$s</string>
+    <string name="closet_exact_size_count">%1$d/%2$d مناسبة</string>
+    <string name="closet_no_matches_size">لا توجد إطلالات محفوظة تطابق مقاسك الدقيق (%1$s).</string>
+    <string name="closet_analytics_title">تحليل الخزانة</string>
+    <string name="closet_analytics_colors_title">توزيع الألوان</string>
+    <string name="closet_analytics_boutiques_title">المتاجر المفضلة</string>
+    <string name="closet_analytics_legend_fav">مفضلة مثبتة</string>
+    <string name="closet_analytics_legend_saved">محفوظة</string>
+
+    <!-- Style & Modesty Multi-Step Form Screen -->
+    <string name="profile_title">معالج الأسلوب والاحتشام</string>
+    <string name="profile_subtitle">أكملي كل خطوة لحفظ أسلوبك وألوانك وقواعد احتشامك</string>
+    <string name="profile_subtitle_guest">خصّصي مقاساتك وألوانك وقواعدك الآن — وسجلي الدخول لاحقاً للمزامنة</string>
+    <string name="profile_step_identity">الملف</string>
+    <string name="profile_step_coverage">التغطية</string>
+    <string name="profile_step_palette">الأسلوب والألوان</string>
+    <string name="profile_step_review">مراجعة</string>
+    <string name="profile_step_next">الخطوة التالية</string>
+    <string name="profile_step_back">السابق</string>
+    <string name="profile_save_cta">حفظ التفضيلات سحابياً</string>
+    <string name="profile_save_cta_guest">تطبيق المقاسات والتفضيلات</string>
+    <string name="profile_saving_cta">جارٍ الحفظ في Firestore…</string>
+    <string name="profile_go_stylist_cta">فتح استوديو المنسّقة</string>
+    <string name="profile_sign_out">تسجيل الخروج</string>
+    <string name="profile_sign_in_cta">سجلي الدخول عبر Google للمزامنة</string>
+    <string name="profile_hijab_label">تضمين تنسيق الحجاب والوشاح المتناغم</string>
+    <string name="profile_hijab_desc">اقتراح شالات وأوشحة ساترة أو إكسسوارات متناسقة</string>
+    <string name="profile_sizes_title">مقاسات الملابس والملاءمة</string>
+    <string name="profile_sizes_subtitle">احفظي مقاساتك ليختار الذكاء الاصطناعي قطعاً تناسبك فعلياً</string>
+    <string name="profile_sizes_top_label">مقاس البلوزات والمعاطف</string>
+    <string name="profile_sizes_bottom_label">مقاس التنانير والسراويل</string>
+    <string name="profile_sizes_length_label">طول العباية والفستان الطويل (إنش)</string>
+    <string name="profile_sizes_girls_label">مقاس الفتيات والمراهقات</string>
+    <string name="profile_sizes_save_cta">حفظ مقاسات الملابس</string>
+    <string name="cd_clothing_sizes">مقاسات الملابس وتفاصيل الملاءمة</string>
+
+    <!-- Dialog / Form Labels -->
+    <string name="form_garment_name">اسم القطعة</string>
+    <string name="form_boutique_name">المتجر المحلي أو الخزانة</string>
+    <string name="form_neighborhood">الحي / المدينة</string>
+    <string name="form_price">السعر (بالدولار، 0 للخزانة)</string>
+    <string name="form_color">اللون / الدرجة</string>
+    <string name="form_size_range">المقاسات المتوفرة</string>
+    <string name="form_coverage_summary">تفاصيل التغطية المحتشمة</string>
+    <string name="form_trend_tag">وسم الصيحة الحالية</string>
+    <string name="action_cancel">إلغاء</string>
+    <string name="action_save">حفظ القطعة</string>
+    <string name="action_delete">حذف</string>
+    <string name="action_retry">إعادة المحاولة</string>
+
+    <!-- Content Descriptions -->
+    <string name="cd_hero_banner">عرض أزياء محتشمة عصرية في الأتيليه</string>
+    <string name="cd_ladies_card">معاينة مجموعة السيدات المحتشمة</string>
+    <string name="cd_girls_card">معاينة مجموعة الفتيات المحتشمة</string>
+    <string name="cd_favorite_toggle">تبديل المفضلة</string>
+    <string name="cd_delete_item">حذف العنصر</string>
+    <string name="cd_sign_out">تسجيل الخروج من الحساب</string>
+    <string name="cd_outfit_design_preview">معاينة تصميم الإطلالة المحتشمة</string>
+    <string name="cd_scroll_up">تمرير لأعلى</string>
+    <string name="cd_scroll_down">تمرير لأسفل</string>
+
+    <!-- Planner -->
+    <string name="planner_title">مخطط الخزانة</string>
+    <string name="planner_subtitle">تابعي الأسعار وقوائم التسوق وكبسولات السفر</string>
+    <string name="planner_tab_shopping">الميزانية والتسوق</string>
+    <string name="planner_tab_capsule">كبسولة السفر</string>
+    <string name="planner_budget_cap_title">نظرة عامة على الميزانية</string>
+    <string name="planner_budget_edit_cta">تعديل الميزانية</string>
+    <string name="planner_budget_planned">المخطط</string>
+    <string name="planner_budget_purchased">تم شراؤه</string>
+    <string name="planner_budget_remaining">المتبقي</string>
+    <string name="planner_budget_over">تجاوز الميزانية</string>
+    <string name="planner_add_item_cta">إضافة عنصر</string>
+    <string name="planner_clear_purchased">مسح المشتريات</string>
+    <string name="planner_shopping_empty_title">قائمة التسوق فارغة</string>
+    <string name="planner_shopping_empty_body">افتحي تفاصيل أي إطلالة لإضافة قطعها بأسعارها التقديرية أو أضيفي قطعة يدوياً.</string>
+    <string name="planner_capsule_title">منشئ كبسولة السفر</string>
+    <string name="planner_capsule_outfits_label">اختاري الإطلالات المحفوظة لهذه الرحلة</string>
+    <string name="planner_capsule_empty_outfits">احفظي الإطلالات في خزانتي أولاً ثم أضيفيها لإنشاء قائمة حقائب تلقائية.</string>
+    <string name="planner_packing_title">قائمة التوضيب</string>
+    <string name="planner_add_custom_pack_item">إضافة عنصر للحقيبة</string>
+    <string name="planner_packing_hint">مثال: قبعة شمس قابلة للطي، مكواة بخار</string>
+    <string name="planner_open_cta">التفاصيل</string>
+
+    <!-- Detail & Comfort Guide -->
+    <string name="detail_price_breakdown_title">أسعار القطع والتوفر</string>
+    <string name="detail_total_estimate_label">التكلفة التقديرية للإطلالة</string>
+    <string name="detail_est_note">~ تشير إلى تقدير تقريبي للفئة</string>
+    <string name="detail_fabric_guide_title">دليل القماش والشفافية والطبقات</string>
+    <string name="detail_add_to_shopping">إضافة للتسوق</string>
+    <string name="detail_add_to_capsule">إضافة للكبسولة</string>
+    <string name="detail_in_capsule">في الكبسولة</string>
+    <string name="cd_view_outfit_details">عرض تفاصيل الأسعار ودليل القماش</string>
+
+    <!-- Virtual Try-On Studio -->
+    <string name="try_on_cta">تجربة افتراضية</string>
+    <string name="try_on_sheet_title">استوديو التجربة الافتراضية</string>
+    <string name="try_on_mode_my_photo">صورتي</string>
+    <string name="try_on_mode_studio">معاينة الاستوديو</string>
+    <string name="try_on_pick_photo">اختيار صورتك</string>
+    <string name="try_on_replace_photo">تغيير الصورة</string>
+    <string name="try_on_clear_photo">إزالة</string>
+    <string name="try_on_pick_garment">مرجع قطعة اختياري</string>
+    <string name="try_on_photo_privacy_note">تُستخدم صورتك فقط لهذا القياس الفوري ولا تُحفظ إلا عند الضغط على حفظ في المعرض.</string>
+    <string name="try_on_studio_hint">عايني كيف تبدو الإطلالة على عارضة الأتيليه بدون الحاجة لصورة شخصية.</string>
+    <string name="try_on_tweak_label">تعديل تنسيقي (اختياري)</string>
+    <string name="try_on_tweak_hint">مثال: مع حجاب شيفون عاجي وحذاء مسطح</string>
+    <string name="try_on_generate_cta">إنشاء التجربة الافتراضية</string>
+    <string name="try_on_regenerate_cta">إعادة الإنشاء</string>
+    <string name="try_on_loading_title">جارٍ تجهيز قياسك الافتراضي…</string>
+    <string name="try_on_loading_subtitle">يستغرق التوليد عادة 30–60 ثانية مع الحفاظ على التغطية والانسيابية.</string>
+    <string name="try_on_before_tab">الصورة الأصلية</string>
+    <string name="try_on_after_tab">نتيجة التجربة</string>
+    <string name="try_on_share_cta">مشاركة</string>
+    <string name="try_on_save_gallery_cta">حفظ في المعرض</string>
+    <string name="try_on_saved_gallery_cta">تم الحفظ</string>
+    <string name="try_on_share_chooser_title">مشاركة التجربة الافتراضية</string>
+    <string name="try_on_result_badge">معاينة ذكاء اصطناعي</string>
+    <string name="try_on_error_title">تعذر إنشاء التجربة</string>
+    <string name="closet_tab_outfits">الإطلالات المحفوظة</string>
+    <string name="closet_tab_gallery">معرض التجارب</string>
+    <string name="try_on_gallery_empty_title">معرض التجارب فارغ</string>
+    <string name="try_on_gallery_empty_body">افتحي التجربة الافتراضية على أي إطلالة واضغطي حفظ في المعرض لبناء أرشيفك.</string>
+    <string name="try_on_gallery_guest_note">محفوظ محلياً على هذا الجهاز — سجلي الدخول عبر Google للمزامنة السحابية.</string>
+    <string name="try_on_gallery_synced_note">متزامن مع معرض التجارب الخاص بك سحابياً</string>
+    <string name="try_on_gallery_try_again">تجربة مجدداً</string>
+    <string name="try_on_gallery_filter_all">الكل</string>
+    <string name="try_on_gallery_filter_empty_title">لا توجد تجارب مطابقة</string>
+    <string name="try_on_gallery_filter_empty_body">عدّلي أو امسحي فلاتر الوضع والفئة لعرض معرض تجاربك المحفوظة.</string>
+    <string name="cd_try_on_action">فتح استوديو التجربة الافتراضية</string>
+    <string name="cd_try_on_user_photo">الصورة المختارة للتجربة الافتراضية</string>
+    <string name="cd_try_on_result_image">معاينة التجربة الافتراضية</string>
+
+    <!-- Tailoring Measurements & Alterations -->
+    <string name="measurements_title">مقاسات الخياطة</string>
+    <string name="measurements_subtitle">احفظي مقاسات الجسم الدقيقة للتعديلات ومراجعة أطوال العبايات والأكمام</string>
+    <string name="measurements_save_cta">حفظ المقاسات</string>
+    <string name="measurements_unit_in">إنش (in)</string>
+    <string name="measurements_unit_cm">سنتيمتر (cm)</string>
+    <string name="measurements_bust">الصدر</string>
+    <string name="measurements_waist">الخصر</string>
+    <string name="measurements_hips">الأرداف</string>
+    <string name="measurements_shoulder">الكتف</string>
+    <string name="measurements_sleeve">طول الكم</string>
+    <string name="measurements_hollow_to_hem">من الكتف للذيل</string>
+    <string name="measurements_inseam">طول الساق الداخلي</string>
+    <string name="measurements_notes_label">تفضيلات الخياطة والتعديلات</string>
+    <string name="measurements_notes_hint">مثال: زيادة 2 إنش للذيل أو أزرار أكمام ضيقة</string>
+    <string name="inventory_filter_alterations">التعديلات</string>
+    <string name="inventory_alteration_status_label">حالة التعديل</string>
+    <string name="inventory_alteration_note_label">ملاحظة التعديل (اختياري)</string>
+    <string name="inventory_alteration_note_hint">مثال: تقصير الذيل 1.5 إنش وتضييق الأكمام</string>
+
+    <!-- Outfit Repeat & Cost-Per-Wear Tracking -->
+    <string name="wear_tracker_title">مرات الارتداء وتكلفة اللبس</string>
+    <string name="wear_log_cta">تسجيل لبس</string>
+    <string name="wear_log_plus_one">+1 لبس</string>
+    <string name="wear_count_zero">لم يُرتدَ بعد</string>
+    <string name="wear_count_one">ارتُدي مرة واحدة</string>
+    <string name="wear_count_many">ارتُدي %1$d×</string>
+    <string name="wear_cpw_label">%1$s / لبس</string>
+    <string name="wear_last_worn">آخر ارتداء %1$s</string>
+    <string name="wear_reset_cta">إعادة تعيين</string>
+
+    <!-- Language Mode -->
+    <string name="language_setting_title">لغة التطبيق</string>
+    <string name="language_change_cta">تغيير</string>
+    <string name="language_picker_title">اختيار اللغة</string>
+    <string name="language_picker_subtitle">بدّلي لغة الواجهة فوراً. تدعم العربية والأردية اتجاه القراءة من اليمين لليسار تلقائياً.</string>
+    <string name="language_rtl_badge">يمين لليسار</string>
+    <string name="cd_change_language">تغيير لغة التطبيق</string>
+</resources>

@@ -6,6 +6,39 @@ import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
 
+@Keep
+@IgnoreExtraProperties
+data class TailoringMeasurements(
+    val unit: String = "in",
+    val bust: String = "",
+    val waist: String = "",
+    val hips: String = "",
+    val shoulderWidth: String = "",
+    val sleeveLength: String = "",
+    val hollowToHem: String = "",
+    val inseam: String = "",
+    val tailoringNotes: String = ""
+)
+
+fun TailoringMeasurements.hasAnyValue(): Boolean {
+    return listOf(bust, waist, hips, shoulderWidth, sleeveLength, hollowToHem, inseam, tailoringNotes)
+        .any { it.isNotBlank() }
+}
+
+fun TailoringMeasurements.formattedSummary(): String {
+    val u = if (unit.equals("cm", ignoreCase = true)) "cm" else "in"
+    val parts = buildList {
+        if (bust.isNotBlank()) add("Bust $bust$u")
+        if (waist.isNotBlank()) add("Waist $waist$u")
+        if (hips.isNotBlank()) add("Hips $hips$u")
+        if (shoulderWidth.isNotBlank()) add("Shoulder $shoulderWidth$u")
+        if (sleeveLength.isNotBlank()) add("Sleeve $sleeveLength$u")
+        if (hollowToHem.isNotBlank()) add("Hem $hollowToHem$u")
+        if (inseam.isNotBlank()) add("Inseam $inseam$u")
+    }
+    return parts.joinToString(" • ")
+}
+
 @IgnoreExtraProperties
 data class StyleProfile(
     @DocumentId val id: String = "",
@@ -28,6 +61,7 @@ data class StyleProfile(
     val bottomSize: String = "M",
     val dressAbayaLength: String = "54",
     val girlsSize: String = "Girls 10-12",
+    val measurements: TailoringMeasurements = TailoringMeasurements(),
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
@@ -49,6 +83,8 @@ data class InventoryItem(
     val inStock: Boolean = true,
     val wishlist: Boolean = false,
     val desiredSizeNote: String = "",
+    val alterationNote: String = "",
+    val alterationStatus: String = "None",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
@@ -66,6 +102,8 @@ data class SavedOutfit(
     val matchedPieces: List<String> = emptyList(),
     val boutiqueSources: List<String> = emptyList(),
     val favorite: Boolean = false,
+    val wearCount: Int = 0,
+    val lastWornAt: Timestamp? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
@@ -192,6 +230,8 @@ data class AiGarmentScanResult(
 object FashionCatalogConstants {
     val AUDIENCE_PROFILE_OPTIONS = listOf("Ladies", "Girls", "Teens", "Ladies & Girls")
     val ITEM_AUDIENCE_OPTIONS = listOf("Ladies", "Girls", "Teens")
+    val ALTERATION_STATUS_OPTIONS = listOf("None", "Needed", "At Tailor", "Done")
+    val MEASUREMENT_UNIT_OPTIONS = listOf("in", "cm")
     val CATEGORY_OPTIONS = listOf(
         "Top",
         "Bottom",

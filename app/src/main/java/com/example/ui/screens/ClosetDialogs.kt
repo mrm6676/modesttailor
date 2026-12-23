@@ -27,9 +27,11 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Luggage
 import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.WbSunny
@@ -72,6 +74,19 @@ import com.example.util.AtelierPlanningHelper
 import com.example.util.ClosetSearchHelper.deriveStyleTags
 import com.example.util.OutfitDesignArtworkHelper
 import com.example.util.OutfitPriceBreakdown
+import com.google.firebase.Timestamp
+import java.text.SimpleDateFormat
+import java.util.Locale
+
+internal fun formatCostPerWear(totalUsd: Double, wearCount: Int): String? {
+    if (wearCount <= 0 || totalUsd <= 0.0) return null
+    return "${AtelierPlanningHelper.formatUsd(totalUsd / wearCount)} / wear"
+}
+
+internal fun formatLastWornDate(timestamp: Timestamp?): String? {
+    val date = timestamp?.toDate() ?: return null
+    return SimpleDateFormat("MMM d", Locale.US).format(date)
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -82,6 +97,8 @@ internal fun ClosetOutfitDetailDialog(
     isInCapsule: Boolean = false,
     onAddToShopping: (OutfitPriceBreakdown) -> Unit = {},
     onToggleCapsule: () -> Unit = {},
+    onLogWear: () -> Unit = {},
+    onAdjustWear: (Int) -> Unit = {},
     onTryOn: () -> Unit = {},
     onDismiss: () -> Unit,
     onToggleFavorite: () -> Unit,
@@ -193,6 +210,15 @@ internal fun ClosetOutfitDetailDialog(
                 }
 
                 OutfitPricingAndComfortSection(breakdown = breakdown)
+
+                OutfitWearTrackerCard(
+                    outfitId = outfit.id,
+                    wearCount = outfit.wearCount,
+                    lastWornAt = outfit.lastWornAt,
+                    totalUsd = breakdown.totalUsd,
+                    onLogWear = onLogWear,
+                    onAdjustWear = onAdjustWear
+                )
 
                 Button(
                     onClick = onTryOn,
@@ -797,6 +823,144 @@ internal fun OutfitPricingAndComfortSection(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OutfitWearTrackerCard(
+    outfitId: String,
+    wearCount: Int,
+    lastWornAt: Timestamp?,
+    totalUsd: Double,
+    onLogWear: () -> Unit,
+    onAdjustWear: (Int) -> Unit
+) {
+    val cpw = remember(totalUsd, wearCount) { formatCostPerWear(totalUsd, wearCount) }
+    val lastWornLabel = remember(lastWornAt) { formatLastWornDate(lastWornAt) }
+    val countText = when (wearCount) {
+        0 -> stringResource(R.string.wear_count_zero)
+        1 -> stringResource(R.string.wear_count_one)
+        else -> stringResource(R.string.wear_count_many, wearCount)
+    }
+
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.42f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("outfit_wear_tracker_card")
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Repeat,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.wear_tracker_title),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+                if (cpw != null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = CircleShape,
+                        modifier = Modifier.testTag("detail_cpw_badge")
+                    ) {
+                        Text(
+                            text = cpw,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = countText,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (lastWornLabel != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.History,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.wear_last_worn, lastWornLabel),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilledTonalButton(
+                    onClick = onLogWear,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("detail_log_wear_$outfitId")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Repeat,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.wear_log_plus_one))
+                }
+                if (wearCount > 0) {
+                    OutlinedButton(
+                        onClick = { onAdjustWear((wearCount - 1).coerceAtLeast(0)) },
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("detail_decrement_wear_$outfitId")
+                    ) {
+                        Text("-1")
+                    }
+                    TextButton(
+                        onClick = { onAdjustWear(0) },
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("detail_reset_wear_$outfitId")
+                    ) {
+                        Text(stringResource(R.string.wear_reset_cta))
+                    }
                 }
             }
         }

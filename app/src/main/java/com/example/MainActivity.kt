@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.example.ui.AppNavigation
 import com.example.ui.theme.ModestTailorTheme
+import com.example.util.AppLanguageProvider
 import com.example.util.configureAppCheck
 
 class MainActivity : ComponentActivity() {
@@ -26,11 +27,13 @@ class MainActivity : ComponentActivity() {
         // STEP 2: Enable Edge-to-Edge rendering and launch Compose UI
         enableEdgeToEdge()
         setContent {
-            ModestTailorTheme {
-                AppNavigation(
-                    incomingDeepLinkUri = incomingDeepLinkUri,
-                    onConsumeDeepLink = { incomingDeepLinkUri = null }
-                )
+            AppLanguageProvider {
+                ModestTailorTheme {
+                    AppNavigation(
+                        incomingDeepLinkUri = incomingDeepLinkUri,
+                        onConsumeDeepLink = { incomingDeepLinkUri = null }
+                    )
+                }
             }
         }
     }

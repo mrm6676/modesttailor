@@ -24,6 +24,7 @@ import com.example.data.repository.ModestStyleRepository
 import com.example.ui.auth.AuthOnboardingDraft
 import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.authStateFlow
+import com.example.ui.auth.findActivity
 import com.example.ui.auth.signOutUser
 import com.example.ui.viewmodel.ModestTailorViewModel
 import com.example.util.SharedPreferencesPlannerStore
@@ -97,8 +98,9 @@ private fun AuthenticatedAtelierShell(
     onClearOnboardingDraft: () -> Unit
 ) {
     val context = LocalContext.current
+    val activityContext = remember(context) { context.findActivity() ?: context }
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(activityContext) { CredentialManager.create(activityContext) }
 
     val viewModel: ModestTailorViewModel = viewModel(
         key = currentUserId,
@@ -189,6 +191,8 @@ private fun AuthenticatedAtelierShell(
         onToggleOutfitFavorite = viewModel::toggleOutfitFavorite,
         onUpdateSavedOutfitNotes = viewModel::updateSavedOutfitNotes,
         onDeleteSavedOutfit = viewModel::deleteSavedOutfit,
+        onLogOutfitWear = viewModel::logOutfitWear,
+        onAdjustOutfitWear = viewModel::adjustOutfitWear,
         onSaveProfile = viewModel::saveProfile,
         onSignInClick = {},
         onSignOutClick = {

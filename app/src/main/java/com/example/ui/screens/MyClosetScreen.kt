@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.Straighten
@@ -150,6 +151,8 @@ fun MyClosetScreen(
     onShareOutfit: (AiCuratedOutfit) -> Unit = {},
     onAddToShopping: (String, OutfitPriceBreakdown) -> Unit = { _, _ -> },
     onToggleCapsule: (String, String) -> Unit = { _, _ -> },
+    onLogOutfitWear: (outfitId: String) -> Unit = {},
+    onAdjustOutfitWear: (outfitId: String, nextCount: Int) -> Unit = { _, _ -> },
     onTryOnOutfit: (SavedOutfit) -> Unit = {},
     onDeleteTryOnLook: (lookId: String) -> Unit = {},
     onShareTryOnLook: (Bitmap, String) -> Unit = { _, _ -> },
@@ -637,13 +640,16 @@ fun MyClosetScreen(
                                 }
                                 val priceTag = (if (priceBreakdown.hasEstimatedPrices) "~" else "") +
                                     AtelierPlanningHelper.formatUsd(priceBreakdown.totalUsd)
+                                val cpwLabel = formatCostPerWear(priceBreakdown.totalUsd, outfit.wearCount)
                                 ClosetOutfitGridCard(
                                     outfit = outfit,
                                     estimatedPriceLabel = priceTag,
+                                    costPerWearLabel = cpwLabel,
                                     onClick = { selectedOutfitForDetail = outfit },
                                     onToggleFavorite = {
                                         onToggleFavorite(outfit.id, !outfit.favorite)
                                     },
+                                    onLogWear = { onLogOutfitWear(outfit.id) },
                                     onEditNotes = { editingOutfit = outfit },
                                     onDelete = { onDeleteOutfit(outfit.id) }
                                 )
@@ -678,6 +684,12 @@ fun MyClosetScreen(
             },
             onToggleCapsule = {
                 onToggleCapsule(liveOutfit.id, liveOutfit.title)
+            },
+            onLogWear = {
+                onLogOutfitWear(liveOutfit.id)
+            },
+            onAdjustWear = { nextCount ->
+                onAdjustOutfitWear(liveOutfit.id, nextCount)
             },
             onTryOn = {
                 selectedOutfitForDetail = null
@@ -718,8 +730,10 @@ fun MyClosetScreen(
 private fun ClosetOutfitGridCard(
     outfit: SavedOutfit,
     estimatedPriceLabel: String = "",
+    costPerWearLabel: String? = null,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
+    onLogWear: () -> Unit = {},
     onEditNotes: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -903,33 +917,75 @@ private fun ClosetOutfitGridCard(
                     )
                 }
 
+                val wearLabel = when {
+                    outfit.wearCount == 0 -> null
+                    costPerWearLabel != null -> "Worn ${outfit.wearCount}× • $costPerWearLabel"
+                    else -> "Worn ${outfit.wearCount}×"
+                }
+                if (wearLabel != null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                        shape = CircleShape,
+                        modifier = Modifier.testTag("outfit_wear_pill_${outfit.id}")
+                    ) {
+                        Text(
+                            text = wearLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+
                 // Quick Actions Row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
-                        onClick = onEditNotes,
-                        modifier = Modifier.testTag("edit_outfit_${outfit.id}")
+                    TextButton(
+                        onClick = onLogWear,
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("log_wear_button_${outfit.id}")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = "Edit styling note",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
+                            imageVector = Icons.Default.Repeat,
+                            contentDescription = stringResource(R.string.wear_log_cta),
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = stringResource(R.string.wear_log_cta),
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1
                         )
                     }
-                    IconButton(
-                        onClick = onDelete,
-                        modifier = Modifier.testTag("delete_outfit_${outfit.id}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.DeleteOutline,
-                            contentDescription = stringResource(R.string.cd_delete_item),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = onEditNotes,
+                            modifier = Modifier.testTag("edit_outfit_${outfit.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = "Edit styling note",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = onDelete,
+                            modifier = Modifier.testTag("delete_outfit_${outfit.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.DeleteOutline,
+                                contentDescription = stringResource(R.string.cd_delete_item),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }

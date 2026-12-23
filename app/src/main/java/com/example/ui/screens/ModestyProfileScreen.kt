@@ -57,8 +57,13 @@ import com.example.R
 import com.example.data.model.FashionCatalogConstants
 import com.example.data.model.InventoryItem
 import com.example.data.model.StyleProfile
+import com.example.data.model.TailoringMeasurements
+import com.example.data.model.formattedSummary
+import com.example.ui.components.AppLanguageCard
+import com.example.ui.components.LanguagePickerDialog
 import com.example.ui.components.ScrollControlsDock
 import com.example.ui.viewmodel.DataUiState
+import com.example.util.LocalAppLanguage
 import com.example.util.SizeMatchingHelper
 
 private const val TOTAL_WIZARD_STEPS = 4
@@ -92,10 +97,13 @@ fun ModestyProfileScreen(
     var hijabFriendly by remember { mutableStateOf(true) }
     var selectedTrends by remember { mutableStateOf(setOf<String>()) }
     var selectedColors by remember { mutableStateOf(setOf<String>()) }
+    var measurements by remember { mutableStateOf(TailoringMeasurements()) }
 
     var showNameError by remember { mutableStateOf(false) }
     var stepThreeValidationHint by remember { mutableStateOf<String?>(null) }
     var savedConfirmationVisible by remember { mutableStateOf(false) }
+    var showLanguagePicker by rememberSaveable { mutableStateOf(false) }
+    val appLanguageController = LocalAppLanguage.current
 
     LaunchedEffect(loadedProfile) {
         if (loadedProfile != null) {
@@ -113,6 +121,7 @@ fun ModestyProfileScreen(
             hijabFriendly = loadedProfile.hijabFriendly
             selectedTrends = loadedProfile.trendTags.toSet()
             selectedColors = loadedProfile.favoriteColors.toSet()
+            measurements = loadedProfile.measurements
         }
     }
 
@@ -338,69 +347,82 @@ fun ModestyProfileScreen(
                                             draftProfile
                                         ).matchingItems.size
                                     }
-                                    WizardIdentityStep(
-                                        displayName = displayName,
-                                        onDisplayNameChange = {
-                                            displayName = it
-                                            if (it.isNotBlank()) showNameError = false
-                                            savedConfirmationVisible = false
-                                        },
-                                        showNameError = showNameError,
-                                        cityOrArea = cityOrArea,
-                                        onCityOrAreaChange = {
-                                            cityOrArea = it
-                                            savedConfirmationVisible = false
-                                        },
-                                        audience = audience,
-                                        onAudienceChange = {
-                                            audience = it
-                                            savedConfirmationVisible = false
-                                        },
-                                        topSize = topSize,
-                                        onTopSizeChange = {
-                                            topSize = it
-                                            savedConfirmationVisible = false
-                                        },
-                                        bottomSize = bottomSize,
-                                        onBottomSizeChange = {
-                                            bottomSize = it
-                                            savedConfirmationVisible = false
-                                        },
-                                        dressAbayaLength = dressAbayaLength,
-                                        onDressAbayaLengthChange = {
-                                            dressAbayaLength = it
-                                            savedConfirmationVisible = false
-                                        },
-                                        girlsSize = girlsSize,
-                                        onGirlsSizeChange = {
-                                            girlsSize = it
-                                            savedConfirmationVisible = false
-                                        },
-                                        matchingInventoryCount = matchingCount,
-                                        totalInStockCount = inStockInventory.size,
-                                        isSavingProfile = isSavingProfile,
-                                        onQuickSaveSizes = {
-                                            val updated = profileState.data.copy(
-                                                displayName = displayName.ifBlank { "Modest Stylist" },
-                                                audience = audience,
-                                                cityOrArea = cityOrArea.ifBlank { "Local Boutique District" },
-                                                topSize = topSize,
-                                                bottomSize = bottomSize,
-                                                dressAbayaLength = dressAbayaLength,
-                                                girlsSize = girlsSize,
-                                                necklineRule = necklineRule,
-                                                sleeveRule = sleeveRule,
-                                                hemlineRule = hemlineRule,
-                                                fitRule = fitRule,
-                                                hijabFriendly = hijabFriendly,
-                                                trendTags = selectedTrends.toList(),
-                                                favoriteColors = selectedColors.toList()
-                                            )
-                                            onSaveProfile(updated) {
-                                                savedConfirmationVisible = true
-                                            }
+                                    val saveStepZeroProfile: () -> Unit = {
+                                        val updated = profileState.data.copy(
+                                            displayName = displayName.ifBlank { "Modest Stylist" },
+                                            audience = audience,
+                                            cityOrArea = cityOrArea.ifBlank { "Local Boutique District" },
+                                            topSize = topSize,
+                                            bottomSize = bottomSize,
+                                            dressAbayaLength = dressAbayaLength,
+                                            girlsSize = girlsSize,
+                                            necklineRule = necklineRule,
+                                            sleeveRule = sleeveRule,
+                                            hemlineRule = hemlineRule,
+                                            fitRule = fitRule,
+                                            hijabFriendly = hijabFriendly,
+                                            trendTags = selectedTrends.toList(),
+                                            favoriteColors = selectedColors.toList(),
+                                            measurements = measurements
+                                        )
+                                        onSaveProfile(updated) {
+                                            savedConfirmationVisible = true
                                         }
-                                    )
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        WizardIdentityStep(
+                                            displayName = displayName,
+                                            onDisplayNameChange = {
+                                                displayName = it
+                                                if (it.isNotBlank()) showNameError = false
+                                                savedConfirmationVisible = false
+                                            },
+                                            showNameError = showNameError,
+                                            cityOrArea = cityOrArea,
+                                            onCityOrAreaChange = {
+                                                cityOrArea = it
+                                                savedConfirmationVisible = false
+                                            },
+                                            audience = audience,
+                                            onAudienceChange = {
+                                                audience = it
+                                                savedConfirmationVisible = false
+                                            },
+                                            topSize = topSize,
+                                            onTopSizeChange = {
+                                                topSize = it
+                                                savedConfirmationVisible = false
+                                            },
+                                            bottomSize = bottomSize,
+                                            onBottomSizeChange = {
+                                                bottomSize = it
+                                                savedConfirmationVisible = false
+                                            },
+                                            dressAbayaLength = dressAbayaLength,
+                                            onDressAbayaLengthChange = {
+                                                dressAbayaLength = it
+                                                savedConfirmationVisible = false
+                                            },
+                                            girlsSize = girlsSize,
+                                            onGirlsSizeChange = {
+                                                girlsSize = it
+                                                savedConfirmationVisible = false
+                                            },
+                                            matchingInventoryCount = matchingCount,
+                                            totalInStockCount = inStockInventory.size,
+                                            isSavingProfile = isSavingProfile,
+                                            onQuickSaveSizes = saveStepZeroProfile
+                                        )
+                                        TailoringMeasurementsCard(
+                                            measurements = measurements,
+                                            onMeasurementsChange = {
+                                                measurements = it
+                                                savedConfirmationVisible = false
+                                            },
+                                            isSavingProfile = isSavingProfile,
+                                            onSaveMeasurements = saveStepZeroProfile
+                                        )
+                                    }
                                 }
 
                                 1 -> WizardCoverageStep(
@@ -475,6 +497,7 @@ fun ModestyProfileScreen(
                                     selectedTrends = selectedTrends,
                                     selectedColors = selectedColors,
                                     savedConfirmationVisible = savedConfirmationVisible,
+                                    measurementsSummary = measurements.formattedSummary(),
                                     onJumpToStep = { target -> currentStep = target },
                                     onNavigateToStylist = onNavigateToStylist
                                 )
@@ -545,7 +568,8 @@ fun ModestyProfileScreen(
                                                 hijabFriendly = hijabFriendly,
                                                 cityOrArea = cityOrArea.ifBlank { "Local Boutique District" },
                                                 trendTags = selectedTrends.toList(),
-                                                favoriteColors = selectedColors.toList()
+                                                favoriteColors = selectedColors.toList(),
+                                                measurements = measurements
                                             )
                                             onSaveProfile(updated) {
                                                 savedConfirmationVisible = true
@@ -587,6 +611,11 @@ fun ModestyProfileScreen(
                                     }
                                 }
                             }
+
+                            AppLanguageCard(
+                                currentLanguage = appLanguageController.currentLanguage,
+                                onOpenPicker = { showLanguagePicker = true }
+                            )
 
                             if (isAuthenticated) {
                                 OutlinedButton(
@@ -635,5 +664,13 @@ fun ModestyProfileScreen(
                 )
             }
         }
+    }
+
+    if (showLanguagePicker) {
+        LanguagePickerDialog(
+            currentLanguage = appLanguageController.currentLanguage,
+            onSelectLanguage = appLanguageController.onSelectLanguage,
+            onDismiss = { showLanguagePicker = false }
+        )
     }
 }

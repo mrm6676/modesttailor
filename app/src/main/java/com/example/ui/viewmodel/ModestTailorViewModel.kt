@@ -579,6 +579,37 @@ class ModestTailorViewModel(
         }
     }
 
+    fun logOutfitWear(outfitId: String) {
+        val existing = (savedOutfitsState.value as? DataUiState.Success)
+            ?.data
+            ?.firstOrNull { it.id == outfitId }
+            ?: return
+        val nextCount = (existing.wearCount + 1).coerceAtMost(9999)
+        viewModelScope.launch {
+            repository.updateOutfitWear(outfitId, nextCount, stampLastWornNow = true)
+                .onSuccess {
+                    _statusMessage.value = "Logged wear #$nextCount for \"${existing.title}\"."
+                }
+                .onFailure { err ->
+                    _statusMessage.value = err.localizedMessage ?: "Failed to log outfit wear."
+                }
+        }
+    }
+
+    fun adjustOutfitWear(outfitId: String, nextCount: Int) {
+        val existing = (savedOutfitsState.value as? DataUiState.Success)
+            ?.data
+            ?.firstOrNull { it.id == outfitId }
+            ?: return
+        val clamped = nextCount.coerceIn(0, 9999)
+        viewModelScope.launch {
+            repository.updateOutfitWear(outfitId, clamped, stampLastWornNow = clamped > existing.wearCount)
+                .onFailure { err ->
+                    _statusMessage.value = err.localizedMessage ?: "Failed to update wear count."
+                }
+        }
+    }
+
     fun seedStarterBoutique() {
         viewModelScope.launch {
             val district = currentProfileOrDefault().cityOrArea

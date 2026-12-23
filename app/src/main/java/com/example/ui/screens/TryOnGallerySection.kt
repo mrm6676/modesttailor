@@ -21,11 +21,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -42,6 +44,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +57,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,7 +94,15 @@ internal fun TryOnGalleryContent(
     onNavigateToStylist: () -> Unit
 ) {
     var selectedLookForDetail by remember { mutableStateOf<SavedTryOnLook?>(null) }
+    var selectedModeFilter by rememberSaveable { mutableStateOf("All") }
+    var selectedAudienceFilter by rememberSaveable { mutableStateOf("All") }
     val gridState = rememberLazyGridState()
+    val modeOptions = listOf(
+        "All" to stringResource(R.string.try_on_gallery_filter_all),
+        TryOnMode.STUDIO_MODEL.name to stringResource(R.string.try_on_mode_studio),
+        TryOnMode.MY_PHOTO.name to stringResource(R.string.try_on_mode_my_photo)
+    )
+    val audienceOptions = listOf("All", "Ladies", "Girls", "Teens")
 
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize(),
@@ -181,6 +193,13 @@ internal fun TryOnGalleryContent(
 
                 is DataUiState.Success -> {
                     val looks = tryOnLooksState.data
+                    val filteredLooks = looks.filter { look ->
+                        val matchesMode = selectedModeFilter == "All" ||
+                            look.mode.equals(selectedModeFilter, ignoreCase = true)
+                        val matchesAudience = selectedAudienceFilter == "All" ||
+                            look.audience.contains(selectedAudienceFilter, ignoreCase = true)
+                        matchesMode && matchesAudience
+                    }
                     if (looks.isEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Card(
@@ -245,14 +264,88 @@ internal fun TryOnGalleryContent(
                             }
                         }
                     } else {
-                        items(looks, key = { it.id }) { look ->
-                            TryOnGalleryCard(
-                                look = look,
-                                onClick = { selectedLookForDetail = look },
-                                onShare = { bmp -> onShareLook(bmp, look.title) },
-                                onTryAgain = { onTryAgainLook(look) },
-                                onDelete = { onDeleteLook(look.id) }
-                            )
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(modeOptions, key = { it.first }) { (key, label) ->
+                                        val slug = key.lowercase()
+                                        FilterChip(
+                                            selected = selectedModeFilter == key,
+                                            onClick = { selectedModeFilter = key },
+                                            label = { Text(label) },
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .testTag("gallery_filter_mode_$slug")
+                                        )
+                                    }
+                                }
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(audienceOptions, key = { it }) { aud ->
+                                        FilterChip(
+                                            selected = selectedAudienceFilter == aud,
+                                            onClick = { selectedAudienceFilter = aud },
+                                            label = { Text(aud) },
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .testTag("gallery_filter_audience_${aud.lowercase()}")
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (filteredLooks.isEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                Card(
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                    ),
+                                    shape = MaterialTheme.shapes.large,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("try_on_gallery_filtered_empty")
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(24.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.try_on_gallery_filter_empty_title),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.try_on_gallery_filter_empty_body),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        OutlinedButton(
+                                            onClick = {
+                                                selectedModeFilter = "All"
+                                                selectedAudienceFilter = "All"
+                                            },
+                                            modifier = Modifier
+                                                .height(48.dp)
+                                                .testTag("gallery_clear_filters_button")
+                                        ) {
+                                            Text(stringResource(R.string.closet_clear_filters))
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            items(filteredLooks, key = { it.id }) { look ->
+                                TryOnGalleryCard(
+                                    look = look,
+                                    onClick = { selectedLookForDetail = look },
+                                    onShare = { bmp -> onShareLook(bmp, look.title) },
+                                    onTryAgain = { onTryAgainLook(look) },
+                                    onDelete = { onDeleteLook(look.id) }
+                                )
+                            }
                         }
                     }
                 }

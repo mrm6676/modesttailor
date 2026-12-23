@@ -144,6 +144,9 @@ fun BoutiqueInventoryScreen(
     }
 
     val wishlistCount = (inventoryState as? DataUiState.Success)?.data?.count { it.wishlist } ?: 0
+    val alterationsCount = (inventoryState as? DataUiState.Success)?.data?.count {
+        it.alterationStatus != "None" || it.alterationNote.isNotBlank()
+    } ?: 0
     val filterOptions = listOf(
         "All" to stringResource(R.string.inventory_filter_all),
         "Ladies" to stringResource(R.string.inventory_filter_ladies),
@@ -153,6 +156,11 @@ fun BoutiqueInventoryScreen(
             "${stringResource(R.string.inventory_filter_wishlist)} ($wishlistCount)"
         } else {
             stringResource(R.string.inventory_filter_wishlist)
+        },
+        "Alterations" to if (alterationsCount > 0) {
+            "${stringResource(R.string.inventory_filter_alterations)} ($alterationsCount)"
+        } else {
+            stringResource(R.string.inventory_filter_alterations)
         }
     )
 
@@ -341,8 +349,11 @@ fun BoutiqueInventoryScreen(
                         }
                     }
 
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(filterOptions) { (key, label) ->
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.testTag("inventory_filter_row")
+                    ) {
+                        items(filterOptions, key = { it.first }) { (key, label) ->
                             FilterChip(
                                 selected = selectedFilter == key,
                                 onClick = { selectedFilter = key },
@@ -388,6 +399,9 @@ fun BoutiqueInventoryScreen(
                     val filteredItems = when (selectedFilter) {
                         "All" -> inventoryState.data
                         "Wishlist" -> inventoryState.data.filter { it.wishlist }
+                        "Alterations" -> inventoryState.data.filter {
+                            it.alterationStatus != "None" || it.alterationNote.isNotBlank()
+                        }
                         else -> inventoryState.data.filter { it.audience == selectedFilter }
                     }
 
@@ -685,6 +699,30 @@ private fun InventoryGarmentCard(
                             )
                         }
                     }
+                    if (item.alterationStatus.isNotBlank() && item.alterationStatus != "None") {
+                        val altContainer = when (item.alterationStatus) {
+                            "Needed" -> MaterialTheme.colorScheme.errorContainer
+                            "At Tailor" -> MaterialTheme.colorScheme.tertiaryContainer
+                            else -> MaterialTheme.colorScheme.secondaryContainer
+                        }
+                        val altContent = when (item.alterationStatus) {
+                            "Needed" -> MaterialTheme.colorScheme.onErrorContainer
+                            "At Tailor" -> MaterialTheme.colorScheme.onTertiaryContainer
+                            else -> MaterialTheme.colorScheme.onSecondaryContainer
+                        }
+                        Surface(
+                            color = altContainer,
+                            shape = CircleShape,
+                            modifier = Modifier.testTag("alteration_badge_${item.id}")
+                        ) {
+                            Text(
+                                text = "Tailor: ${item.alterationStatus}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = altContent,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                 }
                 Text(
                     text = if (item.priceUsd <= 0.0) "Closet Piece" else "$${item.priceUsd.toInt()}",
@@ -727,6 +765,15 @@ private fun InventoryGarmentCard(
                     text = "Desired size: ${item.desiredSizeNote}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.secondary
+                )
+            }
+
+            if (item.alterationNote.isNotBlank()) {
+                Text(
+                    text = "Alteration: ${item.alterationNote}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.testTag("alteration_note_${item.id}")
                 )
             }
 
@@ -1024,6 +1071,7 @@ private fun AddGarmentDialog(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EditGarmentDialog(
     item: InventoryItem,
@@ -1038,6 +1086,13 @@ private fun EditGarmentDialog(
     var color by rememberSaveable(item.id) { mutableStateOf(item.color) }
     var sizeRange by rememberSaveable(item.id) { mutableStateOf(item.sizeRange) }
     var desiredSizeNote by rememberSaveable(item.id) { mutableStateOf(item.desiredSizeNote) }
+    var alterationStatus by rememberSaveable(item.id) {
+        mutableStateOf(
+            item.alterationStatus.takeIf { it in FashionCatalogConstants.ALTERATION_STATUS_OPTIONS }
+                ?: "None"
+        )
+    }
+    var alterationNote by rememberSaveable(item.id) { mutableStateOf(item.alterationNote) }
     var inStock by rememberSaveable(item.id) { mutableStateOf(item.inStock) }
     var wishlist by rememberSaveable(item.id) { mutableStateOf(item.wishlist) }
 
@@ -1124,6 +1179,35 @@ private fun EditGarmentDialog(
                         modifier = Modifier.testTag("edit_garment_wishlist_switch")
                     )
                 }
+                Text(
+                    text = stringResource(R.string.inventory_alteration_status_label),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    FashionCatalogConstants.ALTERATION_STATUS_OPTIONS.forEach { status ->
+                        val slug = status.lowercase().replace(" ", "_")
+                        FilterChip(
+                            selected = alterationStatus == status,
+                            onClick = { alterationStatus = status },
+                            label = { Text(status) },
+                            modifier = Modifier.testTag("alteration_status_chip_$slug")
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = alterationNote,
+                    onValueChange = { alterationNote = it.take(180) },
+                    label = { Text(stringResource(R.string.inventory_alteration_note_label)) },
+                    placeholder = { Text(stringResource(R.string.inventory_alteration_note_hint)) },
+                    minLines = 2,
+                    maxLines = 3,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("edit_garment_alteration_note_input")
+                )
             }
         },
         confirmButton = {
@@ -1138,6 +1222,8 @@ private fun EditGarmentDialog(
                             color = color.trim().ifBlank { item.color },
                             sizeRange = sizeRange.trim().ifBlank { item.sizeRange },
                             desiredSizeNote = desiredSizeNote.trim().take(40),
+                            alterationStatus = alterationStatus,
+                            alterationNote = alterationNote.trim().take(180),
                             inStock = inStock,
                             wishlist = wishlist
                         )

@@ -31,6 +31,27 @@ service cloud.firestore {
       return !(fieldName in data) || (data[fieldName] is string && data[fieldName].size() >= 1 && data[fieldName].size() <= 24);
     }
 
+    function isOptionalValidMeasurement(m, fieldName, maxLen) {
+      return !(fieldName in m) || (m[fieldName] is string && m[fieldName].size() <= maxLen);
+    }
+
+    function isValidTailoringMeasurements(m) {
+      return m is map &&
+             m.keys().hasOnly([
+               'unit', 'bust', 'waist', 'hips', 'shoulderWidth',
+               'sleeveLength', 'hollowToHem', 'inseam', 'tailoringNotes'
+             ]) &&
+             (!('unit' in m) || (m.unit is string && m.unit in ['in', 'cm'])) &&
+             isOptionalValidMeasurement(m, 'bust', 16) &&
+             isOptionalValidMeasurement(m, 'waist', 16) &&
+             isOptionalValidMeasurement(m, 'hips', 16) &&
+             isOptionalValidMeasurement(m, 'shoulderWidth', 16) &&
+             isOptionalValidMeasurement(m, 'sleeveLength', 16) &&
+             isOptionalValidMeasurement(m, 'hollowToHem', 16) &&
+             isOptionalValidMeasurement(m, 'inseam', 16) &&
+             isOptionalValidMeasurement(m, 'tailoringNotes', 240);
+    }
+
     // 1. StyleProfile Validation (/users/{userId})
     function isValidStyleProfile(data, pathUserId) {
       return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
@@ -50,6 +71,7 @@ service cloud.firestore {
              isOptionalValidSizeField(data, 'bottomSize') &&
              isOptionalValidSizeField(data, 'dressAbayaLength') &&
              isOptionalValidSizeField(data, 'girlsSize') &&
+             (!('measurements' in data) || isValidTailoringMeasurements(data.measurements)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -72,6 +94,8 @@ service cloud.firestore {
              data.inStock is bool &&
              (!('wishlist' in data) || data.wishlist is bool) &&
              (!('desiredSizeNote' in data) || (data.desiredSizeNote is string && data.desiredSizeNote.size() <= 40)) &&
+             (!('alterationNote' in data) || (data.alterationNote is string && data.alterationNote.size() <= 180)) &&
+             (!('alterationStatus' in data) || (data.alterationStatus is string && data.alterationStatus in ['None', 'Needed', 'At Tailor', 'Done'])) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -90,6 +114,8 @@ service cloud.firestore {
              isBoundedStringList(data.matchedPieces, 12) &&
              isBoundedStringList(data.boutiqueSources, 12) &&
              data.favorite is bool &&
+             (!('wearCount' in data) || (data.wearCount is int && data.wearCount >= 0 && data.wearCount <= 9999)) &&
+             (!('lastWornAt' in data) || data.lastWornAt == null || (data.lastWornAt is timestamp && data.lastWornAt <= request.time)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -143,7 +169,7 @@ service cloud.firestore {
                          'userId', 'displayName', 'audience', 'necklineRule', 'sleeveRule',
                          'hemlineRule', 'fitRule', 'hijabFriendly', 'cityOrArea',
                          'trendTags', 'favoriteColors', 'topSize', 'bottomSize',
-                         'dressAbayaLength', 'girlsSize', 'createdAt', 'updatedAt'
+                         'dressAbayaLength', 'girlsSize', 'measurements', 'createdAt', 'updatedAt'
                        ]) &&
                        isValidStyleProfile(incoming(), userId);
 
@@ -158,13 +184,13 @@ service cloud.firestore {
                          'userId', 'displayName', 'audience', 'necklineRule', 'sleeveRule',
                          'hemlineRule', 'fitRule', 'hijabFriendly', 'cityOrArea',
                          'trendTags', 'favoriteColors', 'topSize', 'bottomSize',
-                         'dressAbayaLength', 'girlsSize', 'createdAt', 'updatedAt'
+                         'dressAbayaLength', 'girlsSize', 'measurements', 'createdAt', 'updatedAt'
                        ]) &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'displayName', 'audience', 'necklineRule', 'sleeveRule',
                          'hemlineRule', 'fitRule', 'hijabFriendly', 'cityOrArea',
                          'trendTags', 'favoriteColors', 'topSize', 'bottomSize',
-                         'dressAbayaLength', 'girlsSize', 'updatedAt'
+                         'dressAbayaLength', 'girlsSize', 'measurements', 'updatedAt'
                        ]);
 
       allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
@@ -193,7 +219,8 @@ service cloud.firestore {
                            'userId', 'name', 'category', 'audience', 'boutiqueName',
                            'neighborhood', 'priceUsd', 'color', 'sizeRange',
                            'coverageSummary', 'trendTag', 'inStock',
-                           'wishlist', 'desiredSizeNote', 'createdAt', 'updatedAt'
+                           'wishlist', 'desiredSizeNote', 'alterationNote', 'alterationStatus',
+                           'createdAt', 'updatedAt'
                          ]) &&
                          isValidInventoryItem(incoming(), userId);
 
@@ -215,7 +242,8 @@ service cloud.firestore {
                              'name', 'category', 'audience', 'boutiqueName',
                              'neighborhood', 'priceUsd', 'color', 'sizeRange',
                              'coverageSummary', 'trendTag', 'inStock',
-                             'wishlist', 'desiredSizeNote', 'updatedAt'
+                             'wishlist', 'desiredSizeNote', 'alterationNote', 'alterationStatus',
+                             'updatedAt'
                            ])
                          );
 
@@ -248,7 +276,8 @@ service cloud.firestore {
                          incoming().keys().hasOnly([
                            'userId', 'title', 'audience', 'occasion', 'trendHighlight',
                            'coverageVerification', 'stylingNotes', 'matchedPieces',
-                           'boutiqueSources', 'favorite', 'createdAt', 'updatedAt'
+                           'boutiqueSources', 'favorite', 'wearCount', 'lastWornAt',
+                           'createdAt', 'updatedAt'
                          ]) &&
                          isValidSavedOutfit(incoming(), userId);
 
@@ -266,6 +295,10 @@ service cloud.firestore {
                            // Action 2: Edit styling notes or title
                            incoming().diff(existing()).affectedKeys().hasOnly([
                              'title', 'stylingNotes', 'favorite', 'updatedAt'
+                           ]) ||
+                           // Action 3: Track outfit wears & last-worn date
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'wearCount', 'lastWornAt', 'updatedAt'
                            ])
                          );
 

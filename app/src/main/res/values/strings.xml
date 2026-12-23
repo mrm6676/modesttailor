@@ -250,7 +250,49 @@
     <string name="try_on_gallery_guest_note">Saved locally on this device — sign in with Google to cloud sync your gallery across devices.</string>
     <string name="try_on_gallery_synced_note">Synced to your private cloud Try-On Gallery</string>
     <string name="try_on_gallery_try_again">Try Again</string>
+    <string name="try_on_gallery_filter_all">All</string>
+    <string name="try_on_gallery_filter_empty_title">No Matching Saved Looks</string>
+    <string name="try_on_gallery_filter_empty_body">Adjust or clear the mode and audience filters to view your saved try-on gallery.</string>
     <string name="cd_try_on_action">Open Virtual Try-On studio for this look</string>
     <string name="cd_try_on_user_photo">Selected photo for virtual try-on</string>
     <string name="cd_try_on_result_image">Generated virtual try-on preview</string>
+
+    <!-- Tailoring Measurements & Alterations -->
+    <string name="measurements_title">Tailoring Measurements</string>
+    <string name="measurements_subtitle">Save exact body measurements for custom alterations and abaya/sleeve checks</string>
+    <string name="measurements_save_cta">Save Measurements</string>
+    <string name="measurements_unit_in">Inches (in)</string>
+    <string name="measurements_unit_cm">Centimeters (cm)</string>
+    <string name="measurements_bust">Bust</string>
+    <string name="measurements_waist">Waist</string>
+    <string name="measurements_hips">Hips</string>
+    <string name="measurements_shoulder">Shoulder</string>
+    <string name="measurements_sleeve">Sleeve Length</string>
+    <string name="measurements_hollow_to_hem">Hollow-to-Hem</string>
+    <string name="measurements_inseam">Inseam</string>
+    <string name="measurements_notes_label">Tailor &amp; Alteration Preferences</string>
+    <string name="measurements_notes_hint">e.g. Prefer 2 in extra hem allowance, slim cuff snaps</string>
+    <string name="inventory_filter_alterations">Alterations</string>
+    <string name="inventory_alteration_status_label">Alteration Status</string>
+    <string name="inventory_alteration_note_label">Alteration Note (Optional)</string>
+    <string name="inventory_alteration_note_hint">e.g. Shorten hem 1.5 in, tighten wrist cuffs</string>
+
+    <!-- Outfit Repeat & Cost-Per-Wear Tracking -->
+    <string name="wear_tracker_title">Wear &amp; Cost-Per-Wear</string>
+    <string name="wear_log_cta">Log Wear</string>
+    <string name="wear_log_plus_one">+1 Wear</string>
+    <string name="wear_count_zero">Not worn yet</string>
+    <string name="wear_count_one">Worn 1×</string>
+    <string name="wear_count_many">Worn %1$d×</string>
+    <string name="wear_cpw_label">%1$s / wear</string>
+    <string name="wear_last_worn">Last worn %1$s</string>
+    <string name="wear_reset_cta">Reset</string>
+
+    <!-- Language Mode -->
+    <string name="language_setting_title">App Language</string>
+    <string name="language_change_cta">Change</string>
+    <string name="language_picker_title">Choose Language</string>
+    <string name="language_picker_subtitle">Switch the app interface language immediately. Arabic and Urdu automatically mirror layouts right-to-left.</string>
+    <string name="language_rtl_badge">RTL</string>
+    <string name="cd_change_language">Change app language</string>
 </resources>

@@ -190,6 +190,8 @@ internal fun AtelierShellContent(
     onToggleOutfitFavorite: (outfitId: String, favorite: Boolean) -> Unit,
     onUpdateSavedOutfitNotes: (outfitId: String, title: String, stylingNotes: String, favorite: Boolean) -> Unit,
     onDeleteSavedOutfit: (outfitId: String) -> Unit,
+    onLogOutfitWear: (outfitId: String) -> Unit = {},
+    onAdjustOutfitWear: (outfitId: String, nextCount: Int) -> Unit = { _, _ -> },
     onSaveProfile: (StyleProfile, onSaved: () -> Unit) -> Unit,
     onSignInClick: () -> Unit,
     onSignOutClick: () -> Unit
@@ -420,6 +422,8 @@ internal fun AtelierShellContent(
                             onToggleFavorite = onToggleOutfitFavorite,
                             onUpdateOutfitNotes = onUpdateSavedOutfitNotes,
                             onDeleteOutfit = onDeleteSavedOutfit,
+                            onLogOutfitWear = onLogOutfitWear,
+                            onAdjustOutfitWear = onAdjustOutfitWear,
                             onShareOutfit = shareOutfit,
                             onAddToShopping = plannerActions.onAddShoppingFromOutfit,
                             onToggleCapsule = plannerActions.onToggleOutfitInCapsule,

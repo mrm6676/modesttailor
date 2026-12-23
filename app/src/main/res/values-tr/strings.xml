@@ -1,0 +1,298 @@
+<resources>
+    <string name="app_name">Modest Tailor</string>
+
+    <!-- Auth Screen -->
+    <string name="auth_brand_subtitle">Kadınlar ve kızlar için özel tesettür stil danışmanı</string>
+    <string name="auth_headline">Kapsam kurallarınıza uygun modern şıklık</string>
+    <string name="auth_body">Kişisel tesettür tercihlerinizi güncel kesimlerle, yerel butik stoklarıyla ve gardırobunuzla birleştirin.</string>
+    <string name="auth_tab_sign_in">Giriş Yap</string>
+    <string name="auth_tab_sign_up">Hesap Oluştur</string>
+    <string name="auth_login_subtitle">Senkronize tesettür gardırobunuza, butik stoğuna ve kayıtlı kombinlerinize hoş geldiniz.</string>
+    <string name="auth_signup_subtitle">Google ile tek dokunuşta profilinizi oluşturun ve tercihlerinizi belirleyin.</string>
+    <string name="auth_signup_focus_label">Kimin için kombin yapıyorsunuz?</string>
+    <string name="auth_signup_hijab_toggle">Uyumlu şal ve eşarp önerilerini dahil et</string>
+    <string name="auth_sign_in_google">Google ile Giriş Yap</string>
+    <string name="auth_sign_up_google">Google ile Kayıt Ol</string>
+    <string name="auth_provider_badge">Firebase Auth ve Google ile güvende</string>
+    <string name="auth_provider_note">Google ana kimlik sağlayıcımızdır — ekstra şifre olmadan giriş yapın.</string>
+    <string name="auth_switch_to_signup">Yeni misiniz? Hesap oluşturun</string>
+    <string name="auth_switch_to_signin">Zaten hesabınız var mı? Giriş yapın</string>
+    <string name="auth_checking_session">Google oturumunuz kontrol ediliyor…</string>
+    <string name="auth_feature_ladies_girls">Kadın, Genç ve Kız bedenleri</string>
+    <string name="auth_feature_coverage">Onaylı yaka, kol ve boy kapsamı</string>
+    <string name="auth_feature_local">Yerel butik ve dolap senkronizasyonu</string>
+    <string name="auth_continue_guest">Göz atmaya devam et</string>
+    <string name="auth_skip_for_now">Daha sonra — Stüdyo\'da devam et</string>
+
+    <!-- Navigation Destinations -->
+    <string name="nav_atelier">Stilist</string>
+    <string name="nav_boutique">Stok</string>
+    <string name="nav_lookbook">Dolabım</string>
+    <string name="nav_planner">Planlayıcı</string>
+    <string name="nav_profile">Tesettür</string>
+
+    <!-- Stylist / Atelier Screen -->
+    <string name="atelier_header_title">Modest Tailor Stüdyo</string>
+    <string name="atelier_header_subtitle">Yerel stok ve kurallarınıza göre seçilmiş kombinler</string>
+    <string name="atelier_sign_in_chip">Giriş</string>
+    <string name="cd_sign_in_account">Dolabınızı senkronize etmek için Google ile giriş yapın</string>
+    <string name="atelier_daily_badge">Bugünün Yapay Zeka Seçkisi</string>
+    <string name="atelier_daily_loading">Tercihlerinize göre günlük kombinler hazırlanıyor…</string>
+    <string name="atelier_daily_refresh_cd">Bugünün kombinlerini yenile</string>
+    <string name="cd_thumbs_up_outfit">Bu günlük kombini beğen</string>
+    <string name="cd_thumbs_down_outfit">Bu günlük kombini beğenme</string>
+    <string name="atelier_feedback_liked_hint">Beğenildi • Gelecek öneriler bu tarza yönelecek</string>
+    <string name="atelier_feedback_disliked_hint">Uygun değil • Gelecek öneriler farklılaşacak</string>
+    <string name="atelier_feedback_prompt">Yapay zeka için puanla:</string>
+    <string name="atelier_custom_section_title">Özel Davet &amp; Mevsim Stilisti</string>
+    <string name="atelier_occasion_label">Etkinlik &amp; Ortam</string>
+    <string name="atelier_season_label">Mevsim &amp; Hava</string>
+    <string name="atelier_prompt_label">Özel Stil Notu (İsteğe bağlı)</string>
+    <string name="atelier_prompt_hint">ör. Bahçe daveti için anne-kız pastel kombin</string>
+    <string name="atelier_generate_cta">Kişisel Kombinler Oluştur</string>
+    <string name="atelier_generating_status">Kombinler hazırlanıyor ve stok kontrol ediliyor…</string>
+    <string name="atelier_save_look">Dolaba Kaydet</string>
+    <string name="atelier_saving_look">Kaydediliyor…</string>
+    <string name="atelier_saved_badge">Dolaba Kaydedildi</string>
+    <string name="atelier_view_closet">Dolabım</string>
+    <string name="atelier_share_look">Paylaş</string>
+    <string name="atelier_share_chooser_title">Kombini Paylaş</string>
+    <string name="cd_share_outfit">Kombin kartını ve bağlantıyı paylaş</string>
+    <string name="atelier_empty_inventory_banner">Gerçek stokla eşleşmesi için Stok sekmesinden parça ekleyin.</string>
+    <string name="atelier_seed_starter_cta">Örnek Butik Koleksiyonunu Yükle</string>
+    <string name="atelier_masthead_eyebrow">ÖZEL TESETTÜR ATÖLYESİ</string>
+    <string name="atelier_charter_title">Aktif Kapsam ve Beden</string>
+    <string name="atelier_charter_edit">Düzenle</string>
+    <string name="atelier_quick_capsules_title">Editoryal Kapsül Başlangıçları</string>
+    <string name="atelier_capsule_ladies_title">Kadın Atölye Seçkisi</string>
+    <string name="atelier_capsule_ladies_sub">İpek pileler, uzun trençkot ve ofis şıklığı</string>
+    <string name="atelier_capsule_girls_title">Kız &amp; Genç Kapsülü</string>
+    <string name="atelier_capsule_girls_sub">Nefes alan pamuklu katmanlar ve kotlar</string>
+    <string name="atelier_composer_eyebrow">ÖZEL TASARIM</string>
+    <string name="atelier_nav_inventory_pill">Butik Stoğu</string>
+    <string name="atelier_nav_closet_pill">Kayıtlı Kombinler</string>
+    <string name="atelier_quick_actions_title">Hızlı İşlemler</string>
+    <string name="quick_action_daily">Günlük Önerileri Gör</string>
+    <string name="quick_action_daily_sub">Bugünün kombin defteri</string>
+    <string name="quick_action_closet">Dolabımı Keşfet</string>
+    <string name="quick_action_preferences">Tercihleri Güncelle</string>
+    <string name="quick_action_preferences_sub">Beden ve kapsam</string>
+
+    <!-- Boutique / Local Inventory Screen -->
+    <string name="inventory_title">Yerel Butik &amp; Dolap</string>
+    <string name="inventory_subtitle">Kombinlenebilir butik ürünlerini ve kendi parçalarınızı yönetin</string>
+    <string name="inventory_add_item">Parça Ekle</string>
+    <string name="inventory_scan_photo">Fotoğraf Analiz Et</string>
+    <string name="inventory_scanning_photo">Kapsam ve kesim analiz ediliyor…</string>
+    <string name="inventory_empty_title">Rafınız Boş</string>
+    <string name="inventory_empty_body">Yerel butik parçaları ekleyin veya başlangıç koleksiyonunu yükleyin.</string>
+    <string name="inventory_in_stock">Stokta</string>
+    <string name="inventory_out_of_stock">Tükendi</string>
+    <string name="inventory_filter_all">Tümü</string>
+    <string name="inventory_filter_ladies">Kadın</string>
+    <string name="inventory_filter_girls">Kız</string>
+    <string name="inventory_filter_teens">Genç</string>
+    <string name="inventory_filter_wishlist">İstek Listesi</string>
+    <string name="inventory_wishlist_restock_badge">Stok Bekliyor</string>
+    <string name="inventory_wishlist_instock_badge">Tekrar Stokta</string>
+    <string name="inventory_edit_item_title">Fiyat ve Detayları Düzenle</string>
+    <string name="inventory_edit_save_cta">Değişiklikleri Kaydet</string>
+    <string name="inventory_wishlist_switch_label">Stok takibine ekle</string>
+    <string name="inventory_desired_size_label">İstenen Beden Notu (İsteğe bağlı)</string>
+    <string name="inventory_desired_size_hint">ör. M veya 54 inç</string>
+    <string name="cd_edit_inventory_item">Fiyat ve detayları düzenle</string>
+    <string name="cd_toggle_wishlist">İstek listesini değiştir</string>
+    <string name="stock_alert_badge_label">%1$d YENİ</string>
+    <string name="stock_alert_new_fit_pill">Tam Beden</string>
+    <string name="stock_alert_banner_title_one">Bedeninize tam uyan 1 yeni ürün</string>
+    <string name="stock_alert_banner_title_many">Bedeninize tam uyan %1$d yeni ürün</string>
+    <string name="stock_alert_view_cta">Stoğu Gör</string>
+    <string name="stock_alert_dismiss_cta">Görüldü</string>
+    <string name="cd_stock_alert_bell">Bedenlerinize uygun yeni butik stoğu</string>
+
+    <!-- My Closet Screen -->
+    <string name="lookbook_title">Dolabım</string>
+    <string name="lookbook_subtitle">Firestore ile canlı senkronize edilen kombinler</string>
+    <string name="lookbook_subtitle_guest">Oturum kayıtları — senkronize etmek için giriş yapın</string>
+    <string name="closet_guest_sync_title">Hesapsız geziniliyor</string>
+    <string name="closet_guest_sync_body">Kayıtlar bu oturumda tutulur. Cihazlar arası kaydetmek için Google ile giriş yapın.</string>
+    <string name="lookbook_empty_title">Dolabınız Boş</string>
+    <string name="lookbook_empty_body">Beğendiğiniz bir kombinde \"Dolaba Kaydet\"e dokunarak buraya ekleyin.</string>
+    <string name="my_closet_explore_stylist">Stüdyo\'yu Keşfet</string>
+    <string name="closet_search_placeholder">Etiketle ara (yaz, özel, iş)…</string>
+    <string name="closet_quick_tags_label">Hızlı Stil Etiketleri</string>
+    <string name="closet_clear_filters">Temizle</string>
+    <string name="closet_exact_size_title">Tam Beden Eşleşmesi</string>
+    <string name="closet_exact_size_off_hint">%1$s için uygun kombinleri filtrele</string>
+    <string name="closet_exact_size_on_hint">Tam eşleşme aktif • %1$s</string>
+    <string name="closet_exact_size_count">%1$d/%2$d uygun</string>
+    <string name="closet_no_matches_size">Bedenlerinize tam uyan kayıtlı kombin yok (%1$s).</string>
+    <string name="closet_analytics_title">Gardırop Analizi</string>
+    <string name="closet_analytics_colors_title">Renk Dağılımı</string>
+    <string name="closet_analytics_boutiques_title">Favori Butikler</string>
+    <string name="closet_analytics_legend_fav">Favori</string>
+    <string name="closet_analytics_legend_saved">Kayıtlı</string>
+
+    <!-- Style & Modesty Multi-Step Form Screen -->
+    <string name="profile_title">Stil ve Kapsam Sihirbazı</string>
+    <string name="profile_subtitle">Stil, renk ve kapsam kurallarınızı kaydetmek için adımları tamamlayın</string>
+    <string name="profile_subtitle_guest">Beden ve kurallarınızı şimdi ayarlayın — daha sonra senkronize edin</string>
+    <string name="profile_step_identity">Profil</string>
+    <string name="profile_step_coverage">Kapsam</string>
+    <string name="profile_step_palette">Stil &amp; Renk</string>
+    <string name="profile_step_review">Özet</string>
+    <string name="profile_step_next">Sonraki</string>
+    <string name="profile_step_back">Önceki</string>
+    <string name="profile_save_cta">Buluta Kaydet</string>
+    <string name="profile_save_cta_guest">Tercihleri Uygula</string>
+    <string name="profile_saving_cta">Kaydediliyor…</string>
+    <string name="profile_go_stylist_cta">Stüdyoyu Aç</string>
+    <string name="profile_sign_out">Çıkış Yap</string>
+    <string name="profile_sign_in_cta">Google ile Giriş Yap</string>
+    <string name="profile_hijab_label">Uyumlu Şal / Eşarp Kombinini Dahil Et</string>
+    <string name="profile_hijab_desc">Tamamlayıcı opak şallar ve aksesuarlar önerir</string>
+    <string name="profile_sizes_title">Bedenler ve Kalıp</string>
+    <string name="profile_sizes_subtitle">Yapay zekanın size uyan ürünleri seçmesi için bedenlerinizi kaydedin</string>
+    <string name="profile_sizes_top_label">Üst &amp; Dış Giyim Bedeni</string>
+    <string name="profile_sizes_bottom_label">Alt &amp; Etek Bedeni</string>
+    <string name="profile_sizes_length_label">Abaya &amp; Elbise Boyu (inç)</string>
+    <string name="profile_sizes_girls_label">Kız &amp; Genç Bedeni</string>
+    <string name="profile_sizes_save_cta">Bedenleri Kaydet</string>
+    <string name="cd_clothing_sizes">Kıyafet bedenleri ve ölçüleri</string>
+
+    <!-- Dialog / Form Labels -->
+    <string name="form_garment_name">Parça Adı</string>
+    <string name="form_boutique_name">Yerel Butik veya Dolap</string>
+    <string name="form_neighborhood">Semt / Şehir</string>
+    <string name="form_price">Fiyat (USD, dolabınız için 0)</string>
+    <string name="form_color">Renk / Ton</string>
+    <string name="form_size_range">Mevcut Bedenler</string>
+    <string name="form_coverage_summary">Kapsam Detayları</string>
+    <string name="form_trend_tag">Trend Etiketi</string>
+    <string name="action_cancel">İptal</string>
+    <string name="action_save">Kaydet</string>
+    <string name="action_delete">Sil</string>
+    <string name="action_retry">Tekrar Dene</string>
+
+    <!-- Content Descriptions -->
+    <string name="cd_hero_banner">Modern tesettür moda atölyesi mankenleri</string>
+    <string name="cd_ladies_card">Kadın koleksiyonu önizlemesi</string>
+    <string name="cd_girls_card">Kız koleksiyonu önizlemesi</string>
+    <string name="cd_favorite_toggle">Favoriyi değiştir</string>
+    <string name="cd_delete_item">Öğeyi sil</string>
+    <string name="cd_sign_out">Hesaptan çıkış yap</string>
+    <string name="cd_outfit_design_preview">Oluşturulan kombin önizlemesi</string>
+    <string name="cd_scroll_up">Yukarı kaydır</string>
+    <string name="cd_scroll_down">Aşağı kaydır</string>
+
+    <!-- Planner -->
+    <string name="planner_title">Gardırop Planlayıcı</string>
+    <string name="planner_subtitle">Fiyatları, alışveriş listelerini ve seyahat kapsüllerini takip edin</string>
+    <string name="planner_tab_shopping">Bütçe &amp; Alışveriş</string>
+    <string name="planner_tab_capsule">Seyahat Kapsülü</string>
+    <string name="planner_budget_cap_title">Bütçe Özeti</string>
+    <string name="planner_budget_edit_cta">Düzenle</string>
+    <string name="planner_budget_planned">Planlanan</string>
+    <string name="planner_budget_purchased">Alınan</string>
+    <string name="planner_budget_remaining">Kalan</string>
+    <string name="planner_budget_over">Bütçe aşıldı</string>
+    <string name="planner_add_item_cta">Ekle</string>
+    <string name="planner_clear_purchased">Alınanları Temizle</string>
+    <string name="planner_shopping_empty_title">Alışveriş Listeniz Boş</string>
+    <string name="planner_shopping_empty_body">Tahmini fiyatlarla eklemek için herhangi bir kombinin detayını açın.</string>
+    <string name="planner_capsule_title">Seyahat Kapsülü Oluşturucu</string>
+    <string name="planner_capsule_outfits_label">Bu yolculuk için kombinleri seçin</string>
+    <string name="planner_capsule_empty_outfits">Önce Dolabım\'a kombin kaydedin, ardından kapsüle ekleyin.</string>
+    <string name="planner_packing_title">Bavul Listesi</string>
+    <string name="planner_add_custom_pack_item">Eşya Ekle</string>
+    <string name="planner_packing_hint">ör. Katlanabilir şapka, seyahat ütüsü</string>
+    <string name="planner_open_cta">Detaylar</string>
+
+    <!-- Detail & Comfort Guide -->
+    <string name="detail_price_breakdown_title">Parça Fiyatları &amp; Stok</string>
+    <string name="detail_total_estimate_label">Tahmini Kombin Toplamı</string>
+    <string name="detail_est_note">~ kategori tahminini gösterir</string>
+    <string name="detail_fabric_guide_title">Kumaş, Opaklık &amp; Katman Rehberi</string>
+    <string name="detail_add_to_shopping">Alışverişe Ekle</string>
+    <string name="detail_add_to_capsule">Kapsüle Ekle</string>
+    <string name="detail_in_capsule">Kapsülde</string>
+    <string name="cd_view_outfit_details">Fiyat ve kumaş detaylarını gör</string>
+
+    <!-- Virtual Try-On Studio -->
+    <string name="try_on_cta">Üzerinde Dene</string>
+    <string name="try_on_sheet_title">Sanal Deneme Stüdyosu</string>
+    <string name="try_on_mode_my_photo">Fotoğrafım</string>
+    <string name="try_on_mode_studio">Stüdyo Önizleme</string>
+    <string name="try_on_pick_photo">Fotoğraf Seç</string>
+    <string name="try_on_replace_photo">Değiştir</string>
+    <string name="try_on_clear_photo">Kaldır</string>
+    <string name="try_on_pick_garment">İsteğe bağlı parça referansı</string>
+    <string name="try_on_photo_privacy_note">Fotoğrafınız yalnızca bu deneme için kullanılır ve siz kaydetmedikçe saklanmaz.</string>
+    <string name="try_on_studio_hint">Kişisel fotoğraf olmadan kombini editoryal model üzerinde görün.</string>
+    <string name="try_on_tweak_label">Stil Dokunuşu (İsteğe bağlı)</string>
+    <string name="try_on_tweak_hint">ör. Fildişi şifon şal ile kombinle</string>
+    <string name="try_on_generate_cta">Sanal Deneme Oluştur</string>
+    <string name="try_on_regenerate_cta">Yeniden Oluştur</string>
+    <string name="try_on_loading_title">Sanal denemeniz hazırlanıyor…</string>
+    <string name="try_on_loading_subtitle">Oluşturma genelde 30–60 saniye sürer.</string>
+    <string name="try_on_before_tab">Orijinal Fotoğraf</string>
+    <string name="try_on_after_tab">Sonuç</string>
+    <string name="try_on_share_cta">Paylaş</string>
+    <string name="try_on_save_gallery_cta">Galeriye Kaydet</string>
+    <string name="try_on_saved_gallery_cta">Kaydedildi</string>
+    <string name="try_on_share_chooser_title">Sanal Denemeyi Paylaş</string>
+    <string name="try_on_result_badge">YZ Önizleme</string>
+    <string name="try_on_error_title">Deneme Oluşturulamadı</string>
+    <string name="closet_tab_outfits">Kayıtlı Kombinler</string>
+    <string name="closet_tab_gallery">Deneme Galerisi</string>
+    <string name="try_on_gallery_empty_title">Deneme Galeriniz Boş</string>
+    <string name="try_on_gallery_empty_body">Sanal Deneme\'yi açıp beğendiğiniz sonuçları Galeriye Kaydet ile saklayın.</string>
+    <string name="try_on_gallery_guest_note">Cihazınızda yerel saklanır — senkronize etmek için Google ile giriş yapın.</string>
+    <string name="try_on_gallery_synced_note">Özel bulut galerinize senkronize edildi</string>
+    <string name="try_on_gallery_try_again">Tekrar Dene</string>
+    <string name="try_on_gallery_filter_all">Tümü</string>
+    <string name="try_on_gallery_filter_empty_title">Eşleşen Deneme Yok</string>
+    <string name="try_on_gallery_filter_empty_body">Galeriyi görmek için mod ve kitle filtrelerini temizleyin.</string>
+    <string name="cd_try_on_action">Sanal Deneme Stüdyosu\'nu aç</string>
+    <string name="cd_try_on_user_photo">Seçilen fotoğraf</string>
+    <string name="cd_try_on_result_image">Sanal deneme önizlemesi</string>
+
+    <!-- Tailoring Measurements & Alterations -->
+    <string name="measurements_title">Terzi Ölçüleri</string>
+    <string name="measurements_subtitle">Özel tadilat ve abaya/kol kontrolleri için ölçülerinizi kaydedin</string>
+    <string name="measurements_save_cta">Ölçüleri Kaydet</string>
+    <string name="measurements_unit_in">İnç (in)</string>
+    <string name="measurements_unit_cm">Santimetre (cm)</string>
+    <string name="measurements_bust">Göğüs</string>
+    <string name="measurements_waist">Bel</string>
+    <string name="measurements_hips">Basen</string>
+    <string name="measurements_shoulder">Omuz</string>
+    <string name="measurements_sleeve">Kol Boyu</string>
+    <string name="measurements_hollow_to_hem">Omuz-Etek Boyu</string>
+    <string name="measurements_inseam">İç Bacak</string>
+    <string name="measurements_notes_label">Terzi ve Tadilat Notları</string>
+    <string name="measurements_notes_hint">ör. 5 cm etek payı bırakılsın</string>
+    <string name="inventory_filter_alterations">Tadilat</string>
+    <string name="inventory_alteration_status_label">Tadilat Durumu</string>
+    <string name="inventory_alteration_note_label">Tadilat Notu (İsteğe bağlı)</string>
+    <string name="inventory_alteration_note_hint">ör. Etek boyunu 3 cm kısalt</string>
+
+    <!-- Outfit Repeat & Cost-Per-Wear Tracking -->
+    <string name="wear_tracker_title">Giyim &amp; Giyim Başı Maliyet</string>
+    <string name="wear_log_cta">Giyildi</string>
+    <string name="wear_log_plus_one">+1 Giyim</string>
+    <string name="wear_count_zero">Henüz giyilmedi</string>
+    <string name="wear_count_one">1× giyildi</string>
+    <string name="wear_count_many">%1$d× giyildi</string>
+    <string name="wear_cpw_label">%1$s / giyim</string>
+    <string name="wear_last_worn">Son giyim %1$s</string>
+    <string name="wear_reset_cta">Sıfırla</string>
+
+    <!-- Language Mode -->
+    <string name="language_setting_title">Uygulama Dili</string>
+    <string name="language_change_cta">Değiştir</string>
+    <string name="language_picker_title">Dil Seçin</string>
+    <string name="language_picker_subtitle">Arayüz dilini anında değiştirin. Arapça ve Urduca otomatik olarak sağdan sola (RTL) döner.</string>
+    <string name="language_rtl_badge">RTL</string>
+    <string name="cd_change_language">Uygulama dilini değiştir</string>
+</resources>

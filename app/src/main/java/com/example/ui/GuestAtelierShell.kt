@@ -454,6 +454,38 @@ class GuestAtelierViewModel(
         _statusMessage.value = "Removed ensemble from Saved Closet."
     }
 
+    fun logOutfitWear(outfitId: String) {
+        val nowTs = Timestamp.now()
+        var loggedTitle = ""
+        var nextCount = 0
+        _savedOutfits.value = _savedOutfits.value.map { outfit ->
+            if (outfit.id == outfitId) {
+                nextCount = (outfit.wearCount + 1).coerceAtMost(9999)
+                loggedTitle = outfit.title
+                outfit.copy(wearCount = nextCount, lastWornAt = nowTs)
+            } else {
+                outfit
+            }
+        }
+        if (loggedTitle.isNotBlank()) {
+            _statusMessage.value = "Logged wear #$nextCount for \"$loggedTitle\"."
+        }
+    }
+
+    fun adjustOutfitWear(outfitId: String, nextCount: Int) {
+        val clamped = nextCount.coerceIn(0, 9999)
+        _savedOutfits.value = _savedOutfits.value.map { outfit ->
+            if (outfit.id == outfitId) {
+                outfit.copy(
+                    wearCount = clamped,
+                    lastWornAt = if (clamped == 0) null else outfit.lastWornAt ?: Timestamp.now()
+                )
+            } else {
+                outfit
+            }
+        }
+    }
+
     fun seedStarterBoutique() {
         val district = _profile.value.cityOrArea
         val starter = FashionCatalogConstants.starterBoutiqueItems(
@@ -695,6 +727,8 @@ internal fun GuestAtelierShell(
         onToggleOutfitFavorite = viewModel::toggleOutfitFavorite,
         onUpdateSavedOutfitNotes = viewModel::updateSavedOutfitNotes,
         onDeleteSavedOutfit = viewModel::deleteSavedOutfit,
+        onLogOutfitWear = viewModel::logOutfitWear,
+        onAdjustOutfitWear = viewModel::adjustOutfitWear,
         onSaveProfile = { updated, onSaved ->
             viewModel.saveProfile(
                 profile = updated,

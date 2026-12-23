@@ -1,0 +1,298 @@
+<resources>
+    <string name="app_name">Modest Tailor</string>
+
+    <!-- Auth Screen -->
+    <string name="auth_brand_subtitle">خواتین اور لڑکیوں کے لیے باحیا اور نفیس اسٹائلنگ</string>
+    <string name="auth_headline">جدید نفاست، آپ کے پردے اور پسند کے مطابق</string>
+    <string name="auth_body">اپنے باحیا اصولوں اور جدید تراش خراش کو مقامی بوتیک اسٹاک اور الماری کے ساتھ جوڑیں۔</string>
+    <string name="auth_tab_sign_in">سائن ان</string>
+    <string name="auth_tab_sign_up">اکاؤنٹ بنائیں</string>
+    <string name="auth_login_subtitle">اپنی ہم آہنگ الماری، بوتیک اسٹاک اور محفوظ جوڑوں میں خوش آمدید۔</string>
+    <string name="auth_signup_subtitle">Google کے ساتھ ایک کلک میں پروفائل بنائیں اور ترجیحات طے کریں۔</string>
+    <string name="auth_signup_focus_label">آپ کس کے لیے اسٹائلنگ کر رہی ہیں؟</string>
+    <string name="auth_signup_hijab_toggle">ہم آہنگ حجاب اور دوپٹہ اسٹائلنگ شامل کریں</string>
+    <string name="auth_sign_in_google">Google سے سائن ان کریں</string>
+    <string name="auth_sign_up_google">Google سے رجسٹر ہوں</string>
+    <string name="auth_provider_badge">Firebase Auth اور Google سے محفوظ</string>
+    <string name="auth_provider_note">بغیر اضافی پاس ورڈ کے Google سے فوراً سائن ان کریں۔</string>
+    <string name="auth_switch_to_signup">نئے صارف ہیں؟ اکاؤنٹ بنائیں</string>
+    <string name="auth_switch_to_signin">پہلے سے اکاؤنٹ ہے؟ سائن ان کریں</string>
+    <string name="auth_checking_session">Google سیشن چیک کیا جا رہا ہے…</string>
+    <string name="auth_feature_ladies_girls">خواتین، نوجوان اور لڑکیوں کے سائز</string>
+    <string name="auth_feature_coverage">گلے، آستین اور لمبائی کی تصدیق</string>
+    <string name="auth_feature_local">مقامی بوتیک اور الماری ہم آہنگی</string>
+    <string name="auth_continue_guest">براؤزنگ جاری رکھیں</string>
+    <string name="auth_skip_for_now">بعد میں — اسٹوڈیو دیکھتی رہیں</string>
+
+    <!-- Navigation Destinations -->
+    <string name="nav_atelier">اسٹائلسٹ</string>
+    <string name="nav_boutique">اسٹاک</string>
+    <string name="nav_lookbook">میری الماری</string>
+    <string name="nav_planner">پلانر</string>
+    <string name="nav_profile">حیا</string>
+
+    <!-- Stylist / Atelier Screen -->
+    <string name="atelier_header_title">Modest Tailor اسٹوڈیو</string>
+    <string name="atelier_header_subtitle">آپ کے مقامی اسٹاک اور اصولوں کے مطابق منتخب جوڑے</string>
+    <string name="atelier_sign_in_chip">سائن ان</string>
+    <string name="cd_sign_in_account">اپنی الماری ہم آہنگ کرنے کے لیے Google سے سائن ان کریں</string>
+    <string name="atelier_daily_badge">آج کے AI منتخب جوڑے</string>
+    <string name="atelier_daily_loading">آج کے باحیا جوڑے تیار کیے جا رہے ہیں…</string>
+    <string name="atelier_daily_refresh_cd">آج کے جوڑے تازہ کریں</string>
+    <string name="cd_thumbs_up_outfit">اس جوڑے کو پسند کریں</string>
+    <string name="cd_thumbs_down_outfit">اس جوڑے کو ناپسند کریں</string>
+    <string name="atelier_feedback_liked_hint">پسند کیا گیا • آئندہ تجاویز اس انداز میں ہوں گی</string>
+    <string name="atelier_feedback_disliked_hint">مناسب نہیں • آئندہ تجاویز مختلف ہوں گی</string>
+    <string name="atelier_feedback_prompt">AI کے لیے رائے دیں:</string>
+    <string name="atelier_custom_section_title">خاص موقع اور موسم کی اسٹائلسٹ</string>
+    <string name="atelier_occasion_label">موقع اور ماحول</string>
+    <string name="atelier_season_label">موسم</string>
+    <string name="atelier_prompt_label">خاص اسٹائل نوٹ (اختیاری)</string>
+    <string name="atelier_prompt_hint">مثال: ماں اور بیٹی کے لیے پیسٹل عید جوڑا</string>
+    <string name="atelier_generate_cta">مخصوص جوڑے تیار کریں</string>
+    <string name="atelier_generating_status">جوڑے اور مقامی اسٹاک کی مطابقت دیکھی جا رہی ہے…</string>
+    <string name="atelier_save_look">الماری میں محفوظ کریں</string>
+    <string name="atelier_saving_look">محفوظ ہو رہا ہے…</string>
+    <string name="atelier_saved_badge">محفوظ شدہ</string>
+    <string name="atelier_view_closet">میری الماری</string>
+    <string name="atelier_share_look">شیئر کریں</string>
+    <string name="atelier_share_chooser_title">باحیا جوڑا شیئر کریں</string>
+    <string name="cd_share_outfit">جوڑے کا کارڈ اور لنک شیئر کریں</string>
+    <string name="atelier_empty_inventory_banner">حقیقی اسٹاک سے جوڑے بنانے کے لیے اسٹاک میں کپڑے شامل کریں۔</string>
+    <string name="atelier_seed_starter_cta">مقامی بوتیک کلیکشن لوڈ کریں</string>
+    <string name="atelier_masthead_eyebrow">مخصوص باحیا اٹیلیئر</string>
+    <string name="atelier_charter_title">فعال اصول اور سائز</string>
+    <string name="atelier_charter_edit">ترمیم</string>
+    <string name="atelier_quick_capsules_title">فوری کیپسول آغاز</string>
+    <string name="atelier_capsule_ladies_title">خواتین کی کلیکشن</string>
+    <string name="atelier_capsule_ladies_sub">ریشمی پلیٹس، لانگ ٹرینچ اور دفتری لباس</string>
+    <string name="atelier_capsule_girls_title">لڑکیوں کا کیپسول</string>
+    <string name="atelier_capsule_girls_sub">ہوادار کاٹن اور باحیا ڈینم</string>
+    <string name="atelier_composer_eyebrow">خصوصی آرڈر</string>
+    <string name="atelier_nav_inventory_pill">بوتیک اسٹاک</string>
+    <string name="atelier_nav_closet_pill">محفوظ جوڑے</string>
+    <string name="atelier_quick_actions_title">فوری اقدامات</string>
+    <string name="quick_action_daily">آج کی تجویز دیکھیں</string>
+    <string name="quick_action_daily_sub">آج کا لک بک</string>
+    <string name="quick_action_closet">میری الماری دیکھیں</string>
+    <string name="quick_action_preferences">ترجیحات بدلیں</string>
+    <string name="quick_action_preferences_sub">سائز اور پردہ</string>
+
+    <!-- Boutique / Local Inventory Screen -->
+    <string name="inventory_title">مقامی بوتیک اور الماری</string>
+    <string name="inventory_subtitle">اسٹائلنگ کے لیے مقامی اور ذاتی ملبوسات منظم کریں</string>
+    <string name="inventory_add_item">نیا کپڑا</string>
+    <string name="inventory_scan_photo">تصویر کا تجزیہ</string>
+    <string name="inventory_scanning_photo">کوریج اور ڈیزائن کا تجزیہ ہو رہا ہے…</string>
+    <string name="inventory_empty_title">آپ کا ریک خالی ہے</string>
+    <string name="inventory_empty_body">مقامی بوتیک کے ملبوسات شامل کریں یا ابتدائی کلیکشن لوڈ کریں۔</string>
+    <string name="inventory_in_stock">دستیاب</string>
+    <string name="inventory_out_of_stock">ختم</string>
+    <string name="inventory_filter_all">سب</string>
+    <string name="inventory_filter_ladies">خواتین</string>
+    <string name="inventory_filter_girls">لڑکیاں</string>
+    <string name="inventory_filter_teens">نوجوان</string>
+    <string name="inventory_filter_wishlist">وش لسٹ</string>
+    <string name="inventory_wishlist_restock_badge">اسٹاک کا انتظار</string>
+    <string name="inventory_wishlist_instock_badge">اب دستیاب</string>
+    <string name="inventory_edit_item_title">قیمت اور تفصیلات بدلیں</string>
+    <string name="inventory_edit_save_cta">تبدیلیاں محفوظ کریں</string>
+    <string name="inventory_wishlist_switch_label">دوبارہ دستیابی پر ٹریک کریں</string>
+    <string name="inventory_desired_size_label">مطلوبہ سائز نوٹ (اختیاری)</string>
+    <string name="inventory_desired_size_hint">مثال: M یا 54 انچ</string>
+    <string name="cd_edit_inventory_item">قیمت اور تفصیلات میں ترمیم</string>
+    <string name="cd_toggle_wishlist">وش لسٹ تبدیل کریں</string>
+    <string name="stock_alert_badge_label">%1$d نیا</string>
+    <string name="stock_alert_new_fit_pill">عین مطابق سائز</string>
+    <string name="stock_alert_banner_title_one">آپ کے سائز کا 1 نیا جوڑا دستیاب ہے</string>
+    <string name="stock_alert_banner_title_many">آپ کے سائز کے %1$d نئے جوڑے دستیاب ہیں</string>
+    <string name="stock_alert_view_cta">اسٹاک دیکھیں</string>
+    <string name="stock_alert_dismiss_cta">دیکھ لیا</string>
+    <string name="cd_stock_alert_bell">آپ کے سائز کا نیا اسٹاک</string>
+
+    <!-- My Closet Screen -->
+    <string name="lookbook_title">میری الماری</string>
+    <string name="lookbook_subtitle">Firestore کے ساتھ ہم آہنگ محفوظ جوڑے</string>
+    <string name="lookbook_subtitle_guest">موجودہ سیشن کی الماری — کلاؤڈ کے لیے سائن ان کریں</string>
+    <string name="closet_guest_sync_title">بغیر اکاؤنٹ کے براؤزنگ</string>
+    <string name="closet_guest_sync_body">محفوظ جوڑے اسی سیشن میں رہتے ہیں۔ Google سے سائن ان کر کے ہمیشہ محفوظ رکھیں۔</string>
+    <string name="lookbook_empty_title">آپ کی الماری خالی ہے</string>
+    <string name="lookbook_empty_body">کسی بھی تجویز پر \"الماری میں محفوظ کریں\" دبائیں۔</string>
+    <string name="my_closet_explore_stylist">اسٹائلسٹ اسٹوڈیو دیکھیں</string>
+    <string name="closet_search_placeholder">ٹیگ یا کپڑے سے تلاش کریں…</string>
+    <string name="closet_quick_tags_label">فوری ٹیگز</string>
+    <string name="closet_clear_filters">صاف کریں</string>
+    <string name="closet_exact_size_title">عین مطابق سائز</string>
+    <string name="closet_exact_size_off_hint">%1$s کے مطابق جوڑے دکھائیں</string>
+    <string name="closet_exact_size_on_hint">عین مطابق فلٹر فعال • %1$s</string>
+    <string name="closet_exact_size_count">%1$d/%2$d مناسب</string>
+    <string name="closet_no_matches_size">آپ کے سائز (%1$s) کے مطابق کوئی محفوظ جوڑا نہیں ملا۔</string>
+    <string name="closet_analytics_title">الماری کا تجزیہ</string>
+    <string name="closet_analytics_colors_title">رنگوں کی تقسیم</string>
+    <string name="closet_analytics_boutiques_title">پسندیدہ بوتیک</string>
+    <string name="closet_analytics_legend_fav">پسندیدہ</string>
+    <string name="closet_analytics_legend_saved">محفوظ</string>
+
+    <!-- Style & Modesty Multi-Step Form Screen -->
+    <string name="profile_title">اسٹائل اور حیا وزرڈ</string>
+    <string name="profile_subtitle">اپنے اصول، رنگ اور انداز محفوظ کرنے کے لیے مراحل مکمل کریں</string>
+    <string name="profile_subtitle_guest">ابھی سائز اور اصول طے کریں — بعد میں سائن ان کر کے ہم آہنگ کریں</string>
+    <string name="profile_step_identity">پروفائل</string>
+    <string name="profile_step_coverage">کوریج</string>
+    <string name="profile_step_palette">انداز اور رنگ</string>
+    <string name="profile_step_review">جائزہ</string>
+    <string name="profile_step_next">اگلا مرحلہ</string>
+    <string name="profile_step_back">پچھلا</string>
+    <string name="profile_save_cta">کلاؤڈ میں محفوظ کریں</string>
+    <string name="profile_save_cta_guest">ترجیحات لاگو کریں</string>
+    <string name="profile_saving_cta">محفوظ ہو رہا ہے…</string>
+    <string name="profile_go_stylist_cta">اسٹوڈیو کھولیں</string>
+    <string name="profile_sign_out">سائن آؤٹ</string>
+    <string name="profile_sign_in_cta">Google سے سائن ان کریں</string>
+    <string name="profile_hijab_label">ہم آہنگ حجاب / دوپٹہ شامل کریں</string>
+    <string name="profile_hijab_desc">مناسب شال اور اسکارف کی تجاویز دیتا ہے</string>
+    <string name="profile_sizes_title">کپڑوں کے سائز</string>
+    <string name="profile_sizes_subtitle">اپنے سائز محفوظ کریں تاکہ صرف فٹ آنے والے ملبوسات منتخب ہوں</string>
+    <string name="profile_sizes_top_label">ٹاپ اور کوٹ سائز</string>
+    <string name="profile_sizes_bottom_label">شلوار / اسکرٹ سائز</string>
+    <string name="profile_sizes_length_label">عبایا / میکسی لمبائی (انچ)</string>
+    <string name="profile_sizes_girls_label">لڑکیوں کا سائز</string>
+    <string name="profile_sizes_save_cta">سائز محفوظ کریں</string>
+    <string name="cd_clothing_sizes">کپڑوں کے سائز اور پیمائش</string>
+
+    <!-- Dialog / Form Labels -->
+    <string name="form_garment_name">کپڑے کا نام</string>
+    <string name="form_boutique_name">بوتیک یا الماری</string>
+    <string name="form_neighborhood">علاقہ / شہر</string>
+    <string name="form_price">قیمت (USD، ذاتی کے لیے 0)</string>
+    <string name="form_color">رنگ</string>
+    <string name="form_size_range">دستیاب سائز</string>
+    <string name="form_coverage_summary">کوریج کی تفصیل</string>
+    <string name="form_trend_tag">ٹرینڈ ٹیگ</string>
+    <string name="action_cancel">منسوخ</string>
+    <string name="action_save">محفوظ کریں</string>
+    <string name="action_delete">حذف کریں</string>
+    <string name="action_retry">دوبارہ کوشش</string>
+
+    <!-- Content Descriptions -->
+    <string name="cd_hero_banner">جدید باحیا فیشن اٹیلیئر کی نمائش</string>
+    <string name="cd_ladies_card">خواتین کی کلیکشن جھلک</string>
+    <string name="cd_girls_card">لڑکیوں کی کلیکشن جھلک</string>
+    <string name="cd_favorite_toggle">پسندیدہ تبدیل کریں</string>
+    <string name="cd_delete_item">حذف کریں</string>
+    <string name="cd_sign_out">سائن آؤٹ کریں</string>
+    <string name="cd_outfit_design_preview">تیار کردہ جوڑے کی جھلک</string>
+    <string name="cd_scroll_up">اوپر اسکرول</string>
+    <string name="cd_scroll_down">نیچے اسکرول</string>
+
+    <!-- Planner -->
+    <string name="planner_title">الماری پلانر</string>
+    <string name="planner_subtitle">قیمتیں، شاپنگ لسٹ اور سفر کے کیپسول سنبھالیں</string>
+    <string name="planner_tab_shopping">بجٹ اور خریداری</string>
+    <string name="planner_tab_capsule">سفری کیپسول</string>
+    <string name="planner_budget_cap_title">بجٹ کا خلاصہ</string>
+    <string name="planner_budget_edit_cta">ترمیم</string>
+    <string name="planner_budget_planned">منصوبہ بند</string>
+    <string name="planner_budget_purchased">خریدا ہوا</string>
+    <string name="planner_budget_remaining">باقی</string>
+    <string name="planner_budget_over">بجٹ سے زیادہ</string>
+    <string name="planner_add_item_cta">شامل کریں</string>
+    <string name="planner_clear_purchased">خریدی اشیاء صاف کریں</string>
+    <string name="planner_shopping_empty_title">شاپنگ لسٹ خالی ہے</string>
+    <string name="planner_shopping_empty_body">کسی جوڑے کی تفصیل کھول کر اندازہ قیمت کے ساتھ شامل کریں۔</string>
+    <string name="planner_capsule_title">سفری کیپسول بلڈر</string>
+    <string name="planner_capsule_outfits_label">اس سفر کے لیے جوڑے منتخب کریں</string>
+    <string name="planner_capsule_empty_outfits">پہلے میری الماری میں جوڑے محفوظ کریں۔</string>
+    <string name="planner_packing_title">پیکنگ لسٹ</string>
+    <string name="planner_add_custom_pack_item">پیکنگ آئٹم شامل کریں</string>
+    <string name="planner_packing_hint">مثال: ٹریول اسٹیمر، سن ہیٹ</string>
+    <string name="planner_open_cta">تفصیل</string>
+
+    <!-- Detail & Comfort Guide -->
+    <string name="detail_price_breakdown_title">قیمت اور دستیابی</string>
+    <string name="detail_total_estimate_label">اندازاً کل قیمت</string>
+    <string name="detail_est_note">~ اندازہ قیمت ظاہر کرتا ہے</string>
+    <string name="detail_fabric_guide_title">کپڑا، موٹائی اور لیئرنگ گائیڈ</string>
+    <string name="detail_add_to_shopping">شاپنگ میں شامل</string>
+    <string name="detail_add_to_capsule">کیپسول میں شامل</string>
+    <string name="detail_in_capsule">کیپسول میں</string>
+    <string name="cd_view_outfit_details">قیمتیں اور کپڑے کی تفصیل دیکھیں</string>
+
+    <!-- Virtual Try-On Studio -->
+    <string name="try_on_cta">آزمائیں</string>
+    <string name="try_on_sheet_title">ورچوئل ٹرائی آن اسٹوڈیو</string>
+    <string name="try_on_mode_my_photo">میری تصویر</string>
+    <string name="try_on_mode_studio">اسٹوڈیو جھلک</string>
+    <string name="try_on_pick_photo">تصویر منتخب کریں</string>
+    <string name="try_on_replace_photo">تصویر بدلیں</string>
+    <string name="try_on_clear_photo">ہٹائیں</string>
+    <string name="try_on_pick_garment">اختیاری کپڑے کی تصویر</string>
+    <string name="try_on_photo_privacy_note">آپ کی تصویر صرف اسی فٹنگ کے لیے استعمال ہوتی ہے اور محفوظ کرنے پر ہی گیلری میں رہتی ہے۔</string>
+    <string name="try_on_studio_hint">بغیر ذاتی تصویر کے ایڈیٹوریل ماڈل پر جوڑا دیکھیں۔</string>
+    <string name="try_on_tweak_label">اسٹائل تبدیلی (اختیاری)</string>
+    <string name="try_on_tweak_hint">مثال: آئیوری شفون حجاب کے ساتھ</string>
+    <string name="try_on_generate_cta">ورچوئل ٹرائی آن بنائیں</string>
+    <string name="try_on_regenerate_cta">دوبارہ بنائیں</string>
+    <string name="try_on_loading_title">آپ کی ورچوئل فٹنگ تیار ہو رہی ہے…</string>
+    <string name="try_on_loading_subtitle">اس میں عموماً 30 سے 60 سیکنڈ لگتے ہیں۔</string>
+    <string name="try_on_before_tab">اصل تصویر</string>
+    <string name="try_on_after_tab">نتیجہ</string>
+    <string name="try_on_share_cta">شیئر کریں</string>
+    <string name="try_on_save_gallery_cta">گیلری میں محفوظ کریں</string>
+    <string name="try_on_saved_gallery_cta">محفوظ</string>
+    <string name="try_on_share_chooser_title">ٹرائی آن شیئر کریں</string>
+    <string name="try_on_result_badge">AI فٹنگ جھلک</string>
+    <string name="try_on_error_title">فٹنگ نہیں بن سکی</string>
+    <string name="closet_tab_outfits">محفوظ جوڑے</string>
+    <string name="closet_tab_gallery">ٹرائی آن گیلری</string>
+    <string name="try_on_gallery_empty_title">گیلری خالی ہے</string>
+    <string name="try_on_gallery_empty_body">ورچوئل ٹرائی آن کھولیں اور نتائج گیلری میں محفوظ کریں۔</string>
+    <string name="try_on_gallery_guest_note">ڈیوائس پر محفوظ — کلاؤڈ ہم آہنگی کے لیے سائن ان کریں۔</string>
+    <string name="try_on_gallery_synced_note">آپ کی نجی کلاؤڈ گیلری سے ہم آہنگ</string>
+    <string name="try_on_gallery_try_again">دوبارہ آزمائیں</string>
+    <string name="try_on_gallery_filter_all">سب</string>
+    <string name="try_on_gallery_filter_empty_title">کوئی مماثل جھلک نہیں</string>
+    <string name="try_on_gallery_filter_empty_body">تمام نتائج دیکھنے کے لیے فلٹر صاف کریں۔</string>
+    <string name="cd_try_on_action">ورچوئل ٹرائی آن اسٹوڈیو کھولیں</string>
+    <string name="cd_try_on_user_photo">منتخب تصویر</string>
+    <string name="cd_try_on_result_image">ورچوئل ٹرائی آن نتیجہ</string>
+
+    <!-- Tailoring Measurements & Alterations -->
+    <string name="measurements_title">درزی کی پیمائشیں</string>
+    <string name="measurements_subtitle">الٹریشن اور عبایا لمبائی چیک کے لیے درست پیمائش محفوظ کریں</string>
+    <string name="measurements_save_cta">پیمائش محفوظ کریں</string>
+    <string name="measurements_unit_in">انچ (in)</string>
+    <string name="measurements_unit_cm">سینٹی میٹر (cm)</string>
+    <string name="measurements_bust">سینہ</string>
+    <string name="measurements_waist">کمر</string>
+    <string name="measurements_hips">ہپس</string>
+    <string name="measurements_shoulder">کندھا</string>
+    <string name="measurements_sleeve">آستین کی لمبائی</string>
+    <string name="measurements_hollow_to_hem">کندھے سے دامن تک</string>
+    <string name="measurements_inseam">اندرونی لمبائی</string>
+    <string name="measurements_notes_label">درزی اور الٹریشن نوٹس</string>
+    <string name="measurements_notes_hint">مثال: 2 انچ اضافی ہیم الاؤنس</string>
+    <string name="inventory_filter_alterations">الٹریشن</string>
+    <string name="inventory_alteration_status_label">الٹریشن اسٹیٹس</string>
+    <string name="inventory_alteration_note_label">الٹریشن نوٹ (اختیاری)</string>
+    <string name="inventory_alteration_note_hint">مثال: دامن 1.5 انچ چھوٹا کریں</string>
+
+    <!-- Outfit Repeat & Cost-Per-Wear Tracking -->
+    <string name="wear_tracker_title">پہناوے اور فی پہناوا لاگت</string>
+    <string name="wear_log_cta">پہنا</string>
+    <string name="wear_log_plus_one">+1 پہناوا</string>
+    <string name="wear_count_zero">ابھی نہیں پہنا</string>
+    <string name="wear_count_one">1 بار پہنا</string>
+    <string name="wear_count_many">%1$d× پہنا</string>
+    <string name="wear_cpw_label">%1$s / پہناوا</string>
+    <string name="wear_last_worn">آخری بار %1$s</string>
+    <string name="wear_reset_cta">ری سیٹ</string>
+
+    <!-- Language Mode -->
+    <string name="language_setting_title">ایپ کی زبان</string>
+    <string name="language_change_cta">تبدیل کریں</string>
+    <string name="language_picker_title">زبان منتخب کریں</string>
+    <string name="language_picker_subtitle">انٹرفیس کی زبان فوراً بدلیں۔ عربی اور اردو خودکار طور پر دائیں سے بائیں (RTL) ہو جاتی ہیں۔</string>
+    <string name="language_rtl_badge">RTL</string>
+    <string name="cd_change_language">ایپ کی زبان بدلیں</string>
+</resources>

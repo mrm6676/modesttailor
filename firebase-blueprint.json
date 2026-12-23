@@ -66,6 +66,10 @@
           "type": "string",
           "description": "Preferred girls or teens clothing size."
         },
+        "measurements": {
+          "type": "object",
+          "description": "Optional tailoring body measurements (unit in/cm, bust, waist, hips, shoulderWidth, sleeveLength, hollowToHem, inseam, tailoringNotes)."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -160,6 +164,15 @@
           "type": "string",
           "description": "Optional preferred size note for restock alerts."
         },
+        "alterationNote": {
+          "type": "string",
+          "description": "Optional tailoring or alteration note for the garment."
+        },
+        "alterationStatus": {
+          "type": "string",
+          "enum": ["None", "Needed", "At Tailor", "Done"],
+          "description": "Alteration tracking status for the garment."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -233,6 +246,15 @@
         "favorite": {
           "type": "boolean",
           "description": "Whether look is pinned as favorite."
+        },
+        "wearCount": {
+          "type": "integer",
+          "description": "Optional logged wear count for cost-per-wear tracking (0..9999)."
+        },
+        "lastWornAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional timestamp when the outfit was last worn."
         },
         "createdAt": {
           "type": "string",

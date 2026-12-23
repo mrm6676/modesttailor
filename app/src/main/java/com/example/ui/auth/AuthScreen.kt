@@ -83,6 +83,9 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.data.model.FashionCatalogConstants
+import com.example.ui.components.LanguageChipButton
+import com.example.ui.components.LanguagePickerDialog
+import com.example.util.LocalAppLanguage
 
 enum class AuthMode {
     SIGN_IN,
@@ -102,8 +105,11 @@ fun AuthScreen(
     attemptSilentAutoSignIn: Boolean = false
 ) {
     val context = LocalContext.current
+    val activityContext = remember(context) { context.findActivity() ?: context }
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(activityContext) { CredentialManager.create(activityContext) }
+    val appLanguageController = LocalAppLanguage.current
+    var showLanguagePicker by rememberSaveable { mutableStateOf(false) }
 
     var authMode by rememberSaveable { mutableStateOf(AuthMode.SIGN_IN) }
     var selectedAudience by rememberSaveable { mutableStateOf("Ladies & Girls") }
@@ -177,13 +183,18 @@ fun AuthScreen(
                     .padding(horizontal = 24.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (onDismiss != null) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 8.dp),
-                        horizontalArrangement = Arrangement.Start
-                    ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    horizontalArrangement = if (onDismiss != null) {
+                        Arrangement.SpaceBetween
+                    } else {
+                        Arrangement.End
+                    },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (onDismiss != null) {
                         TextButton(
                             onClick = onDismiss,
                             modifier = Modifier
@@ -199,6 +210,10 @@ fun AuthScreen(
                             Text(stringResource(R.string.auth_continue_guest))
                         }
                     }
+                    LanguageChipButton(
+                        currentLanguage = appLanguageController.currentLanguage,
+                        onClick = { showLanguagePicker = true }
+                    )
                 }
 
                 // Editorial Hero Card with Asymmetric Badge
@@ -621,6 +636,14 @@ fun AuthScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
+    }
+
+    if (showLanguagePicker) {
+        LanguagePickerDialog(
+            currentLanguage = appLanguageController.currentLanguage,
+            onSelectLanguage = appLanguageController.onSelectLanguage,
+            onDismiss = { showLanguagePicker = false }
+        )
     }
 }
 

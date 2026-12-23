@@ -1,0 +1,298 @@
+<resources>
+    <string name="app_name">Modest Tailor</string>
+
+    <!-- Auth Screen -->
+    <string name="auth_brand_subtitle">Stylisme modeste sur mesure pour femmes et filles</string>
+    <string name="auth_headline">Élégance tendance, adaptée à votre couvrance</string>
+    <string name="auth_body">Associez vos règles de modestie et les coupes actuelles à de vraies pièces de boutiques locales et de votre garde-robe.</string>
+    <string name="auth_tab_sign_in">Connexion</string>
+    <string name="auth_tab_sign_up">Créer un compte</string>
+    <string name="auth_login_subtitle">Retrouvez votre garde-robe modeste synchronisée, le stock local et vos looks enregistrés.</string>
+    <string name="auth_signup_subtitle">Créez votre profil Modest Tailor en un geste avec Google et choisissez vos préférences.</string>
+    <string name="auth_signup_focus_label">Pour qui composez-vous ?</string>
+    <string name="auth_signup_hijab_toggle">Inclure le stylisme hijab et foulard assorti</string>
+    <string name="auth_sign_in_google">Se connecter avec Google</string>
+    <string name="auth_sign_up_google">S\'inscrire avec Google</string>
+    <string name="auth_provider_badge">Sécurisé par Firebase Auth et Google Sign-In</string>
+    <string name="auth_provider_note">Google est notre fournisseur principal — connectez-vous sans mot de passe supplémentaire.</string>
+    <string name="auth_switch_to_signup">Nouveau sur Modest Tailor ? Créez un compte</string>
+    <string name="auth_switch_to_signin">Déjà un compte ? Connectez-vous</string>
+    <string name="auth_checking_session">Vérification de votre session Google…</string>
+    <string name="auth_feature_ladies_girls">Tailles Femmes, Ados &amp; Filles</string>
+    <string name="auth_feature_coverage">Encolure, manches et longueur vérifiées</string>
+    <string name="auth_feature_local">Synchronisation boutique locale &amp; dressing</string>
+    <string name="auth_continue_guest">Continuer la visite</string>
+    <string name="auth_skip_for_now">Plus tard — continuer dans le Studio</string>
+
+    <!-- Navigation Destinations -->
+    <string name="nav_atelier">Styliste</string>
+    <string name="nav_boutique">Stock</string>
+    <string name="nav_lookbook">Dressing</string>
+    <string name="nav_planner">Planifier</string>
+    <string name="nav_profile">Modestie</string>
+
+    <!-- Stylist / Atelier Screen -->
+    <string name="atelier_header_title">Studio Modest Tailor</string>
+    <string name="atelier_header_subtitle">Tenues composées selon votre stock local et vos règles</string>
+    <string name="atelier_sign_in_chip">Connexion</string>
+    <string name="cd_sign_in_account">Se connecter avec Google pour synchroniser votre dressing</string>
+    <string name="atelier_daily_badge">Sélection IA du jour</string>
+    <string name="atelier_daily_loading">Création de vos tenues modestes du jour…</string>
+    <string name="atelier_daily_refresh_cd">Actualiser les tenues du jour</string>
+    <string name="cd_thumbs_up_outfit">Aimer cette tenue quotidienne</string>
+    <string name="cd_thumbs_down_outfit">Ne pas aimer cette tenue quotidienne</string>
+    <string name="atelier_feedback_liked_hint">Aimé • Les prochaines suggestions suivront ce style</string>
+    <string name="atelier_feedback_disliked_hint">Passé • Les prochaines tenues s\'en éloigneront</string>
+    <string name="atelier_feedback_prompt">Évaluer pour l\'IA :</string>
+    <string name="atelier_custom_section_title">Styliste par occasion &amp; saison</string>
+    <string name="atelier_occasion_label">Occasion &amp; lieu</string>
+    <string name="atelier_season_label">Saison &amp; climat</string>
+    <string name="atelier_prompt_label">Note de style (optionnel)</string>
+    <string name="atelier_prompt_hint">ex. Duo mère-fille pastel pour un brunch</string>
+    <string name="atelier_generate_cta">Composer des tenues</string>
+    <string name="atelier_generating_status">Création de silhouettes et vérification du stock…</string>
+    <string name="atelier_save_look">Enregistrer</string>
+    <string name="atelier_saving_look">Enregistrement…</string>
+    <string name="atelier_saved_badge">Enregistré</string>
+    <string name="atelier_view_closet">Mon Dressing</string>
+    <string name="atelier_share_look">Partager</string>
+    <string name="atelier_share_chooser_title">Partager cette tenue modeste</string>
+    <string name="cd_share_outfit">Partager la carte tenue et le lien</string>
+    <string name="atelier_empty_inventory_banner">Ajoutez des pièces dans Stock pour que Tailor IA puise dans vos articles réels.</string>
+    <string name="atelier_seed_starter_cta">Charger la collection locale</string>
+    <string name="atelier_masthead_eyebrow">ATELIER MODESTE SUR MESURE</string>
+    <string name="atelier_charter_title">Charte &amp; coupe actives</string>
+    <string name="atelier_charter_edit">Modifier</string>
+    <string name="atelier_quick_capsules_title">Capsules éditoriales</string>
+    <string name="atelier_capsule_ladies_title">Édition Femmes</string>
+    <string name="atelier_capsule_ladies_sub">Plissés satinés, trenchs longs et bureau</string>
+    <string name="atelier_capsule_girls_title">Capsule Filles &amp; Ados</string>
+    <string name="atelier_capsule_girls_sub">Coton respirant et denim modeste</string>
+    <string name="atelier_composer_eyebrow">COMMANDE SUR MESURE</string>
+    <string name="atelier_nav_inventory_pill">Stock boutique</string>
+    <string name="atelier_nav_closet_pill">Looks enregistrés</string>
+    <string name="atelier_quick_actions_title">Actions rapides</string>
+    <string name="quick_action_daily">Voir la sélection du jour</string>
+    <string name="quick_action_daily_sub">Lookbook IA du jour</string>
+    <string name="quick_action_closet">Explorer mon dressing</string>
+    <string name="quick_action_preferences">Préférences</string>
+    <string name="quick_action_preferences_sub">Tailles &amp; modestie</string>
+
+    <!-- Boutique / Local Inventory Screen -->
+    <string name="inventory_title">Boutique locale &amp; dressing</string>
+    <string name="inventory_subtitle">Gérez vos portants locaux et pièces personnelles</string>
+    <string name="inventory_add_item">Ajouter</string>
+    <string name="inventory_scan_photo">Analyser une photo</string>
+    <string name="inventory_scanning_photo">Analyse de la couvrance et de la coupe…</string>
+    <string name="inventory_empty_title">Votre portant est vide</string>
+    <string name="inventory_empty_body">Ajoutez des pièces locales ou chargez la collection Femmes &amp; Filles.</string>
+    <string name="inventory_in_stock">En stock</string>
+    <string name="inventory_out_of_stock">Rupture</string>
+    <string name="inventory_filter_all">Tout</string>
+    <string name="inventory_filter_ladies">Femmes</string>
+    <string name="inventory_filter_girls">Filles</string>
+    <string name="inventory_filter_teens">Ados</string>
+    <string name="inventory_filter_wishlist">Favoris</string>
+    <string name="inventory_wishlist_restock_badge">En attente</string>
+    <string name="inventory_wishlist_instock_badge">Disponible</string>
+    <string name="inventory_edit_item_title">Modifier prix &amp; détails</string>
+    <string name="inventory_edit_save_cta">Enregistrer</string>
+    <string name="inventory_wishlist_switch_label">Suivre le réassort</string>
+    <string name="inventory_desired_size_label">Taille souhaitée (optionnel)</string>
+    <string name="inventory_desired_size_hint">ex. M ou 54 po</string>
+    <string name="cd_edit_inventory_item">Modifier le prix et les détails</string>
+    <string name="cd_toggle_wishlist">Basculer la liste de réassort</string>
+    <string name="stock_alert_badge_label">%1$d NOUVEAU</string>
+    <string name="stock_alert_new_fit_pill">Votre taille</string>
+    <string name="stock_alert_banner_title_one">1 nouvelle pièce à votre taille exacte</string>
+    <string name="stock_alert_banner_title_many">%1$d nouvelles pièces à votre taille exacte</string>
+    <string name="stock_alert_view_cta">Voir le stock</string>
+    <string name="stock_alert_dismiss_cta">Vu</string>
+    <string name="cd_stock_alert_bell">Nouveaux articles correspondant à vos tailles</string>
+
+    <!-- My Closet Screen -->
+    <string name="lookbook_title">Mon Dressing</string>
+    <string name="lookbook_subtitle">Tenues favorites synchronisées en direct via Firestore</string>
+    <string name="lookbook_subtitle_guest">Sauvegardes de session — connectez-vous pour synchroniser</string>
+    <string name="closet_guest_sync_title">Navigation sans compte</string>
+    <string name="closet_guest_sync_body">Vos looks restent dans cette session. Connectez-vous avec Google pour les synchroniser.</string>
+    <string name="lookbook_empty_title">Votre dressing est vide</string>
+    <string name="lookbook_empty_body">Appuyez sur \"Enregistrer\" sur une tenue pour la retrouver ici.</string>
+    <string name="my_closet_explore_stylist">Explorer le Studio</string>
+    <string name="closet_search_placeholder">Rechercher par tag (été, soirée, bureau)…</string>
+    <string name="closet_quick_tags_label">Tags rapides</string>
+    <string name="closet_clear_filters">Effacer</string>
+    <string name="closet_exact_size_title">Taille exacte</string>
+    <string name="closet_exact_size_off_hint">Filtrer selon %1$s</string>
+    <string name="closet_exact_size_on_hint">Correspondance stricte • %1$s</string>
+    <string name="closet_exact_size_count">%1$d/%2$d adaptés</string>
+    <string name="closet_no_matches_size">Aucune tenue enregistrée ne correspond à vos tailles (%1$s).</string>
+    <string name="closet_analytics_title">Analyse du dressing</string>
+    <string name="closet_analytics_colors_title">Répartition des couleurs</string>
+    <string name="closet_analytics_boutiques_title">Boutiques favorites</string>
+    <string name="closet_analytics_legend_fav">Favori épinglé</string>
+    <string name="closet_analytics_legend_saved">Enregistré</string>
+
+    <!-- Style & Modesty Multi-Step Form Screen -->
+    <string name="profile_title">Assistant Style &amp; Couvrance</string>
+    <string name="profile_subtitle">Complétez chaque étape pour enregistrer vos règles et palettes</string>
+    <string name="profile_subtitle_guest">Définissez vos tailles et préférences — connectez-vous ensuite pour synchroniser</string>
+    <string name="profile_step_identity">Profil</string>
+    <string name="profile_step_coverage">Couvrance</string>
+    <string name="profile_step_palette">Style &amp; couleur</string>
+    <string name="profile_step_review">Résumé</string>
+    <string name="profile_step_next">Suivant</string>
+    <string name="profile_step_back">Précédent</string>
+    <string name="profile_save_cta">Enregistrer dans le cloud</string>
+    <string name="profile_save_cta_guest">Appliquer les préférences</string>
+    <string name="profile_saving_cta">Enregistrement…</string>
+    <string name="profile_go_stylist_cta">Ouvrir le Studio</string>
+    <string name="profile_sign_out">Déconnexion</string>
+    <string name="profile_sign_in_cta">Se connecter avec Google</string>
+    <string name="profile_hijab_label">Inclure le stylisme hijab / foulard</string>
+    <string name="profile_hijab_desc">Propose des châles opaques et accessoires assortis</string>
+    <string name="profile_sizes_title">Tailles &amp; coupes boutique</string>
+    <string name="profile_sizes_subtitle">Enregistrez vos tailles pour filtrer le stock qui vous va vraiment</string>
+    <string name="profile_sizes_top_label">Hauts &amp; manteaux</string>
+    <string name="profile_sizes_bottom_label">Bas &amp; jupes</string>
+    <string name="profile_sizes_length_label">Longueur abaya / robe maxi (po)</string>
+    <string name="profile_sizes_girls_label">Taille Filles &amp; Ados</string>
+    <string name="profile_sizes_save_cta">Enregistrer les tailles</string>
+    <string name="cd_clothing_sizes">Tailles de vêtements et mensurations</string>
+
+    <!-- Dialog / Form Labels -->
+    <string name="form_garment_name">Nom du vêtement</string>
+    <string name="form_boutique_name">Boutique locale ou dressing</string>
+    <string name="form_neighborhood">Quartier / Ville</string>
+    <string name="form_price">Prix (USD, 0 si personnel)</string>
+    <string name="form_color">Couleur / Teinte</string>
+    <string name="form_size_range">Tailles disponibles</string>
+    <string name="form_coverage_summary">Détails de couvrance</string>
+    <string name="form_trend_tag">Tag tendance</string>
+    <string name="action_cancel">Annuler</string>
+    <string name="action_save">Enregistrer</string>
+    <string name="action_delete">Supprimer</string>
+    <string name="action_retry">Réessayer</string>
+
+    <!-- Content Descriptions -->
+    <string name="cd_hero_banner">Mannequins de l\'atelier de mode modeste</string>
+    <string name="cd_ladies_card">Aperçu collection Femmes</string>
+    <string name="cd_girls_card">Aperçu collection Filles</string>
+    <string name="cd_favorite_toggle">Basculer le favori</string>
+    <string name="cd_delete_item">Supprimer</string>
+    <string name="cd_sign_out">Se déconnecter</string>
+    <string name="cd_outfit_design_preview">Aperçu de la tenue générée</string>
+    <string name="cd_scroll_up">Défiler vers le haut</string>
+    <string name="cd_scroll_down">Défiler vers le bas</string>
+
+    <!-- Planner -->
+    <string name="planner_title">Planificateur</string>
+    <string name="planner_subtitle">Suivez les prix, vos achats et vos capsules voyage</string>
+    <string name="planner_tab_shopping">Budget &amp; Achats</string>
+    <string name="planner_tab_capsule">Capsule Voyage</string>
+    <string name="planner_budget_cap_title">Aperçu du budget</string>
+    <string name="planner_budget_edit_cta">Modifier</string>
+    <string name="planner_budget_planned">Prévu</string>
+    <string name="planner_budget_purchased">Acheté</string>
+    <string name="planner_budget_remaining">Restant</string>
+    <string name="planner_budget_over">Hors budget</string>
+    <string name="planner_add_item_cta">Ajouter</string>
+    <string name="planner_clear_purchased">Vider les achats</string>
+    <string name="planner_shopping_empty_title">Liste d\'achats vide</string>
+    <string name="planner_shopping_empty_body">Ouvrez une tenue pour ajouter ses pièces avec leur prix estimé.</string>
+    <string name="planner_capsule_title">Constructeur de capsule</string>
+    <string name="planner_capsule_outfits_label">Sélectionnez vos tenues pour ce voyage</string>
+    <string name="planner_capsule_empty_outfits">Enregistrez d\'abord des tenues dans Mon Dressing.</string>
+    <string name="planner_packing_title">Liste de valise</string>
+    <string name="planner_add_custom_pack_item">Ajouter un article</string>
+    <string name="planner_packing_hint">ex. Chapeau pliable, défroisseur</string>
+    <string name="planner_open_cta">Détails</string>
+
+    <!-- Detail & Comfort Guide -->
+    <string name="detail_price_breakdown_title">Prix &amp; disponibilité</string>
+    <string name="detail_total_estimate_label">Total estimé</string>
+    <string name="detail_est_note">~ indique une estimation par catégorie</string>
+    <string name="detail_fabric_guide_title">Guide tissu, opacité &amp; superposition</string>
+    <string name="detail_add_to_shopping">Ajouter aux achats</string>
+    <string name="detail_add_to_capsule">Ajouter au voyage</string>
+    <string name="detail_in_capsule">Dans la capsule</string>
+    <string name="cd_view_outfit_details">Voir les prix et le guide tissu</string>
+
+    <!-- Virtual Try-On Studio -->
+    <string name="try_on_cta">Essayer</string>
+    <string name="try_on_sheet_title">Studio d\'essayage virtuel</string>
+    <string name="try_on_mode_my_photo">Ma photo</string>
+    <string name="try_on_mode_studio">Aperçu Studio</string>
+    <string name="try_on_pick_photo">Choisir une photo</string>
+    <string name="try_on_replace_photo">Changer</string>
+    <string name="try_on_clear_photo">Retirer</string>
+    <string name="try_on_pick_garment">Référence vêtement (optionnel)</string>
+    <string name="try_on_photo_privacy_note">Votre photo sert uniquement à ce rendu et n\'est enregistrée que si vous l\'ajoutez à la galerie.</string>
+    <string name="try_on_studio_hint">Prévisualisez cette tenue sur un mannequin éditorial — sans photo personnelle.</string>
+    <string name="try_on_tweak_label">Ajustement de style (optionnel)</string>
+    <string name="try_on_tweak_hint">ex. Avec un hijab mousseline ivoire</string>
+    <string name="try_on_generate_cta">Générer l\'essayage</string>
+    <string name="try_on_regenerate_cta">Régénérer</string>
+    <string name="try_on_loading_title">Préparation de votre essayage…</string>
+    <string name="try_on_loading_subtitle">La génération prend généralement 30 à 60 secondes.</string>
+    <string name="try_on_before_tab">Photo originale</string>
+    <string name="try_on_after_tab">Résultat</string>
+    <string name="try_on_share_cta">Partager</string>
+    <string name="try_on_save_gallery_cta">Enregistrer</string>
+    <string name="try_on_saved_gallery_cta">Enregistré</string>
+    <string name="try_on_share_chooser_title">Partager l\'essayage</string>
+    <string name="try_on_result_badge">Aperçu IA</string>
+    <string name="try_on_error_title">Échec du rendu</string>
+    <string name="closet_tab_outfits">Tenues</string>
+    <string name="closet_tab_gallery">Galerie d\'essayage</string>
+    <string name="try_on_gallery_empty_title">Galerie vide</string>
+    <string name="try_on_gallery_empty_body">Ouvrez l\'essayage virtuel et enregistrez vos rendus préférés.</string>
+    <string name="try_on_gallery_guest_note">Stocké localement — connectez-vous pour synchroniser vos essayages.</string>
+    <string name="try_on_gallery_synced_note">Synchronisé avec votre galerie privée</string>
+    <string name="try_on_gallery_try_again">Réessayer</string>
+    <string name="try_on_gallery_filter_all">Tout</string>
+    <string name="try_on_gallery_filter_empty_title">Aucun rendu correspondant</string>
+    <string name="try_on_gallery_filter_empty_body">Ajustez ou effacez les filtres de mode et de public.</string>
+    <string name="cd_try_on_action">Ouvrir l\'essayage virtuel</string>
+    <string name="cd_try_on_user_photo">Photo sélectionnée</string>
+    <string name="cd_try_on_result_image">Aperçu de l\'essayage</string>
+
+    <!-- Tailoring Measurements & Alterations -->
+    <string name="measurements_title">Mensurations couture</string>
+    <string name="measurements_subtitle">Enregistrez vos mesures pour les retouches et longueurs</string>
+    <string name="measurements_save_cta">Enregistrer les mesures</string>
+    <string name="measurements_unit_in">Pouces (in)</string>
+    <string name="measurements_unit_cm">Centimètres (cm)</string>
+    <string name="measurements_bust">Poitrine</string>
+    <string name="measurements_waist">Taille</string>
+    <string name="measurements_hips">Hanches</string>
+    <string name="measurements_shoulder">Épaules</string>
+    <string name="measurements_sleeve">Longueur manche</string>
+    <string name="measurements_hollow_to_hem">Longueur épaule-ourlet</string>
+    <string name="measurements_inseam">Entrejambe</string>
+    <string name="measurements_notes_label">Notes retouche &amp; tailleur</string>
+    <string name="measurements_notes_hint">ex. Prévoir 2 po d\'ourlet en réserve</string>
+    <string name="inventory_filter_alterations">Retouches</string>
+    <string name="inventory_alteration_status_label">Statut de retouche</string>
+    <string name="inventory_alteration_note_label">Note de retouche (optionnel)</string>
+    <string name="inventory_alteration_note_hint">ex. Raccourcir l\'ourlet de 3 cm</string>
+
+    <!-- Outfit Repeat & Cost-Per-Wear Tracking -->
+    <string name="wear_tracker_title">Port &amp; coût par port</string>
+    <string name="wear_log_cta">Portée</string>
+    <string name="wear_log_plus_one">+1 Port</string>
+    <string name="wear_count_zero">Jamais portée</string>
+    <string name="wear_count_one">Portée 1×</string>
+    <string name="wear_count_many">Portée %1$d×</string>
+    <string name="wear_cpw_label">%1$s / port</string>
+    <string name="wear_last_worn">Dernier port %1$s</string>
+    <string name="wear_reset_cta">Réinitialiser</string>
+
+    <!-- Language Mode -->
+    <string name="language_setting_title">Langue de l\'application</string>
+    <string name="language_change_cta">Changer</string>
+    <string name="language_picker_title">Choisir la langue</string>
+    <string name="language_picker_subtitle">Changez la langue instantanément. L\'arabe et l\'ourdou basculent automatiquement en RTL.</string>
+    <string name="language_rtl_badge">RTL</string>
+    <string name="cd_change_language">Changer la langue</string>
+</resources>

@@ -108,10 +108,13 @@ import com.example.data.model.FeedbackVote
 import com.example.data.model.InventoryItem
 import com.example.data.model.StyleProfile
 import com.example.data.model.formattedSizeSummary
+import com.example.ui.components.LanguageChipButton
+import com.example.ui.components.LanguagePickerDialog
 import com.example.ui.components.ScrollControlsDock
 import com.example.ui.theme.EditorialScrimBottom
 import com.example.ui.theme.EditorialScrimTop
 import com.example.ui.theme.atelierSwatchColor
+import com.example.util.LocalAppLanguage
 import com.example.ui.viewmodel.DailyEditUiState
 import com.example.ui.viewmodel.DataUiState
 import com.example.ui.viewmodel.StylistUiState
@@ -161,6 +164,8 @@ fun StylistStudioScreen(
     var customNote by rememberSaveable { mutableStateOf("") }
     var lastSubmittedNote by rememberSaveable { mutableStateOf("") }
     var inspectedOutfitPair by remember { mutableStateOf<Pair<AiCuratedOutfit, Int>?>(null) }
+    var showLanguagePicker by rememberSaveable { mutableStateOf(false) }
+    val appLanguageController = LocalAppLanguage.current
 
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
@@ -204,6 +209,7 @@ fun StylistStudioScreen(
                     sizeMatchAlertState = sizeMatchAlertState,
                     isAuthenticated = isAuthenticated,
                     onSignInClick = onSignInClick,
+                    onOpenLanguagePicker = { showLanguagePicker = true },
                     onAcknowledgeAlerts = onAcknowledgeSizeMatchAlerts,
                     onNavigateToInventory = onNavigateToInventory,
                     onNavigateToCloset = onNavigateToCloset
@@ -514,6 +520,14 @@ fun StylistStudioScreen(
             onDismiss = { inspectedOutfitPair = null }
         )
     }
+
+    if (showLanguagePicker) {
+        LanguagePickerDialog(
+            currentLanguage = appLanguageController.currentLanguage,
+            onSelectLanguage = appLanguageController.onSelectLanguage,
+            onDismiss = { showLanguagePicker = false }
+        )
+    }
 }
 
 @Composable
@@ -525,10 +539,12 @@ private fun AtelierMastheadSection(
     sizeMatchAlertState: ExactSizeStockAlertState = ExactSizeStockAlertState(),
     isAuthenticated: Boolean,
     onSignInClick: () -> Unit,
+    onOpenLanguagePicker: () -> Unit = {},
     onAcknowledgeAlerts: () -> Unit = {},
     onNavigateToInventory: () -> Unit,
     onNavigateToCloset: () -> Unit
 ) {
+    val currentLanguage = LocalAppLanguage.current.currentLanguage
     val firstName = profile?.displayName
         ?.trim()
         ?.split(" ")
@@ -621,6 +637,11 @@ private fun AtelierMastheadSection(
                         }
                     }
                 }
+
+                LanguageChipButton(
+                    currentLanguage = currentLanguage,
+                    onClick = onOpenLanguagePicker
+                )
             }
         }
 

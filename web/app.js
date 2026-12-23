@@ -77,7 +77,8 @@ const CATALOG = {
     "Teens L"
   ],
   closetFilters: ["All", "Favorites", "Ladies", "Girls", "Teens"],
-  inventoryFilters: ["All", "Exact Size Match", "Wishlist", "Ladies", "Girls", "Teens"],
+  inventoryFilters: ["All", "Exact Size Match", "Wishlist", "Alterations", "Ladies", "Girls", "Teens"],
+  alterationStatuses: ["None", "Needed", "At Tailor", "Done"],
   garmentCategories: [
     "Top",
     "Bottom",
@@ -234,7 +235,18 @@ const DEFAULT_PROFILE = {
   dressAbayaLength: "54",
   girlsSize: "Girls 10-12",
   favoriteColors: ["Rosewood", "Silk Ivory", "Sage Olive"],
-  trendTags: ["Quiet Luxury Linen", "Pleated Satin Movement", "Tiered Cottagecore"]
+  trendTags: ["Quiet Luxury Linen", "Pleated Satin Movement", "Tiered Cottagecore"],
+  measurements: {
+    unit: "in",
+    bust: "",
+    waist: "",
+    hips: "",
+    shoulderWidth: "",
+    sleeveLength: "",
+    hollowToHem: "",
+    inseam: "",
+    tailoringNotes: ""
+  }
 };
 
 const DEFAULT_SAVED_OUTFITS = [
@@ -321,6 +333,8 @@ const state = {
   closetExactSizeOnly: false,
   closetAnalyticsExpanded: true,
   tryOnGallery: loadTryOnGallery(),
+  tryOnModeFilter: "All",
+  tryOnAudienceFilter: "All",
   planner: loadPlanner(),
   plannerSection: "shopping",
   activeDetailOutfitId: null,
@@ -335,13 +349,64 @@ const state = {
 let toastTimer = null;
 let rechartsClosetRoot = null;
 
+function normalizeProfile(raw) {
+  const base = raw && typeof raw === "object" ? raw : {};
+  const m = base.measurements && typeof base.measurements === "object" ? base.measurements : {};
+  return {
+    ...DEFAULT_PROFILE,
+    ...base,
+    measurements: {
+      unit: m.unit === "cm" ? "cm" : "in",
+      bust: String(m.bust || ""),
+      waist: String(m.waist || ""),
+      hips: String(m.hips || ""),
+      shoulderWidth: String(m.shoulderWidth || ""),
+      sleeveLength: String(m.sleeveLength || ""),
+      hollowToHem: String(m.hollowToHem || ""),
+      inseam: String(m.inseam || ""),
+      tailoringNotes: String(m.tailoringNotes || "")
+    }
+  };
+}
+
+function formatMeasurementsSummary(measurements) {
+  if (!measurements) return "";
+  const u = measurements.unit === "cm" ? "cm" : "in";
+  const parts = [];
+  if (measurements.bust) parts.push(`Bust ${measurements.bust}${u}`);
+  if (measurements.waist) parts.push(`Waist ${measurements.waist}${u}`);
+  if (measurements.hips) parts.push(`Hips ${measurements.hips}${u}`);
+  if (measurements.shoulderWidth) parts.push(`Shoulder ${measurements.shoulderWidth}${u}`);
+  if (measurements.sleeveLength) parts.push(`Sleeve ${measurements.sleeveLength}${u}`);
+  if (measurements.hollowToHem) parts.push(`Hem ${measurements.hollowToHem}${u}`);
+  if (measurements.inseam) parts.push(`Inseam ${measurements.inseam}${u}`);
+  return parts.join(" \u2022 ");
+}
+
+function formatCostPerWear(totalUsd, wearCount) {
+  const count = Number(wearCount) || 0;
+  const total = Number(totalUsd) || 0;
+  if (count <= 0 || total <= 0) return "";
+  return `${formatUsd(total / count)} / wear`;
+}
+
+function formatLastWornDate(ms) {
+  const num = Number(ms);
+  if (!num) return "";
+  try {
+    return new Date(num).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  } catch {
+    return "";
+  }
+}
+
 function loadProfile() {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.profile);
-    if (!raw) return { ...DEFAULT_PROFILE };
-    return { ...DEFAULT_PROFILE, ...JSON.parse(raw) };
+    if (!raw) return normalizeProfile(null);
+    return normalizeProfile(JSON.parse(raw));
   } catch {
-    return { ...DEFAULT_PROFILE };
+    return normalizeProfile(null);
   }
 }
 
@@ -356,11 +421,17 @@ function saveProfileToStorage(profile) {
 function loadCloset() {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.closet);
-    if (raw === null) return DEFAULT_SAVED_OUTFITS.map((item) => ({ ...item }));
+    if (raw === null) return DEFAULT_SAVED_OUTFITS.map((item) => ({ ...item, wearCount: 0, lastWornAtMs: null }));
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed)
+      ? parsed.map((item) => ({
+          ...item,
+          wearCount: Math.max(0, Math.min(9999, Number(item.wearCount) || 0)),
+          lastWornAtMs: item.lastWornAtMs ? Number(item.lastWornAtMs) : null
+        }))
+      : [];
   } catch {
-    return DEFAULT_SAVED_OUTFITS.map((item) => ({ ...item }));
+    return DEFAULT_SAVED_OUTFITS.map((item) => ({ ...item, wearCount: 0, lastWornAtMs: null }));
   }
 }
 
@@ -399,7 +470,9 @@ function loadInventory() {
         ...item,
         inStock: true,
         wishlist: false,
-        desiredSizeNote: ""
+        desiredSizeNote: "",
+        alterationStatus: "None",
+        alterationNote: ""
       }));
     }
     const parsed = JSON.parse(raw);
@@ -408,7 +481,9 @@ function loadInventory() {
           ...item,
           inStock: item.inStock !== false,
           wishlist: Boolean(item.wishlist),
-          desiredSizeNote: String(item.desiredSizeNote || "")
+          desiredSizeNote: String(item.desiredSizeNote || ""),
+          alterationStatus: CATALOG.alterationStatuses.includes(item.alterationStatus) ? item.alterationStatus : "None",
+          alterationNote: String(item.alterationNote || "")
         }))
       : [];
   } catch {
@@ -416,7 +491,9 @@ function loadInventory() {
       ...item,
       inStock: true,
       wishlist: false,
-      desiredSizeNote: ""
+      desiredSizeNote: "",
+      alterationStatus: "None",
+      alterationNote: ""
     }));
   }
 }
@@ -2527,6 +2604,12 @@ function renderMastheadAndCharter() {
     `${state.profile.necklineRule} \u2022 ${state.profile.sleeveRule} \u2022 ${state.profile.hemlineRule} \u2022 ${state.profile.fitRule}`;
   document.getElementById("charter-sizes-summary").textContent =
     `Saved Sizes: ${formatSizeSummary(state.profile)}`;
+  const measEl = document.getElementById("charter-measurements-summary");
+  if (measEl) {
+    const measSummary = formatMeasurementsSummary(state.profile.measurements);
+    measEl.textContent = measSummary ? `Measurements: ${measSummary}` : "";
+    measEl.classList.toggle("hidden", !measSummary);
+  }
 
   const swatchRow = document.getElementById("charter-color-swatches");
   const chips = (state.profile.favoriteColors || []).slice(0, 5).map((name) => {
@@ -2643,16 +2726,72 @@ function renderTryOnGallery() {
   }
   const grid = document.getElementById("try-on-gallery-grid");
   const emptyEl = document.getElementById("try-on-gallery-empty");
+  const filteredEmptyEl = document.getElementById("tryon-gallery-filtered-empty");
+  const filtersPanel = document.getElementById("tryon-gallery-filters");
+  const modeChips = document.getElementById("tryon-filter-mode-chips");
+  const audienceChips = document.getElementById("tryon-filter-audience-chips");
   if (!grid || !emptyEl) return;
 
   if (gallery.length === 0) {
     grid.replaceChildren();
     emptyEl.classList.remove("hidden");
+    if (filteredEmptyEl) filteredEmptyEl.classList.add("hidden");
+    if (filtersPanel) filtersPanel.classList.add("hidden");
     return;
   }
 
   emptyEl.classList.add("hidden");
-  const cards = gallery.map((look) => {
+  if (filtersPanel) filtersPanel.classList.remove("hidden");
+
+  if (modeChips) {
+    const modeOptions = [
+      ["All", "All Modes"],
+      ["STUDIO_MODEL", "Studio Preview"],
+      ["MY_PHOTO", "My Photo"]
+    ];
+    modeChips.replaceChildren(
+      ...modeOptions.map(([key, label]) => {
+        const btn = el("button", `filter-chip ${state.tryOnModeFilter === key ? "active" : ""}`, label);
+        btn.type = "button";
+        btn.addEventListener("click", () => {
+          state.tryOnModeFilter = key;
+          renderTryOnGallery();
+        });
+        return btn;
+      })
+    );
+  }
+  if (audienceChips) {
+    const audienceOptions = ["All", "Ladies", "Girls", "Teens"];
+    audienceChips.replaceChildren(
+      ...audienceOptions.map((aud) => {
+        const btn = el("button", `filter-chip ${state.tryOnAudienceFilter === aud ? "active" : ""}`, aud);
+        btn.type = "button";
+        btn.addEventListener("click", () => {
+          state.tryOnAudienceFilter = aud;
+          renderTryOnGallery();
+        });
+        return btn;
+      })
+    );
+  }
+
+  const filtered = gallery.filter((look) => {
+    const modeOk = state.tryOnModeFilter === "All" || (look.mode || "STUDIO_MODEL") === state.tryOnModeFilter;
+    const audOk =
+      state.tryOnAudienceFilter === "All" ||
+      String(look.audience || "Ladies").toLowerCase().includes(state.tryOnAudienceFilter.toLowerCase());
+    return modeOk && audOk;
+  });
+
+  if (filtered.length === 0) {
+    grid.replaceChildren();
+    if (filteredEmptyEl) filteredEmptyEl.classList.remove("hidden");
+    return;
+  }
+  if (filteredEmptyEl) filteredEmptyEl.classList.add("hidden");
+
+  const cards = filtered.map((look) => {
     const card = el("article", "tryon-card");
     card.addEventListener("click", () => openTryOnDetailModal(look.id));
 
@@ -2846,7 +2985,18 @@ function renderCloset() {
       el("div", "boutique-source", (outfit.boutiqueSources || ["Local Atelier"])[0])
     );
 
+    const wearCount = Number(outfit.wearCount) || 0;
+    if (wearCount > 0) {
+      const cpw = formatCostPerWear(closetBreakdown.totalUsd, wearCount);
+      const pillText = cpw ? `Worn ${wearCount}\u00D7 \u2022 ${cpw}` : `Worn ${wearCount}\u00D7`;
+      body.append(el("span", "wear-pill", pillText));
+    }
+
     const footer = el("div", "closet-card-footer");
+    const wearBtn = el("button", "btn btn-sm btn-outline", "Log Wear");
+    wearBtn.type = "button";
+    wearBtn.addEventListener("click", () => logOutfitWear(outfit.id));
+
     const viewBtn = el("button", "btn btn-sm btn-outline", "Details");
     viewBtn.type = "button";
     viewBtn.addEventListener("click", () => openClosetDetailModal(outfit.id));
@@ -2859,7 +3009,7 @@ function renderCloset() {
     delBtn.type = "button";
     delBtn.addEventListener("click", () => deleteClosetOutfit(outfit.id));
 
-    footer.append(viewBtn, editBtn, delBtn);
+    footer.append(wearBtn, viewBtn, editBtn, delBtn);
     body.append(footer);
     card.append(body);
     return card;
@@ -2868,11 +3018,51 @@ function renderCloset() {
   grid.replaceChildren(...cards);
 }
 
+function logOutfitWear(outfitId) {
+  let updated = null;
+  state.closet = (state.closet || []).map((o) => {
+    if (o.id !== outfitId) return o;
+    const nextCount = Math.min(9999, (Number(o.wearCount) || 0) + 1);
+    updated = { ...o, wearCount: nextCount, lastWornAtMs: Date.now() };
+    return updated;
+  });
+  if (!updated) return;
+  saveClosetToStorage(state.closet);
+  renderCloset();
+  if (state.activeDetailOutfitId === outfitId) {
+    renderWearTrackerInDetail(updated);
+  }
+  showToast(`Logged wear #${updated.wearCount} for "${updated.title}".`);
+}
+
+function adjustOutfitWear(outfitId, nextCount) {
+  const safeCount = Math.max(0, Math.min(9999, Number(nextCount) || 0));
+  let updated = null;
+  state.closet = (state.closet || []).map((o) => {
+    if (o.id !== outfitId) return o;
+    updated = {
+      ...o,
+      wearCount: safeCount,
+      lastWornAtMs: safeCount === 0 ? null : o.lastWornAtMs || Date.now()
+    };
+    return updated;
+  });
+  if (!updated) return;
+  saveClosetToStorage(state.closet);
+  renderCloset();
+  if (state.activeDetailOutfitId === outfitId) {
+    renderWearTrackerInDetail(updated);
+  }
+}
+
 function renderInventory() {
   const items = state.inventory || [];
   const inStockItems = items.filter((i) => i.inStock !== false);
   const exactInStockCount = inStockItems.filter((i) => matchesItemSavedSizes(i, state.profile)).length;
   const wishlistCount = items.filter((i) => Boolean(i.wishlist)).length;
+  const alterationsCount = items.filter(
+    (i) => (i.alterationStatus && i.alterationStatus !== "None") || Boolean(i.alterationNote)
+  ).length;
   const alertedIds = state.stockAlerts?.newItemIds || new Set();
 
   const statsPill = document.getElementById("inventory-stats-pill");
@@ -2888,7 +3078,9 @@ function renderInventory() {
   if (filterRow) {
     filterRow.replaceChildren(
       ...CATALOG.inventoryFilters.map((filter) => {
-        const label = filter === "Wishlist" && wishlistCount > 0 ? `Wishlist (${wishlistCount})` : filter;
+        let label = filter;
+        if (filter === "Wishlist" && wishlistCount > 0) label = `Wishlist (${wishlistCount})`;
+        if (filter === "Alterations" && alterationsCount > 0) label = `Alterations (${alterationsCount})`;
         const btn = el("button", `filter-chip ${state.inventoryFilter === filter ? "active" : ""}`, label);
         btn.type = "button";
         btn.addEventListener("click", () => {
@@ -2906,6 +3098,9 @@ function renderInventory() {
     }
     if (state.inventoryFilter === "Wishlist") {
       return Boolean(item.wishlist);
+    }
+    if (state.inventoryFilter === "Alterations") {
+      return (item.alterationStatus && item.alterationStatus !== "None") || Boolean(item.alterationNote);
     }
     if (state.inventoryFilter === "Ladies" || state.inventoryFilter === "Girls" || state.inventoryFilter === "Teens") {
       return (item.audience || "").toLowerCase() === state.inventoryFilter.toLowerCase();
@@ -2954,6 +3149,15 @@ function renderInventory() {
         )
       );
     }
+    if (item.alterationStatus && item.alterationStatus !== "None") {
+      const altClass =
+        item.alterationStatus === "Needed"
+          ? "alteration-pill-needed"
+          : item.alterationStatus === "At Tailor"
+            ? "alteration-pill-tailor"
+            : "alteration-pill-done";
+      badges.append(el("span", `pill ${altClass}`, `Tailor: ${item.alterationStatus}`));
+    }
     topRow.append(badges, el("span", "inventory-price", `$${Math.round(Number(item.priceUsd) || 0)}`));
     card.append(topRow);
 
@@ -2975,6 +3179,9 @@ function renderInventory() {
     }
     if (item.desiredSizeNote) {
       card.append(el("div", "inventory-desired-note", `Desired size: ${item.desiredSizeNote}`));
+    }
+    if (item.alterationNote) {
+      card.append(el("div", "inventory-alteration-note", `Alteration: ${item.alterationNote}`));
     }
 
     const footer = el("div", "inventory-card-footer");
@@ -3423,6 +3630,22 @@ function openPreferencesModal() {
   populateSelect("pref-abaya-length", CATALOG.abayaLengths, p.dressAbayaLength);
   populateSelect("pref-girls-size", CATALOG.girlsTeensSizes, p.girlsSize);
 
+  const m = p.measurements || DEFAULT_PROFILE.measurements;
+  document.getElementById("pref-meas-unit").value = m.unit === "cm" ? "cm" : "in";
+  document.getElementById("pref-meas-bust").value = m.bust || "";
+  document.getElementById("pref-meas-waist").value = m.waist || "";
+  document.getElementById("pref-meas-hips").value = m.hips || "";
+  document.getElementById("pref-meas-shoulder").value = m.shoulderWidth || "";
+  document.getElementById("pref-meas-sleeve").value = m.sleeveLength || "";
+  document.getElementById("pref-meas-hem").value = m.hollowToHem || "";
+  document.getElementById("pref-meas-inseam").value = m.inseam || "";
+  document.getElementById("pref-meas-notes").value = m.tailoringNotes || "";
+  const langSelect = document.getElementById("pref-language-select");
+  if (langSelect) {
+    populateLanguageSelect(langSelect);
+    langSelect.value = state.language || "en";
+  }
+
   state.draftColors = [...(p.favoriteColors || [])];
   state.draftTrends = [...(p.trendTags || [])];
   renderDraftPreferenceChips();
@@ -3535,7 +3758,48 @@ function openRichOutfitDetailModal(outfit, options = {}) {
     capBtn.textContent = inCapsule ? "\u2713 In Capsule" : "Add to Capsule";
   }
 
+  const wearBox = document.getElementById("detail-wear-tracker-box");
+  if (wearBox) {
+    wearBox.classList.toggle("hidden", !isSavedCloset);
+    if (isSavedCloset) {
+      renderWearTrackerInDetail(outfit, breakdown);
+    }
+  }
+
   document.getElementById("closet-detail-modal").classList.remove("hidden");
+}
+
+function renderWearTrackerInDetail(outfit, existingBreakdown) {
+  const wearBox = document.getElementById("detail-wear-tracker-box");
+  if (!wearBox || !outfit) return;
+  const breakdown = existingBreakdown || estimateOutfitPriceBreakdownJs(outfit, state.selectedSeason);
+  const count = Number(outfit.wearCount) || 0;
+  const cpw = formatCostPerWear(breakdown.totalUsd, count);
+  const lastWorn = formatLastWornDate(outfit.lastWornAtMs);
+  const countLabel = count === 0 ? "Not worn yet" : count === 1 ? "Worn 1\u00D7" : `Worn ${count}\u00D7`;
+
+  const head = el("div", "detail-info-head");
+  head.append(el("strong", "small", "Wear & Cost-Per-Wear"));
+  if (cpw) {
+    head.append(el("span", "wear-pill", cpw));
+  }
+
+  const meta = el("p", "small muted", lastWorn ? `${countLabel} \u2022 Last worn ${lastWorn}` : countLabel);
+  const actions = el("div", "wear-tracker-actions");
+  const plusBtn = el("button", "btn btn-sm btn-primary", "+1 Wear");
+  plusBtn.type = "button";
+  plusBtn.addEventListener("click", () => logOutfitWear(outfit.id));
+  actions.append(plusBtn);
+  if (count > 0) {
+    const decBtn = el("button", "btn btn-sm btn-outline", "-1");
+    decBtn.type = "button";
+    decBtn.addEventListener("click", () => adjustOutfitWear(outfit.id, count - 1));
+    const resetBtn = el("button", "btn btn-sm btn-ghost", "Reset");
+    resetBtn.type = "button";
+    resetBtn.addEventListener("click", () => adjustOutfitWear(outfit.id, 0));
+    actions.append(decBtn, resetBtn);
+  }
+  wearBox.replaceChildren(head, meta, actions);
 }
 
 function closeClosetDetailModal() {
@@ -3588,6 +3852,9 @@ function openEditInventoryModal(itemId) {
   document.getElementById("edit-inv-desired-size-input").value = item.desiredSizeNote || "";
   document.getElementById("edit-inv-instock-input").checked = item.inStock !== false;
   document.getElementById("edit-inv-wishlist-input").checked = Boolean(item.wishlist);
+  document.getElementById("edit-inv-alteration-status").value =
+    CATALOG.alterationStatuses.includes(item.alterationStatus) ? item.alterationStatus : "None";
+  document.getElementById("edit-inv-alteration-note").value = item.alterationNote || "";
   document.getElementById("edit-inventory-modal").classList.remove("hidden");
 }
 
@@ -3725,10 +3992,301 @@ function hydrateSharedDeepLink() {
   banner.classList.remove("hidden");
 }
 
+/* Language Mode & RTL Support (5 languages matching Android res/values-*) */
+const LANG_STORAGE_KEY = "modest_tailor_lang_v1";
+const LANGUAGES = [
+  { tag: "en", nativeName: "English", englishName: "English", shortCode: "EN", rtl: false },
+  { tag: "ar", nativeName: "العربية", englishName: "Arabic", shortCode: "AR", rtl: true },
+  { tag: "fr", nativeName: "Français", englishName: "French", shortCode: "FR", rtl: false },
+  { tag: "tr", nativeName: "Türkçe", englishName: "Turkish", shortCode: "TR", rtl: false },
+  { tag: "ur", nativeName: "اردو", englishName: "Urdu", shortCode: "UR", rtl: true }
+];
+
+const I18N = {
+  en: {
+    navStudio: "Tailor Studio",
+    navInventory: "Boutique Stock",
+    navCloset: "My Closet",
+    navPlanner: "Planner",
+    navPrefs: "Charter & Sizes",
+    androidApp: "Android App",
+    studioEyebrow: "PERSONALIZED MODEST STYLING",
+    studioTitle: "Modest Tailor Studio",
+    closetEyebrow: "SAVED LOOKBOOK",
+    closetTitle: "My Closet",
+    closetSubtitle: "Bookmarked modest ensembles, personal styling notes, and instant shareable look cards.",
+    inventoryEyebrow: "LOCAL BOUTIQUE STOCK",
+    inventoryTitle: "Boutique Inventory",
+    inventorySubtitle: "Browse local pieces, add new boutique arrivals, or restock items to check exact-size fit alerts.",
+    plannerEyebrow: "BUDGET & PACKING",
+    plannerTitle: "Wardrobe Planner",
+    plannerSubtitle: "Track estimated outfit costs, shopping checklists, and deduplicated travel capsule packing lists.",
+    plannerTabShopping: "Budget & Shopping",
+    plannerTabCapsule: "Travel Capsule",
+    prefModalTitle: "Personalize Your Atelier",
+    prefLanguageLabel: "App Language",
+    langModalEyebrow: "DISPLAY LANGUAGE",
+    langModalTitle: "Choose Language",
+    langModalSubtitle: "Switch the interface language immediately. Arabic and Urdu automatically mirror layouts right-to-left.",
+    langClose: "Close",
+    langChangedToast: "Language updated to English."
+  },
+  ar: {
+    navStudio: "استوديو المنسّقة",
+    navInventory: "مخزون المتاجر",
+    navCloset: "خزانتي",
+    navPlanner: "المخطط",
+    navPrefs: "الميثاق والمقاسات",
+    androidApp: "تطبيق أندرويد",
+    studioEyebrow: "تنسيق محتشم مخصص",
+    studioTitle: "استوديو الخياط المحتشم",
+    closetEyebrow: "دفتر الإطلالات المحفوظة",
+    closetTitle: "خزانتي",
+    closetSubtitle: "إطلالات محتشمة محفوظة مع ملاحظات التنسيق وبطاقات المشاركة الفورية.",
+    inventoryEyebrow: "مخزون المتاجر المحلية",
+    inventoryTitle: "مخزون البوتيك",
+    inventorySubtitle: "تصفحي القطع المحلية وأضيفي الوصول الجديد أو عدّلي التعديلات وتنبيهات المقاس.",
+    plannerEyebrow: "الميزانية والحقائب",
+    plannerTitle: "مخطط الخزانة",
+    plannerSubtitle: "تابعي التكلفة التقديرية وقوائم التسوق وكبسولة السفر.",
+    plannerTabShopping: "الميزانية والتسوق",
+    plannerTabCapsule: "كبسولة السفر",
+    prefModalTitle: "خصّصي أتيليه الأزياء",
+    prefLanguageLabel: "لغة التطبيق",
+    langModalEyebrow: "لغة العرض",
+    langModalTitle: "اختيار اللغة",
+    langModalSubtitle: "بدّلي لغة الواجهة فوراً. تدعم العربية والأردية اتجاه من اليمين لليسار تلقائياً.",
+    langClose: "إغلاق",
+    langChangedToast: "تم تغيير اللغة إلى العربية."
+  },
+  fr: {
+    navStudio: "Studio",
+    navInventory: "Stock",
+    navCloset: "Mon Dressing",
+    navPlanner: "Planificateur",
+    navPrefs: "Charte & Tailles",
+    androidApp: "App Android",
+    studioEyebrow: "STYLISME MODESTE SUR MESURE",
+    studioTitle: "Studio Modest Tailor",
+    closetEyebrow: "LOOKBOOK ENREGISTRÉ",
+    closetTitle: "Mon Dressing",
+    closetSubtitle: "Tenues modestes favorites, notes de style et cartes partageables instantanément.",
+    inventoryEyebrow: "STOCK BOUTIQUE LOCAL",
+    inventoryTitle: "Inventaire Boutique",
+    inventorySubtitle: "Parcourez les pièces locales, ajoutez des nouveautés et suivez vos retouches.",
+    plannerEyebrow: "BUDGET & VALISE",
+    plannerTitle: "Planificateur",
+    plannerSubtitle: "Suivez vos budgets, listes d'achats et capsules de voyage.",
+    plannerTabShopping: "Budget & Achats",
+    plannerTabCapsule: "Capsule Voyage",
+    prefModalTitle: "Personnaliser votre Atelier",
+    prefLanguageLabel: "Langue de l'application",
+    langModalEyebrow: "LANGUE D'AFFICHAGE",
+    langModalTitle: "Choisir la langue",
+    langModalSubtitle: "Changez la langue instantanément. L'arabe et l'ourdou basculent automatiquement en RTL.",
+    langClose: "Fermer",
+    langChangedToast: "Langue mise à jour en Français."
+  },
+  tr: {
+    navStudio: "Stüdyo",
+    navInventory: "Stok",
+    navCloset: "Dolabım",
+    navPlanner: "Planlayıcı",
+    navPrefs: "Kurallar & Beden",
+    androidApp: "Android Uygulama",
+    studioEyebrow: "ÖZEL TESETTÜR STİL",
+    studioTitle: "Modest Tailor Stüdyo",
+    closetEyebrow: "KAYITLI KOMBİNLER",
+    closetTitle: "Dolabım",
+    closetSubtitle: "Kaydedilmiş kombinler, kişisel stil notları ve paylaşılabilir kartlar.",
+    inventoryEyebrow: "YEREL BUTİK STOĞU",
+    inventoryTitle: "Butik Envanteri",
+    inventorySubtitle: "Yerel parçaları keşfedin, yeni ürünler ekleyin ve tadilatları takip edin.",
+    plannerEyebrow: "BÜTÇE & BAVUL",
+    plannerTitle: "Gardırop Planlayıcı",
+    plannerSubtitle: "Tahmini fiyatları, alışveriş listesini ve seyahat kapsüllerini yönetin.",
+    plannerTabShopping: "Bütçe & Alışveriş",
+    plannerTabCapsule: "Seyahat Kapsülü",
+    prefModalTitle: "Atölyenizi Kişiselleştirin",
+    prefLanguageLabel: "Uygulama Dili",
+    langModalEyebrow: "GÖRÜNTÜLEME DİLİ",
+    langModalTitle: "Dil Seçin",
+    langModalSubtitle: "Arayüz dilini anında değiştirin. Arapça ve Urduca otomatik olarak RTL olur.",
+    langClose: "Kapat",
+    langChangedToast: "Dil Türkçe olarak güncellendi."
+  },
+  ur: {
+    navStudio: "اسٹوڈیو",
+    navInventory: "اسٹاک",
+    navCloset: "میری الماری",
+    navPlanner: "پلانر",
+    navPrefs: "اصول اور سائز",
+    androidApp: "اینڈرائیڈ ایپ",
+    studioEyebrow: "مخصوص باحیا اسٹائلنگ",
+    studioTitle: "Modest Tailor اسٹوڈیو",
+    closetEyebrow: "محفوظ لک بک",
+    closetTitle: "میری الماری",
+    closetSubtitle: "محفوظ شدہ باحیا جوڑے، اسٹائل نوٹس اور فوری شیئر کارڈز۔",
+    inventoryEyebrow: "مقامی بوتیک اسٹاک",
+    inventoryTitle: "بوتیک انوینٹری",
+    inventorySubtitle: "مقامی ملبوسات دیکھیں، نئے جوڑے شامل کریں اور الٹریشن ٹریک کریں۔",
+    plannerEyebrow: "بجٹ اور پیکنگ",
+    plannerTitle: "الماری پلانر",
+    plannerSubtitle: "تخمینی قیمتیں، شاپنگ لسٹ اور سفری کیپسول سنبھالیں۔",
+    plannerTabShopping: "بجٹ اور خریداری",
+    plannerTabCapsule: "سفری کیپسول",
+    prefModalTitle: "اپنا اٹیلیئر ترتیب دیں",
+    prefLanguageLabel: "ایپ کی زبان",
+    langModalEyebrow: "زبان کا انتخاب",
+    langModalTitle: "زبان منتخب کریں",
+    langModalSubtitle: "انٹرفیس کی زبان فوراً بدلیں۔ عربی اور اردو خودکار طور پر دائیں سے بائیں (RTL) ہوتی ہیں۔",
+    langClose: "بند کریں",
+    langChangedToast: "زبان اردو میں تبدیل کر دی گئی۔"
+  }
+};
+
+function loadLanguage() {
+  try {
+    const saved = (localStorage.getItem(LANG_STORAGE_KEY) || "en").toLowerCase();
+    return LANGUAGES.some((l) => l.tag === saved) ? saved : "en";
+  } catch {
+    return "en";
+  }
+}
+
+function saveLanguage(tag) {
+  try {
+    localStorage.setItem(LANG_STORAGE_KEY, tag);
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function getLanguageMeta(tag) {
+  return LANGUAGES.find((l) => l.tag === tag) || LANGUAGES[0];
+}
+
+function t(key) {
+  const dict = I18N[state.language] || I18N.en;
+  return dict[key] || I18N.en[key] || key;
+}
+
+function populateLanguageSelect(selectEl) {
+  if (!selectEl) return;
+  selectEl.replaceChildren(
+    ...LANGUAGES.map((lang) => {
+      const opt = el("option", "", `${lang.nativeName} (${lang.englishName})`);
+      opt.value = lang.tag;
+      return opt;
+    })
+  );
+}
+
+function applyLanguage() {
+  const meta = getLanguageMeta(state.language);
+  document.documentElement.lang = meta.tag;
+  document.documentElement.dir = meta.rtl ? "rtl" : "ltr";
+
+  const setText = (id, text) => {
+    const node = document.getElementById(id);
+    if (node) node.textContent = text;
+  };
+  setText("language-switcher-code", meta.shortCode);
+  setText("nav-label-studio", t("navStudio"));
+  setText("nav-label-inventory", t("navInventory"));
+  setText("nav-label-closet", t("navCloset"));
+  setText("nav-label-planner", t("navPlanner"));
+  setText("nav-label-preferences", t("navPrefs"));
+  setText("topbar-android-link", t("androidApp"));
+  setText("studio-eyebrow", t("studioEyebrow"));
+  setText("studio-title", t("studioTitle"));
+  setText("closet-eyebrow", t("closetEyebrow"));
+  setText("closet-title", t("closetTitle"));
+  setText("closet-subtitle", t("closetSubtitle"));
+  setText("inventory-eyebrow", t("inventoryEyebrow"));
+  setText("inventory-title", t("inventoryTitle"));
+  setText("inventory-subtitle", t("inventorySubtitle"));
+  setText("planner-eyebrow", t("plannerEyebrow"));
+  setText("planner-title", t("plannerTitle"));
+  setText("planner-subtitle", t("plannerSubtitle"));
+  setText("planner-tab-shopping", t("plannerTabShopping"));
+  setText("planner-tab-capsule", t("plannerTabCapsule"));
+  setText("pref-modal-title", t("prefModalTitle"));
+  setText("pref-language-label", t("prefLanguageLabel"));
+  setText("language-modal-eyebrow", t("langModalEyebrow"));
+  setText("language-modal-title", t("langModalTitle"));
+  setText("language-modal-subtitle", t("langModalSubtitle"));
+  setText("cancel-language-btn", t("langClose"));
+
+  const langSelect = document.getElementById("pref-language-select");
+  if (langSelect) {
+    populateLanguageSelect(langSelect);
+    langSelect.value = meta.tag;
+  }
+}
+
+function renderLanguageOptions() {
+  const listEl = document.getElementById("language-options-list");
+  if (!listEl) return;
+  const activeTag = state.language || "en";
+  listEl.replaceChildren(
+    ...LANGUAGES.map((lang) => {
+      const btn = el("button", `lang-option-card${lang.tag === activeTag ? " active" : ""}`);
+      btn.type = "button";
+      btn.dataset.lang = lang.tag;
+
+      const metaDiv = el("div", "lang-option-meta");
+      const titleRow = el("div", "lang-option-title-row");
+      titleRow.appendChild(el("span", "", lang.nativeName));
+      if (lang.rtl) {
+        titleRow.appendChild(el("span", "lang-rtl-badge", "RTL"));
+      }
+      metaDiv.appendChild(titleRow);
+      metaDiv.appendChild(el("span", "muted small", `${lang.englishName} (${lang.shortCode})`));
+      btn.appendChild(metaDiv);
+
+      btn.appendChild(el("span", "lang-option-check", lang.tag === activeTag ? "\u2713" : ""));
+      btn.addEventListener("click", () => {
+        setAppLanguage(lang.tag, true);
+        closeLanguageModal();
+      });
+      return btn;
+    })
+  );
+}
+
+function setAppLanguage(tag, announce = false) {
+  const meta = getLanguageMeta(tag);
+  state.language = meta.tag;
+  saveLanguage(meta.tag);
+  applyLanguage();
+  renderLanguageOptions();
+  if (announce) {
+    showToast(t("langChangedToast"));
+  }
+}
+
+function openLanguageModal() {
+  renderLanguageOptions();
+  const modal = document.getElementById("language-modal");
+  if (modal) modal.classList.remove("hidden");
+}
+
+function closeLanguageModal() {
+  const modal = document.getElementById("language-modal");
+  if (modal) modal.classList.add("hidden");
+}
+
 /* Event Wiring */
 document.addEventListener("DOMContentLoaded", () => {
+  state.language = loadLanguage();
+  applyLanguage();
   renderAll();
   hydrateSharedDeepLink();
+
+  document.getElementById("language-switcher-btn").addEventListener("click", openLanguageModal);
+  document.getElementById("close-language-btn").addEventListener("click", closeLanguageModal);
+  document.getElementById("cancel-language-btn").addEventListener("click", closeLanguageModal);
 
   document.getElementById("nav-tab-studio").addEventListener("click", () => switchView("studio"));
   document.getElementById("nav-tab-inventory").addEventListener("click", () => switchView("inventory"));
@@ -3852,6 +4410,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const desiredSizeNote = document.getElementById("edit-inv-desired-size-input").value.trim().slice(0, 40);
     const inStock = Boolean(document.getElementById("edit-inv-instock-input").checked);
     const wishlist = Boolean(document.getElementById("edit-inv-wishlist-input").checked);
+    const rawAltStatus = document.getElementById("edit-inv-alteration-status").value;
+    const alterationStatus = CATALOG.alterationStatuses.includes(rawAltStatus) ? rawAltStatus : "None";
+    const alterationNote = document.getElementById("edit-inv-alteration-note").value.trim().slice(0, 180);
 
     state.inventory = (state.inventory || []).map((item) =>
       item.id === id
@@ -3864,7 +4425,9 @@ document.addEventListener("DOMContentLoaded", () => {
             sizeRange,
             desiredSizeNote,
             inStock,
-            wishlist
+            wishlist,
+            alterationStatus,
+            alterationNote
           }
         : item
     );
@@ -3947,6 +4510,12 @@ document.addEventListener("DOMContentLoaded", () => {
     showToast("Deleted look from Try-On Gallery.");
   });
 
+  document.getElementById("tryon-clear-filters-btn").addEventListener("click", () => {
+    state.tryOnModeFilter = "All";
+    state.tryOnAudienceFilter = "All";
+    renderTryOnGallery();
+  });
+
   document.getElementById("closet-back-studio-btn").addEventListener("click", () => switchView("studio"));
   document.getElementById("closet-empty-cta").addEventListener("click", () => switchView("studio"));
   document.getElementById("closet-search-input").addEventListener("input", (e) => {
@@ -3990,7 +4559,18 @@ document.addEventListener("DOMContentLoaded", () => {
       dressAbayaLength: document.getElementById("pref-abaya-length").value,
       girlsSize: document.getElementById("pref-girls-size").value,
       favoriteColors: state.draftColors.length > 0 ? [...state.draftColors] : ["Rosewood"],
-      trendTags: state.draftTrends.length > 0 ? [...state.draftTrends] : ["Quiet Luxury Linen"]
+      trendTags: state.draftTrends.length > 0 ? [...state.draftTrends] : ["Quiet Luxury Linen"],
+      measurements: {
+        unit: document.getElementById("pref-meas-unit").value === "cm" ? "cm" : "in",
+        bust: document.getElementById("pref-meas-bust").value.trim().slice(0, 16),
+        waist: document.getElementById("pref-meas-waist").value.trim().slice(0, 16),
+        hips: document.getElementById("pref-meas-hips").value.trim().slice(0, 16),
+        shoulderWidth: document.getElementById("pref-meas-shoulder").value.trim().slice(0, 16),
+        sleeveLength: document.getElementById("pref-meas-sleeve").value.trim().slice(0, 16),
+        hollowToHem: document.getElementById("pref-meas-hem").value.trim().slice(0, 16),
+        inseam: document.getElementById("pref-meas-inseam").value.trim().slice(0, 16),
+        tailoringNotes: document.getElementById("pref-meas-notes").value.trim().slice(0, 240)
+      }
     };
     saveProfileToStorage(state.profile);
     if (state.composerResult) {
@@ -4001,6 +4581,10 @@ document.addEventListener("DOMContentLoaded", () => {
         state.selectedSeason,
         state.customNote
       );
+    }
+    const nextLang = document.getElementById("pref-language-select")?.value;
+    if (nextLang && nextLang !== state.language) {
+      setAppLanguage(nextLang, false);
     }
     closePreferencesModal();
     renderAll();

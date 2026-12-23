@@ -109,6 +109,18 @@ class ModestStyleRepository(
             val safeBottomSize = profile.bottomSize.trim().ifBlank { "M" }.take(24)
             val safeLength = profile.dressAbayaLength.trim().ifBlank { "54" }.take(24)
             val safeGirlsSize = profile.girlsSize.trim().ifBlank { "Not Needed" }.take(24)
+            val m = profile.measurements
+            val sanitizedMeasurements = mapOf(
+                "unit" to if (m.unit.equals("cm", ignoreCase = true)) "cm" else "in",
+                "bust" to m.bust.trim().take(16),
+                "waist" to m.waist.trim().take(16),
+                "hips" to m.hips.trim().take(16),
+                "shoulderWidth" to m.shoulderWidth.trim().take(16),
+                "sleeveLength" to m.sleeveLength.trim().take(16),
+                "hollowToHem" to m.hollowToHem.trim().take(16),
+                "inseam" to m.inseam.trim().take(16),
+                "tailoringNotes" to m.tailoringNotes.trim().take(240)
+            )
 
             if (existingSnap.exists()) {
                 val existingCreatedAt = existingSnap.getTimestamp("createdAt")
@@ -128,6 +140,7 @@ class ModestStyleRepository(
                     "bottomSize" to safeBottomSize,
                     "dressAbayaLength" to safeLength,
                     "girlsSize" to safeGirlsSize,
+                    "measurements" to sanitizedMeasurements,
                     "createdAt" to (existingCreatedAt ?: FieldValue.serverTimestamp()),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
@@ -149,6 +162,7 @@ class ModestStyleRepository(
                     "bottomSize" to safeBottomSize,
                     "dressAbayaLength" to safeLength,
                     "girlsSize" to safeGirlsSize,
+                    "measurements" to sanitizedMeasurements,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
@@ -234,6 +248,8 @@ class ModestStyleRepository(
                 "inStock" to item.inStock,
                 "wishlist" to item.wishlist,
                 "desiredSizeNote" to item.desiredSizeNote.trim().take(40),
+                "alterationNote" to item.alterationNote.trim().take(180),
+                "alterationStatus" to if (item.alterationStatus in FashionCatalogConstants.ALTERATION_STATUS_OPTIONS) item.alterationStatus else "None",
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
@@ -312,6 +328,8 @@ class ModestStyleRepository(
                     "inStock" to item.inStock,
                     "wishlist" to item.wishlist,
                     "desiredSizeNote" to item.desiredSizeNote.trim().take(40),
+                    "alterationNote" to item.alterationNote.trim().take(180),
+                    "alterationStatus" to if (item.alterationStatus in FashionCatalogConstants.ALTERATION_STATUS_OPTIONS) item.alterationStatus else "None",
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()
@@ -360,6 +378,8 @@ class ModestStyleRepository(
                     "inStock" to true,
                     "wishlist" to false,
                     "desiredSizeNote" to "",
+                    "alterationNote" to "",
+                    "alterationStatus" to "None",
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
@@ -423,6 +443,7 @@ class ModestStyleRepository(
                 "matchedPieces" to outfit.matchedPieces.map { it.trim().take(160) }.filter { it.isNotEmpty() }.take(12),
                 "boutiqueSources" to outfit.boutiqueSources.map { it.trim().take(160) }.filter { it.isNotEmpty() }.take(12),
                 "favorite" to outfit.favorite,
+                "wearCount" to outfit.wearCount.coerceIn(0, 9999),
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
@@ -471,6 +492,33 @@ class ModestStyleRepository(
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, docRef.path)
+            throw e
+        }
+    }
+
+    suspend fun updateOutfitWear(
+        outfitId: String,
+        wearCount: Int,
+        stampLastWornNow: Boolean
+    ): Result<Unit> = runCatching {
+        val uid = requireUserId()
+        val docRef = db.collection("users").document(uid).collection("saved_outfits").document(outfitId)
+        try {
+            val safeCount = wearCount.coerceIn(0, 9999)
+            val updates = mutableMapOf<String, Any?>(
+                "wearCount" to safeCount,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            if (stampLastWornNow && safeCount > 0) {
+                updates["lastWornAt"] = FieldValue.serverTimestamp()
+            } else if (safeCount == 0) {
+                updates["lastWornAt"] = null
+            }
+            docRef.update(updates).await()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

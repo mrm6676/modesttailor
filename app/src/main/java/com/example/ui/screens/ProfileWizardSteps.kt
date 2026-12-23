@@ -712,6 +712,7 @@ internal fun WizardReviewStep(
     selectedTrends: Set<String>,
     selectedColors: Set<String>,
     savedConfirmationVisible: Boolean,
+    measurementsSummary: String = "",
     onJumpToStep: (Int) -> Unit,
     onNavigateToStylist: () -> Unit
 ) {
@@ -784,6 +785,9 @@ internal fun WizardReviewStep(
             ReviewKeyValueRow("Bottoms & Skirts", bottomSize)
             ReviewKeyValueRow("Abaya / Dress Length", "${dressAbayaLength}\"")
             ReviewKeyValueRow("Girls / Teens Size", girlsSize)
+            if (measurementsSummary.isNotBlank()) {
+                ReviewKeyValueRow("Measurements", measurementsSummary)
+            }
         }
 
         ReviewSectionCard(

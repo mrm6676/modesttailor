@@ -109,13 +109,11 @@ body {
   width: 40px;
   height: 40px;
   border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  flex-shrink: 0;
   background: var(--rosewood);
-  color: #fff;
-  display: grid;
-  place-items: center;
-  font-family: "Cormorant Garamond", Georgia, serif;
-  font-weight: 700;
-  font-size: 1.05rem;
+  box-shadow: 0 2px 6px rgba(86, 43, 56, 0.18);
 }
 
 .brand-text {
@@ -2284,6 +2282,63 @@ body {
   color: var(--sage);
 }
 
+.charter-measurements-line {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.tryon-gallery-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+.alteration-pill-needed {
+  background: var(--error-soft);
+  color: var(--error);
+}
+
+.alteration-pill-tailor {
+  background: rgba(222, 195, 149, 0.55);
+  color: #4f3a11;
+}
+
+.alteration-pill-done {
+  background: var(--sage-soft);
+  color: #092014;
+}
+
+.inventory-alteration-note {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--brass);
+}
+
+.wear-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--rosewood-soft);
+  color: var(--rosewood-deep);
+  font-size: 0.76rem;
+  font-weight: 700;
+  align-self: flex-start;
+}
+
+.wear-tracker-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.wear-tracker-actions .btn-primary {
+  flex: 1;
+}
+
 @media (max-width: 900px) {
   .daily-outfits-grid,
   .closet-grid,
@@ -2344,3 +2399,93 @@ body {
     transform: none;
   }
 }
+
+/* Language Mode Switcher & RTL Support */
+.topbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lang-switcher-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  font-weight: 700;
+}
+
+.lang-options-grid {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.lang-option-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--outline);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  text-align: start;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.lang-option-card:hover {
+  border-color: var(--rosewood);
+  background: var(--surface-alt);
+}
+
+.lang-option-card.active {
+  border: 1.5px solid var(--rosewood);
+  background: var(--rosewood-soft);
+}
+
+.lang-option-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lang-option-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.lang-rtl-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--brass-soft);
+  color: var(--brass);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.lang-option-check {
+  font-size: 1.05rem;
+  color: var(--rosewood);
+  font-weight: 700;
+}
+
+html[dir="rtl"] .scroll-nav-dock {
+  right: auto;
+  left: 18px;
+}
+
+html[dir="rtl"] .toast-banner {
+  left: auto;
+  right: 50%;
+  transform: translateX(50%);
+}
+
