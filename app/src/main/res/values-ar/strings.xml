@@ -295,4 +295,88 @@
     <string name="language_picker_subtitle">بدّلي لغة الواجهة فوراً. تدعم العربية والأردية اتجاه القراءة من اليمين لليسار تلقائياً.</string>
     <string name="language_rtl_badge">يمين لليسار</string>
     <string name="cd_change_language">تغيير لغة التطبيق</string>
+
+    <!-- Currency Mode -->
+    <string name="currency_setting_title">عملة العرض</string>
+    <string name="currency_change_cta">تغيير</string>
+    <string name="currency_picker_title">اختيار العملة</string>
+    <string name="currency_picker_subtitle">حوّلي أسعار البوتيك والميزانيات وتكلفة الارتداء المعروضة فوراً.</string>
+    <string name="currency_rate_note">تُستخدم أسعار صرف تقريبية مدمجة. تبقى السجلات المحفوظة بالدولار الأمريكي.</string>
+    <string name="cd_change_currency">تغيير عملة العرض</string>
+
+    <!-- Studio Promotional Banner -->
+    <string name="promo_restore_chip">عروض الموسم (%1$d)</string>
+    <string name="promo_add_offer_chip">إضافة عرض بوتيك</string>
+    <string name="promo_min_spend">الحد الأدنى %1$s</string>
+    <string name="promo_copy_cta">نسخ</string>
+    <string name="promo_code_copied">تم النسخ!</string>
+    <string name="promo_manager_title">عروض وأكواد البوتيك</string>
+    <string name="promo_manager_subtitle">فعّلي أو احذفي أو أضيفي أكواد الخصم الخاصة بك. تُحفظ العروض على هذا الجهاز.</string>
+    <string name="promo_add_section_title">إضافة كود خصم</string>
+    <string name="promo_field_title">عنوان العرض</string>
+    <string name="promo_field_code">كود الخصم</string>
+    <string name="promo_field_discount">الخصم</string>
+    <string name="promo_field_min_spend">الحد الأدنى (USD)</string>
+    <string name="promo_form_error">أدخلي عنوان العرض وكود الخصم.</string>
+    <string name="promo_add_cta">إضافة العرض</string>
+    <string name="promo_reset_defaults">استعادة العروض الافتراضية</string>
+    <string name="action_done">تم</string>
+    <string name="cd_promo_pause">إيقاف التبديل مؤقتاً</string>
+    <string name="cd_promo_resume">استئناف التبديل</string>
+    <string name="cd_promo_manage">إدارة أكواد الخصم</string>
+    <string name="cd_promo_dismiss">إخفاء شريط العروض</string>
+    <string name="cd_promo_copy_code">نسخ كود الخصم</string>
+    <string name="cd_promo_prev">العرض السابق</string>
+    <string name="cd_promo_next">العرض التالي</string>
+    <string name="promo_apply_in_planner_cta">تطبيق في المخطط</string>
+
+    <!-- Planner Promo Discounts & Sync -->
+    <string name="planner_budget_cap_label">سقف الميزانية: %1$s</string>
+    <string name="planner_budget_net_planned">الصافي المخطط</string>
+    <string name="planner_sync_synced">مُتزامن</string>
+    <string name="planner_sync_local">محلي</string>
+    <string name="planner_promo_title">أكواد الخصم والعروض</string>
+    <string name="planner_promo_placeholder">أدخلي الكود (مثال NOOR20)</string>
+    <string name="planner_promo_apply_cta">تطبيق</string>
+    <string name="planner_promo_subtotal">المجموع الأصلي</string>
+    <string name="planner_promo_savings_label">كود %1$s (%2$s)</string>
+    <string name="planner_promo_applied_msg">تم تطبيق %1$s — توفير %2$s على القطع المؤهلة.</string>
+    <string name="planner_promo_min_spend_hint">أضيفي %1$s أخرى من %2$s لتفعيل %3$s.</string>
+    <string name="planner_promo_boutique_hint">أضيفي قطعاً من %1$s لتفعيل %2$s.</string>
+    <string name="planner_promo_empty_list_hint">أضيفي قطعاً لقائمة التسوق لحساب خصم %1$s.</string>
+    <string name="planner_promo_inactive_hint">الكود %1$s متوقف حالياً في عروض الاستوديو.</string>
+    <string name="planner_promo_no_value_hint">الكود %1$s لا يحتوي على قيمة خصم رقمية.</string>
+    <string name="planner_promo_invalid_hint">الكود %1$s غير موجود في العروض النشطة.</string>
+    <string name="planner_promo_remove_cd">إزالة كود الخصم</string>
+    <string name="planner_owned_label">مملوك</string>
+    <string name="planner_trip_name_label">اسم الرحلة / الوجهة</string>
+    <string name="planner_trip_duration_label">مدة الرحلة</string>
+    <string name="planner_days_one">يوم %1$d</string>
+    <string name="planner_days_many">%1$d أيام</string>
+    <string name="cd_trip_days_inc">زيادة أيام الرحلة</string>
+    <string name="planner_selected_count">%1$d محددة</string>
+    <string name="planner_open_closet_cta">فتح خزانتي</string>
+    <string name="planner_packed_count">%1$d / %2$d مجهزة</string>
+    <string name="action_add">إضافة</string>
+    <string name="planner_dialog_budget_title">تحديد سقف ميزانية الخزانة</string>
+    <string name="planner_dialog_budget_label">الميزانية (USD)</string>
+    <string name="planner_dialog_add_item_title">إضافة قطعة لقائمة التسوق</string>
+    <string name="planner_dialog_price_label">السعر (USD)</string>
+    <string name="planner_dialog_size_label">المقاس</string>
+
+    <!-- Additional Inventory & Closet UI Labels -->
+    <string name="inventory_closet_piece">قطعة من الخزانة</string>
+    <string name="inventory_tailor_prefix">الخياطة: %1$s</string>
+    <string name="inventory_empty_rack">الرف فارغ</string>
+    <string name="closet_estimated_total">تقديري</string>
+
+    <!-- Inventory Color Palette Filter -->
+    <string name="inventory_color_palette_label">لوحة الألوان</string>
+    <string name="inventory_color_all_hues">جميع الألوان</string>
+    <string name="inventory_color_selected_count">%1$d محدد</string>
+    <string name="inventory_color_clear">مسح</string>
+    <string name="inventory_color_clear_all">مسح الفلاتر</string>
+    <string name="inventory_color_empty_title">لا توجد ألوان مطابقة</string>
+    <string name="inventory_color_empty_body">لا توجد قطع مطابقة لاختيار الألوان والفئة الحالية. جرّب مسح أحد الألوان لعرض المزيد.</string>
+    <string name="cd_inventory_color_chip">تصفية حسب %1$s، %2$d قطع مطابقة</string>
 </resources>

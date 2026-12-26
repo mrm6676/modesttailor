@@ -295,4 +295,88 @@
     <string name="language_picker_subtitle">Arayüz dilini anında değiştirin. Arapça ve Urduca otomatik olarak sağdan sola (RTL) döner.</string>
     <string name="language_rtl_badge">RTL</string>
     <string name="cd_change_language">Uygulama dilini değiştir</string>
+
+    <!-- Currency Mode -->
+    <string name="currency_setting_title">Para Birimi</string>
+    <string name="currency_change_cta">Değiştir</string>
+    <string name="currency_picker_title">Para Birimi Seçin</string>
+    <string name="currency_picker_subtitle">Görüntülenen butik fiyatlarını, bütçeleri ve giyim başı maliyeti anında dönüştürün.</string>
+    <string name="currency_rate_note">Yerleşik yaklaşık döviz kurları kullanılır. Kayıtlı veriler USD olarak saklanır.</string>
+    <string name="cd_change_currency">Para birimini değiştir</string>
+
+    <!-- Studio Promotional Banner -->
+    <string name="promo_restore_chip">Sezon Fırsatları (%1$d)</string>
+    <string name="promo_add_offer_chip">İndirim Kodu Ekle</string>
+    <string name="promo_min_spend">Min %1$s</string>
+    <string name="promo_copy_cta">Kopyala</string>
+    <string name="promo_code_copied">Kopyalandı!</string>
+    <string name="promo_manager_title">Butik Fırsatları ve Kodlar</string>
+    <string name="promo_manager_subtitle">Kendi sezonluk indirim kodlarınızı ekleyin, açıp kapatın veya silin. Fırsatlar bu cihazda saklanır.</string>
+    <string name="promo_add_section_title">İndirim Kodu Ekle</string>
+    <string name="promo_field_title">Kampanya Adı</string>
+    <string name="promo_field_code">İndirim Kodu</string>
+    <string name="promo_field_discount">İndirim</string>
+    <string name="promo_field_min_spend">Min Sepet (USD)</string>
+    <string name="promo_form_error">Kampanya adı ve indirim kodunu girin.</string>
+    <string name="promo_add_cta">Fırsat Ekle</string>
+    <string name="promo_reset_defaults">Varsayılanları Yükle</string>
+    <string name="action_done">Tamam</string>
+    <string name="cd_promo_pause">Dönüşü duraklat</string>
+    <string name="cd_promo_resume">Dönüşü sürdür</string>
+    <string name="cd_promo_manage">Kodları yönet</string>
+    <string name="cd_promo_dismiss">Kampanya şeridini gizle</string>
+    <string name="cd_promo_copy_code">İndirim kodunu kopyala</string>
+    <string name="cd_promo_prev">Önceki fırsat</string>
+    <string name="cd_promo_next">Sonraki fırsat</string>
+    <string name="promo_apply_in_planner_cta">Planlayıcıda Uygula</string>
+
+    <!-- Planner Promo Discounts & Sync -->
+    <string name="planner_budget_cap_label">Bütçe Limiti: %1$s</string>
+    <string name="planner_budget_net_planned">Net Planlanan</string>
+    <string name="planner_sync_synced">Senkronize</string>
+    <string name="planner_sync_local">Yerel</string>
+    <string name="planner_promo_title">Promosyon Kodu ve İndirimler</string>
+    <string name="planner_promo_placeholder">Kod girin (ör. NOOR20)</string>
+    <string name="planner_promo_apply_cta">Uygula</string>
+    <string name="planner_promo_subtotal">İlk Ara Toplam</string>
+    <string name="planner_promo_savings_label">Kod %1$s (%2$s)</string>
+    <string name="planner_promo_applied_msg">%1$s uygulandı — uygun ürünlerde %2$s tasarruf.</string>
+    <string name="planner_promo_min_spend_hint">%3$s için %2$s mağazasından %1$s daha ekleyin.</string>
+    <string name="planner_promo_boutique_hint">%2$s kodunu açmak için %1$s ürünleri ekleyin.</string>
+    <string name="planner_promo_empty_list_hint">%1$s tasarrufunu hesaplamak için ürün ekleyin.</string>
+    <string name="planner_promo_inactive_hint">%1$s kodu Stüdyo Tekliflerinde duraklatıldı.</string>
+    <string name="planner_promo_no_value_hint">%1$s kodunda sayısal indirim değeri yok.</string>
+    <string name="planner_promo_invalid_hint">%1$s kodu aktif tekliflerde bulunamadı.</string>
+    <string name="planner_promo_remove_cd">Promosyon kodunu kaldır</string>
+    <string name="planner_owned_label">Mevcut</string>
+    <string name="planner_trip_name_label">Seyahat / Hedef Adı</string>
+    <string name="planner_trip_duration_label">Seyahat Süresi</string>
+    <string name="planner_days_one">%1$d gün</string>
+    <string name="planner_days_many">%1$d gün</string>
+    <string name="cd_trip_days_inc">Gün sayısını artır</string>
+    <string name="planner_selected_count">%1$d seçili</string>
+    <string name="planner_open_closet_cta">Dolabımı Aç</string>
+    <string name="planner_packed_count">%1$d / %2$d hazır</string>
+    <string name="action_add">Ekle</string>
+    <string name="planner_dialog_budget_title">Gardırop Bütçe Limiti Belirle</string>
+    <string name="planner_dialog_budget_label">Bütçe (USD)</string>
+    <string name="planner_dialog_add_item_title">Alışveriş Ürünü Ekle</string>
+    <string name="planner_dialog_price_label">Fiyat (USD)</string>
+    <string name="planner_dialog_size_label">Beden</string>
+
+    <!-- Additional Inventory & Closet UI Labels -->
+    <string name="inventory_closet_piece">Dolap Parçası</string>
+    <string name="inventory_tailor_prefix">Terzi: %1$s</string>
+    <string name="inventory_empty_rack">Askı boş</string>
+    <string name="closet_estimated_total">Tahmini</string>
+
+    <!-- Inventory Color Palette Filter -->
+    <string name="inventory_color_palette_label">Renk Paleti</string>
+    <string name="inventory_color_all_hues">Tüm Renkler</string>
+    <string name="inventory_color_selected_count">%1$d seçili</string>
+    <string name="inventory_color_clear">Temizle</string>
+    <string name="inventory_color_clear_all">Filtreleri Temizle</string>
+    <string name="inventory_color_empty_title">Eşleşen Renk Yok</string>
+    <string name="inventory_color_empty_body">Seçtiğiniz renk paleti ve kategoriye uyan parça bulunamadı. Daha fazla ürün görmek için bir rengi kaldırın.</string>
+    <string name="cd_inventory_color_chip">%1$s rengine göre filtrele, %2$d eşleşen parça</string>
 </resources>

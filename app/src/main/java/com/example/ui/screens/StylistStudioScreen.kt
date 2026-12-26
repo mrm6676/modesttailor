@@ -14,6 +14,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -94,6 +95,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -108,13 +110,22 @@ import com.example.data.model.FeedbackVote
 import com.example.data.model.InventoryItem
 import com.example.data.model.StyleProfile
 import com.example.data.model.formattedSizeSummary
+import com.example.ui.components.CurrencyChipButton
+import com.example.ui.components.CurrencyPickerDialog
 import com.example.ui.components.LanguageChipButton
 import com.example.ui.components.LanguagePickerDialog
+import com.example.ui.components.PromoManagerDialog
 import com.example.ui.components.ScrollControlsDock
+import com.example.ui.components.StudioPromoBanner
 import com.example.ui.theme.EditorialScrimBottom
 import com.example.ui.theme.EditorialScrimTop
 import com.example.ui.theme.atelierSwatchColor
+import com.example.util.BoutiquePromoDefaults
+import com.example.util.BoutiquePromoState
+import com.example.util.BoutiquePromoStore
+import com.example.util.LocalAppCurrency
 import com.example.util.LocalAppLanguage
+import com.example.util.SharedPreferencesBoutiquePromoStore
 import com.example.ui.viewmodel.DailyEditUiState
 import com.example.ui.viewmodel.DataUiState
 import com.example.ui.viewmodel.StylistUiState
@@ -153,8 +164,32 @@ fun StylistStudioScreen(
     onTryOnOutfit: (AiCuratedOutfit) -> Unit = {},
     onNavigateToProfile: () -> Unit,
     onNavigateToInventory: () -> Unit = {},
-    onNavigateToCloset: () -> Unit = {}
+    onNavigateToCloset: () -> Unit = {},
+    promoStore: BoutiquePromoStore? = null,
+    externalPromoState: BoutiquePromoState? = null,
+    onUpdatePromoState: ((BoutiquePromoState) -> Unit)? = null,
+    onResetPromosToDefaults: (() -> Unit)? = null,
+    onApplyPromoInPlanner: ((String) -> Unit)? = null,
+    autoRotatePromos: Boolean = true
 ) {
+    val context = LocalContext.current
+    val resolvedPromoStore = remember(context, promoStore) {
+        promoStore ?: SharedPreferencesBoutiquePromoStore(context)
+    }
+    var localPromoState by remember(resolvedPromoStore) {
+        mutableStateOf(resolvedPromoStore.load())
+    }
+    val promoState = externalPromoState ?: localPromoState
+    fun updatePromoState(next: BoutiquePromoState) {
+        if (onUpdatePromoState != null) {
+            onUpdatePromoState(next)
+        } else {
+            localPromoState = next
+            resolvedPromoStore.save(next)
+        }
+    }
+    var showPromoManager by rememberSaveable { mutableStateOf(false) }
+
     var selectedOccasion by rememberSaveable {
         mutableStateOf(FashionCatalogConstants.OCCASION_OPTIONS.first())
     }
@@ -165,7 +200,9 @@ fun StylistStudioScreen(
     var lastSubmittedNote by rememberSaveable { mutableStateOf("") }
     var inspectedOutfitPair by remember { mutableStateOf<Pair<AiCuratedOutfit, Int>?>(null) }
     var showLanguagePicker by rememberSaveable { mutableStateOf(false) }
+    var showCurrencyPicker by rememberSaveable { mutableStateOf(false) }
     val appLanguageController = LocalAppLanguage.current
+    val appCurrencyController = LocalAppCurrency.current
 
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
@@ -181,8 +218,8 @@ fun StylistStudioScreen(
     }
 
     val showEmptyInventoryBanner = inventoryState is DataUiState.Success && inventory.isEmpty()
-    val dailyEditItemIndex = if (showEmptyInventoryBanner) 4 else 3
-    val composerItemIndex = if (showEmptyInventoryBanner) 6 else 5
+    val dailyEditItemIndex = if (showEmptyInventoryBanner) 5 else 4
+    val composerItemIndex = if (showEmptyInventoryBanner) 7 else 6
 
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize(),
@@ -199,6 +236,22 @@ fun StylistStudioScreen(
             contentPadding = PaddingValues(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 124.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
+            // 0. Dynamic Seasonal Promotional & Discount Code Banner
+            item(key = "studio_promo_banner") {
+                StudioPromoBanner(
+                    promoState = promoState,
+                    autoRotate = autoRotatePromos,
+                    onApplyPromoInPlanner = onApplyPromoInPlanner,
+                    onDismissBanner = {
+                        updatePromoState(promoState.copy(bannerDismissed = true))
+                    },
+                    onRestoreBanner = {
+                        updatePromoState(promoState.copy(bannerDismissed = false))
+                    },
+                    onOpenManager = { showPromoManager = true }
+                )
+            }
+
             // 1. Editorial Masthead & Live Atelier Pulse Strip
             item {
                 AtelierMastheadSection(
@@ -210,6 +263,7 @@ fun StylistStudioScreen(
                     isAuthenticated = isAuthenticated,
                     onSignInClick = onSignInClick,
                     onOpenLanguagePicker = { showLanguagePicker = true },
+                    onOpenCurrencyPicker = { showCurrencyPicker = true },
                     onAcknowledgeAlerts = onAcknowledgeSizeMatchAlerts,
                     onNavigateToInventory = onNavigateToInventory,
                     onNavigateToCloset = onNavigateToCloset
@@ -471,7 +525,7 @@ fun StylistStudioScreen(
                         AtelierPlanningHelper.estimateForCuratedOutfit(outfit, inventory, profile, selectedSeason)
                     }
                     val priceLabel = (if (priceBreakdown.hasEstimatedPrices) "~" else "") +
-                        AtelierPlanningHelper.formatUsd(priceBreakdown.totalUsd)
+                        AtelierPlanningHelper.formatUsd(priceBreakdown.totalUsd, appCurrencyController.currentCurrency)
                     CuratedOutfitCard(
                         index = index,
                         outfit = outfit,
@@ -528,6 +582,57 @@ fun StylistStudioScreen(
             onDismiss = { showLanguagePicker = false }
         )
     }
+
+    if (showCurrencyPicker) {
+        CurrencyPickerDialog(
+            currentCurrency = appCurrencyController.currentCurrency,
+            onSelectCurrency = appCurrencyController.onSelectCurrency,
+            onDismiss = { showCurrencyPicker = false }
+        )
+    }
+
+    if (showPromoManager) {
+        PromoManagerDialog(
+            promoState = promoState,
+            onAddPromo = { newPromo ->
+                updatePromoState(
+                    promoState.copy(
+                        promos = listOf(newPromo) + promoState.promos,
+                        bannerDismissed = false
+                    )
+                )
+            },
+            onTogglePromoActive = { promoId ->
+                updatePromoState(
+                    promoState.copy(
+                        promos = promoState.promos.map { p ->
+                            if (p.id == promoId) p.copy(active = !p.active) else p
+                        }
+                    )
+                )
+            },
+            onDeletePromo = { promoId ->
+                updatePromoState(
+                    promoState.copy(
+                        promos = promoState.promos.filterNot { it.id == promoId }
+                    )
+                )
+            },
+            onResetDefaults = {
+                if (onResetPromosToDefaults != null) {
+                    onResetPromosToDefaults()
+                } else {
+                    updatePromoState(
+                        BoutiquePromoState(
+                            promos = BoutiquePromoDefaults.SAMPLE_PROMOS,
+                            bannerDismissed = false
+                        )
+                    )
+                }
+            },
+            onDismiss = { showPromoManager = false }
+        )
+    }
 }
 
 @Composable
@@ -540,11 +645,13 @@ private fun AtelierMastheadSection(
     isAuthenticated: Boolean,
     onSignInClick: () -> Unit,
     onOpenLanguagePicker: () -> Unit = {},
+    onOpenCurrencyPicker: () -> Unit = {},
     onAcknowledgeAlerts: () -> Unit = {},
     onNavigateToInventory: () -> Unit,
     onNavigateToCloset: () -> Unit
 ) {
     val currentLanguage = LocalAppLanguage.current.currentLanguage
+    val currentCurrency = LocalAppCurrency.current.currentCurrency
     val firstName = profile?.displayName
         ?.trim()
         ?.split(" ")
@@ -558,11 +665,31 @@ private fun AtelierMastheadSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.atelier_masthead_eyebrow),
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.tertiary
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.atelier_masthead_eyebrow),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
+                    if (profile != null && profile.cityOrArea.isNotBlank()) {
+                        Icon(
+                            imageVector = Icons.Default.LocationOn,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = profile.cityOrArea,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
                 Text(
                     text = if (firstName != null) {
                         "Atelier for $firstName"
@@ -578,36 +705,8 @@ private fun AtelierMastheadSection(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                if (profile != null && profile.cityOrArea.isNotBlank()) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = CircleShape,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.LocationOn,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = profile.cityOrArea,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-
                 if (!isAuthenticated) {
                     Surface(
                         onClick = onSignInClick,
@@ -619,9 +718,9 @@ private fun AtelierMastheadSection(
                             .testTag("masthead_sign_in_button")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.AccountCircle,
@@ -637,6 +736,11 @@ private fun AtelierMastheadSection(
                         }
                     }
                 }
+
+                CurrencyChipButton(
+                    currentCurrency = currentCurrency,
+                    onClick = onOpenCurrencyPicker
+                )
 
                 LanguageChipButton(
                     currentLanguage = currentLanguage,
@@ -1302,41 +1406,68 @@ private fun EditorialCapsuleStartersSection(
 internal data class StudioCardHoverState(
     val interactionSource: MutableInteractionSource,
     val isHovered: Boolean,
+    val isPressed: Boolean,
     val scale: Float,
     val imageScale: Float,
-    val elevation: Dp
+    val elevation: Dp,
+    val liftOffsetY: Dp
 )
 
 @Composable
 internal fun rememberStudioCardHoverState(
     restElevation: Dp = 2.dp,
-    hoveredElevation: Dp = 10.dp,
-    hoveredScale: Float = 1.02f,
-    hoveredImageScale: Float = 1.045f
+    hoveredElevation: Dp = 12.dp,
+    hoveredScale: Float = 1.018f,
+    pressedScale: Float = 0.992f,
+    hoveredImageScale: Float = 1.05f,
+    hoveredLift: Dp = (-4).dp
 ): StudioCardHoverState {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scaleTarget = when {
+        isPressed -> pressedScale
+        isHovered -> hoveredScale
+        else -> 1f
+    }
+    val elevationTarget = when {
+        isPressed -> (restElevation + 1.dp)
+        isHovered -> hoveredElevation
+        else -> restElevation
+    }
+    val liftTarget = when {
+        isPressed -> (-1).dp
+        isHovered -> hoveredLift
+        else -> 0.dp
+    }
     val scale by animateFloatAsState(
-        targetValue = if (isHovered) hoveredScale else 1f,
-        animationSpec = spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMediumLow),
+        targetValue = scaleTarget,
+        animationSpec = spring(dampingRatio = 0.84f, stiffness = 280f),
         label = "studioCardHoverScale"
     )
     val imageScale by animateFloatAsState(
-        targetValue = if (isHovered) hoveredImageScale else 1f,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
+        targetValue = if (isHovered && !isPressed) hoveredImageScale else 1f,
+        animationSpec = spring(dampingRatio = 0.86f, stiffness = 220f),
         label = "studioCardImageHoverScale"
     )
     val elevation by animateDpAsState(
-        targetValue = if (isHovered) hoveredElevation else restElevation,
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
+        targetValue = elevationTarget,
+        animationSpec = spring(dampingRatio = 0.84f, stiffness = 280f),
         label = "studioCardHoverElevation"
+    )
+    val liftOffsetY by animateDpAsState(
+        targetValue = liftTarget,
+        animationSpec = spring(dampingRatio = 0.84f, stiffness = 280f),
+        label = "studioCardHoverLift"
     )
     return StudioCardHoverState(
         interactionSource = interactionSource,
         isHovered = isHovered,
+        isPressed = isPressed,
         scale = scale,
         imageScale = imageScale,
-        elevation = elevation
+        elevation = elevation,
+        liftOffsetY = liftOffsetY
     )
 }
 
@@ -1368,6 +1499,7 @@ private fun CapsulePhotoCard(
             .graphicsLayer {
                 scaleX = hoverState.scale
                 scaleY = hoverState.scale
+                translationY = hoverState.liftOffsetY.toPx()
             }
             .minimumInteractiveComponentSize()
     ) {
@@ -1592,7 +1724,10 @@ private fun CuratedOutfitCard(
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
             }
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = hoverState.elevation),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = hoverState.elevation,
+            hoveredElevation = hoverState.elevation
+        ),
         shape = MaterialTheme.shapes.extraLarge,
         modifier = Modifier
             .fillMaxWidth()
@@ -1600,6 +1735,7 @@ private fun CuratedOutfitCard(
             .graphicsLayer {
                 scaleX = hoverState.scale
                 scaleY = hoverState.scale
+                translationY = hoverState.liftOffsetY.toPx()
             }
             .testTag("curated_outfit_card_$index")
     ) {

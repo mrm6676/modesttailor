@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
@@ -47,9 +48,15 @@ import com.example.ui.viewmodel.StylistUiState
 import com.example.ui.viewmodel.TryOnRenderState
 import com.example.ui.viewmodel.VirtualTryOnSessionState
 import com.example.ui.viewmodel.VirtualTryOnViewModel
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import com.example.util.AppCurrency
+import com.example.util.AppCurrencyProvider
 import com.example.util.AppLanguage
 import com.example.util.AppLanguageProvider
 import com.example.util.AtelierPlannerState
+import com.example.util.BoutiquePromoDefaults
+import com.example.util.InMemoryAppCurrencyStore
 import com.example.util.InMemoryAppLanguageStore
 import com.example.util.AtelierPlanningHelper
 import com.example.util.ClosetAnalyticsHelper
@@ -62,6 +69,10 @@ import com.example.util.InMemoryPlannerStore
 import com.example.util.InMemoryStockAlertStore
 import com.example.util.OutfitDesignArtworkHelper
 import com.example.util.OutfitShareHelper
+import com.example.util.PlannerActions
+import com.example.util.PlannerStateController
+import com.example.util.PromoDiscountHelper
+import com.example.util.PromoStatusKind
 import com.example.util.SharedPreferencesPlannerStore
 import com.example.util.SharedPreferencesTryOnGalleryStore
 import com.example.util.ShoppingChecklistItem
@@ -1813,6 +1824,402 @@ class ExampleRobolectricTest {
     assertEquals(AppLanguage.FRENCH, store.load())
     assertEquals(androidx.compose.ui.unit.LayoutDirection.Ltr, observedDirection)
     assertEquals("Studio Modest Tailor", observedTitle)
+  }
+
+  @Test
+  fun `app currency conversion formatting and persistence work accurately`() {
+    assertEquals(com.example.util.AppCurrency.USD, com.example.util.AppCurrency.fromCode(null))
+    assertEquals(com.example.util.AppCurrency.EUR, com.example.util.AppCurrency.fromCode("eur"))
+    assertEquals(com.example.util.AppCurrency.SAR, com.example.util.AppCurrency.fromCode(" SAR "))
+    assertEquals(com.example.util.AppCurrency.USD, com.example.util.AppCurrency.fromCode("XYZ"))
+
+    assertEquals("$100", com.example.util.AppCurrency.USD.formatFromUsd(100.0))
+    assertEquals("€92", com.example.util.AppCurrency.EUR.formatFromUsd(100.0))
+    assertEquals("£79", com.example.util.AppCurrency.GBP.formatFromUsd(100.0))
+    assertEquals("AED 367", com.example.util.AppCurrency.AED.formatFromUsd(100.0))
+    assertEquals("PKR 27,800", com.example.util.AppCurrency.PKR.formatFromUsd(100.0))
+    assertEquals("-€9.20", com.example.util.AppCurrency.EUR.formatFromUsd(-10.0))
+    assertEquals("€9.20 / wear", formatCostPerWear(100.0, 10, com.example.util.AppCurrency.EUR))
+
+    val store = com.example.util.InMemoryAppCurrencyStore(com.example.util.AppCurrency.USD)
+    assertEquals(com.example.util.AppCurrency.USD, store.load())
+    store.save(com.example.util.AppCurrency.GBP)
+    assertEquals(com.example.util.AppCurrency.GBP, store.load())
+  }
+
+  @Test
+  fun `currency picker dialog switches planner budgets and persists selection immediately`() {
+    val store = com.example.util.InMemoryAppCurrencyStore(com.example.util.AppCurrency.USD)
+    var observedCurrency: com.example.util.AppCurrency? = null
+    val sampleState = AtelierPlannerState(
+      budgetCapUsd = 100.0,
+      shoppingList = listOf(
+        ShoppingChecklistItem(
+          id = "curr_s_1",
+          name = "Satin Abaya",
+          boutiqueName = "Atelier Noor",
+          priceUsd = 100.0
+        )
+      )
+    )
+
+    composeTestRule.setContent {
+      com.example.util.AppCurrencyProvider(store = store) {
+        observedCurrency = com.example.util.LocalAppCurrency.current.currentCurrency
+        ModestTailorTheme {
+          PlannerScreen(
+            plannerState = sampleState,
+            savedOutfits = emptyList(),
+            plannerActions = com.example.util.PlannerActions()
+          )
+        }
+      }
+    }
+
+    assertEquals(com.example.util.AppCurrency.USD, observedCurrency)
+    composeTestRule.onNodeWithText("Budget Cap: $100").assertIsDisplayed()
+
+    composeTestRule.onNodeWithTag("currency_mode_button").performClick()
+    composeTestRule.onNodeWithTag("currency_picker_dialog").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("currency_option_eur").performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+
+    assertEquals(com.example.util.AppCurrency.EUR, store.load())
+    assertEquals(com.example.util.AppCurrency.EUR, observedCurrency)
+    composeTestRule.onNodeWithText("Budget Cap: €92").assertIsDisplayed()
+
+    composeTestRule.onNodeWithTag("currency_mode_button").performClick()
+    composeTestRule.onNodeWithTag("currency_option_sar").performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+
+    assertEquals(com.example.util.AppCurrency.SAR, store.load())
+    assertEquals(com.example.util.AppCurrency.SAR, observedCurrency)
+    composeTestRule.onNodeWithText("Budget Cap: SAR 375").assertIsDisplayed()
+  }
+
+  @Test
+  fun `boutique promo store encodes and decodes offers round trip`() {
+    val custom = com.example.util.BoutiquePromoDefaults.createCustomPromo(
+      title = "Eid Silk Capsule",
+      boutiqueName = "Atelier Noor",
+      code = "eid 25",
+      discountLabel = "25% off",
+      minSpendUsd = 140.0,
+      tone = com.example.util.PromoTone.BRASS
+    )
+    assertEquals("EID25", custom.code)
+    assertEquals("25% OFF", custom.discountLabel)
+
+    val original = com.example.util.BoutiquePromoState(
+      promos = listOf(custom),
+      bannerDismissed = true
+    )
+    val encoded = com.example.util.SharedPreferencesBoutiquePromoStore.encodeState(original)
+    val decoded = com.example.util.SharedPreferencesBoutiquePromoStore.decodeState(encoded)
+    assertTrue(decoded.bannerDismissed)
+    assertEquals(1, decoded.promos.size)
+    assertEquals("EID25", decoded.promos.first().code)
+    assertEquals(140.0, decoded.promos.first().minSpendUsd, 0.01)
+    assertEquals(com.example.util.PromoTone.BRASS, decoded.promos.first().tone)
+  }
+
+  @Test
+  fun `studio promo banner rotates offers dismisses restores and converts min spend currency`() {
+    val promoStore = com.example.util.InMemoryBoutiquePromoStore()
+    val currencyStore = com.example.util.InMemoryAppCurrencyStore(com.example.util.AppCurrency.USD)
+
+    composeTestRule.setContent {
+      com.example.util.AppCurrencyProvider(store = currencyStore) {
+        ModestTailorTheme {
+          StylistStudioScreen(
+            profileState = DataUiState.Success(StyleProfile(userId = "guest")),
+            inventoryState = DataUiState.Success(emptyList()),
+            stylistState = StylistUiState.Idle,
+            savedLookTitles = emptySet(),
+            onGenerateOutfits = { _, _, _ -> },
+            onSaveOutfit = {},
+            onSeedStarterInventory = {},
+            onNavigateToProfile = {},
+            promoStore = promoStore,
+            autoRotatePromos = false
+          )
+        }
+      }
+    }
+
+    composeTestRule.onNodeWithTag("studio_promo_banner").assertIsDisplayed()
+    composeTestRule.onNodeWithText("NOOR20").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Atelier Noor • Min $120 • Seasonal offer").assertIsDisplayed()
+
+    // Rotate next
+    composeTestRule.onNodeWithTag("promo_banner_next_button").performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("OLIVE15").assertIsDisplayed()
+
+    // Switch currency -> banner min-spend updates live
+    composeTestRule.onNodeWithTag("currency_mode_button").performClick()
+    composeTestRule.onNodeWithTag("currency_option_eur").performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("Olive & Loom Boutique • Min €78.20 • Limited run").assertIsDisplayed()
+
+    // Copy code button feedback
+    composeTestRule.onNodeWithTag("promo_copy_code_button").performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("Copied!").assertIsDisplayed()
+
+    // Dismiss & restore
+    composeTestRule.onNodeWithTag("promo_banner_dismiss_button").performClick()
+    composeTestRule.waitForIdle()
+    assertTrue(promoStore.load().bannerDismissed)
+    composeTestRule.onNodeWithTag("promo_banner_restore_button").assertIsDisplayed()
+
+    composeTestRule.onNodeWithTag("promo_banner_restore_button").performClick()
+    composeTestRule.waitForIdle()
+    assertFalse(promoStore.load().bannerDismissed)
+    composeTestRule.onNodeWithTag("studio_promo_banner").assertIsDisplayed()
+  }
+
+  @Test
+  fun `promo discount helper computes percent flat boutique scoped and min spend results`() {
+    val promos = BoutiquePromoDefaults.SAMPLE_PROMOS + BoutiquePromoDefaults.createCustomPromo(
+      title = "Flat Storewide Credit",
+      boutiqueName = "All Boutiques",
+      code = "SAVE25",
+      discountLabel = "$25 OFF",
+      minSpendUsd = 50.0
+    )
+    val noorItems = listOf(
+      ShoppingChecklistItem(id = "s1", name = "Winter Abaya", boutiqueName = "Atelier Noor", priceUsd = 150.0),
+      ShoppingChecklistItem(id = "s2", name = "Modal Slip", boutiqueName = "Olive & Loom Boutique", priceUsd = 50.0)
+    )
+
+    // Boutique-scoped 20% off Atelier Noor only ($150 * 0.20 = $30 -> net $170)
+    val noorEval = com.example.util.PromoDiscountHelper.evaluate("noor20", promos, noorItems)
+    assertTrue(noorEval.isEligible)
+    assertEquals(com.example.util.PromoStatusKind.APPLIED, noorEval.statusKind)
+    assertEquals(150.0, noorEval.eligibleSubtotalUsd, 0.001)
+    assertEquals(30.0, noorEval.discountUsd, 0.001)
+    assertEquals(170.0, noorEval.netTotalUsd, 0.001)
+
+    // Min spend shortfall on Olive & Loom ($50 < $85 -> shortfall $35)
+    val oliveEval = com.example.util.PromoDiscountHelper.evaluate("OLIVE15", promos, noorItems)
+    assertFalse(oliveEval.isEligible)
+    assertEquals(com.example.util.PromoStatusKind.MIN_SPEND_NOT_MET, oliveEval.statusKind)
+    assertEquals(35.0, oliveEval.minSpendShortfallUsd, 0.001)
+
+    // No boutique match for Cedar
+    val cedarEval = com.example.util.PromoDiscountHelper.evaluate("CEDAR10", promos, noorItems)
+    assertFalse(cedarEval.isEligible)
+    assertEquals(com.example.util.PromoStatusKind.BOUTIQUE_NO_MATCH, cedarEval.statusKind)
+
+    // Flat storewide credit
+    val flatEval = com.example.util.PromoDiscountHelper.evaluate("SAVE25", promos, noorItems)
+    assertTrue(flatEval.isEligible)
+    assertEquals(25.0, flatEval.discountUsd, 0.001)
+    assertEquals(175.0, flatEval.netTotalUsd, 0.001)
+
+    // Unknown code
+    val badEval = com.example.util.PromoDiscountHelper.evaluate("UNKNOWN99", promos, noorItems)
+    assertFalse(badEval.isEligible)
+    assertEquals(com.example.util.PromoStatusKind.INVALID_CODE, badEval.statusKind)
+  }
+
+  @Test
+  fun `planner state controller applies clears and round trips promo code with cloud callback`() {
+    val store = InMemoryPlannerStore()
+    val cloudSnapshots = mutableListOf<AtelierPlannerState>()
+    val messages = mutableListOf<String>()
+    val controller = PlannerStateController(
+      store = store,
+      onStatusMessage = { messages += it },
+      onStateChanged = { cloudSnapshots += it }
+    )
+
+    controller.addCustomShoppingItem("Nidha Abaya", "Atelier Noor", 150.0)
+    controller.applyPromoCode("  noor20 ")
+    assertEquals("NOOR20", controller.state.value.appliedPromoCode)
+    assertEquals("NOOR20", store.load().appliedPromoCode)
+    assertEquals("NOOR20", cloudSnapshots.last().appliedPromoCode)
+
+    val encoded = SharedPreferencesPlannerStore.encodeState(controller.state.value)
+    val decoded = SharedPreferencesPlannerStore.decodeState(encoded)
+    assertEquals("NOOR20", decoded.appliedPromoCode)
+    assertEquals(1, decoded.shoppingList.size)
+
+    controller.clearPromoCode()
+    assertEquals("", controller.state.value.appliedPromoCode)
+    assertEquals("", store.load().appliedPromoCode)
+  }
+
+  @Test
+  fun `planner screen applies studio promo code displays savings breakdown and clears it`() {
+    val initialPlanner = AtelierPlannerState(
+      budgetCapUsd = 200.0,
+      shoppingList = listOf(
+        ShoppingChecklistItem(
+          id = "p_noor_1",
+          name = "Espresso Trench Abaya",
+          boutiqueName = "Atelier Noor",
+          priceUsd = 150.0
+        )
+      )
+    )
+    val store = InMemoryPlannerStore(initialPlanner)
+    val controller = PlannerStateController(store = store, onStatusMessage = {})
+
+    composeTestRule.setContent {
+      AppLanguageProvider(store = InMemoryAppLanguageStore(AppLanguage.ENGLISH)) {
+        AppCurrencyProvider(store = InMemoryAppCurrencyStore(AppCurrency.USD)) {
+          ModestTailorTheme {
+            val plannerState by controller.state.collectAsState()
+            PlannerScreen(
+              plannerState = plannerState,
+              savedOutfits = emptyList(),
+              plannerActions = PlannerActions(
+                onApplyPromoCode = controller::applyPromoCode,
+                onClearPromoCode = controller::clearPromoCode
+              ),
+              availablePromos = BoutiquePromoDefaults.SAMPLE_PROMOS,
+              isAuthenticated = true,
+              isSyncedToCloud = true
+            )
+          }
+        }
+      }
+    }
+
+    composeTestRule.onNodeWithTag("planner_sync_badge", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithTag("planner_lazy_list").performScrollToIndex(3)
+    composeTestRule.onNodeWithTag("planner_promo_chip_NOOR20").performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+    assertEquals("NOOR20", controller.state.value.appliedPromoCode)
+
+    composeTestRule.onNodeWithTag("planner_lazy_list").performScrollToIndex(2)
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("planner_discount_breakdown").assertIsDisplayed()
+    composeTestRule.onNodeWithText("-$30").assertIsDisplayed()
+    composeTestRule.onNodeWithText("$120").assertIsDisplayed() // Net planned
+    composeTestRule.onNodeWithText("$80").assertIsDisplayed()  // Remaining budget ($200 - $120)
+
+    composeTestRule.onNodeWithTag("planner_lazy_list").performScrollToIndex(3)
+    composeTestRule.onNodeWithTag("planner_promo_remove_button").performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+    assertEquals("", controller.state.value.appliedPromoCode)
+    composeTestRule.onNodeWithTag("planner_lazy_list").performScrollToIndex(2)
+    composeTestRule.onNodeWithTag("planner_discount_breakdown").assertDoesNotExist()
+  }
+
+  @Test
+  fun `color palette filter helper matches canonical aliases and discovers custom hues`() {
+    assertTrue(ClosetAnalyticsHelper.matchesColorFilter("Rosewood", "Rosewood"))
+    assertTrue(ClosetAnalyticsHelper.matchesColorFilter("Deep Olive Linen", "Sage Olive"))
+    assertTrue(ClosetAnalyticsHelper.matchesColorFilter("Cream Silk", "Silk Ivory"))
+    assertFalse(ClosetAnalyticsHelper.matchesColorFilter("Espresso", "Rosewood"))
+    assertTrue(ClosetAnalyticsHelper.matchesAnyColor("Espresso", emptyList()))
+    assertTrue(ClosetAnalyticsHelper.matchesAnyColor("Espresso", listOf("Rosewood", "Espresso")))
+    assertFalse(ClosetAnalyticsHelper.matchesAnyColor("Espresso", listOf("Rosewood", "Sage Olive")))
+
+    val items = listOf(
+      InventoryItem(id = "c1", name = "Rose Abaya", color = "Rosewood"),
+      InventoryItem(id = "c2", name = "Emerald Kaftan", color = "Emerald Green"),
+      InventoryItem(id = "c3", name = "Olive Trench", color = "Olive")
+    )
+    val options = ClosetAnalyticsHelper.buildInventoryColorOptions(items)
+    assertTrue(options.contains("Rosewood"))
+    assertTrue(options.contains("Emerald Green"))
+    // "Olive" maps to canonical "Sage Olive" and should not duplicate
+    assertFalse(options.contains("Olive"))
+  }
+
+  @Test
+  fun `inventory screen color palette filter bar filters garments multi selects and clears`() {
+    val sampleItems = listOf(
+      InventoryItem(
+        id = "col_1",
+        name = "Rosewood Trench Abaya",
+        audience = "Ladies",
+        category = "Outerwear",
+        sizeRange = "M",
+        color = "Rosewood",
+        priceUsd = 140.0,
+        boutiqueName = "Atelier Noor",
+        inStock = true
+      ),
+      InventoryItem(
+        id = "col_2",
+        name = "Sage Knit Co-ord",
+        audience = "Ladies",
+        category = "Co-ord Set",
+        sizeRange = "M",
+        color = "Sage Olive",
+        priceUsd = 98.0,
+        boutiqueName = "Olive & Loom",
+        inStock = true
+      ),
+      InventoryItem(
+        id = "col_3",
+        name = "Ivory Silk Maxi",
+        audience = "Ladies",
+        category = "Dress",
+        sizeRange = "M",
+        color = "Silk Ivory",
+        priceUsd = 165.0,
+        boutiqueName = "Dar Al-Harir",
+        inStock = true
+      )
+    )
+
+    composeTestRule.setContent {
+      AppLanguageProvider(store = InMemoryAppLanguageStore(AppLanguage.ENGLISH)) {
+        AppCurrencyProvider(store = InMemoryAppCurrencyStore(AppCurrency.USD)) {
+          ModestTailorTheme {
+            BoutiqueInventoryScreen(
+              inventoryState = DataUiState.Success(sampleItems),
+              garmentScanState = GarmentScanUiState.Idle,
+              defaultDistrict = "Midtown",
+              onAddItem = {},
+              onToggleStock = { _, _ -> },
+              onDeleteItem = {},
+              onSeedStarterInventory = {},
+              onAnalyzeGarmentBitmap = {},
+              onClearGarmentScan = {}
+            )
+          }
+        }
+      }
+    }
+
+    composeTestRule.onNodeWithTag("inventory_lazy_list").performScrollToIndex(2)
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("inventory_color_filter_bar").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("inventory_color_swatch_row").performScrollToKey("rosewood")
+    composeTestRule.onNodeWithTag("inventory_color_chip_rosewood").performClick()
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag("inventory_lazy_list").performScrollToKey("col_1")
+    composeTestRule.onNodeWithTag("inventory_item_card_col_1").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("inventory_item_card_col_2").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("inventory_item_card_col_3").assertDoesNotExist()
+
+    // Select a hue with zero matches on its own, combined with Rosewood -> still shows Rosewood
+    composeTestRule.onNodeWithTag("inventory_lazy_list").performScrollToIndex(2)
+    composeTestRule.onNodeWithTag("inventory_color_swatch_row").performScrollToKey("espresso")
+    composeTestRule.onNodeWithTag("inventory_color_chip_espresso").performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("inventory_lazy_list").performScrollToKey("col_1")
+    composeTestRule.onNodeWithTag("inventory_item_card_col_1").assertIsDisplayed()
+
+    // Deselect Rosewood so only Espresso (0 matches) remains -> shows filtered empty state with Clear Filters
+    composeTestRule.onNodeWithTag("inventory_lazy_list").performScrollToIndex(2)
+    composeTestRule.onNodeWithTag("inventory_color_swatch_row").performScrollToKey("rosewood")
+    composeTestRule.onNodeWithTag("inventory_color_chip_rosewood").performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("inventory_lazy_list").performScrollToIndex(3)
+    composeTestRule.onNodeWithTag("inventory_clear_all_filters_button").performScrollTo().assertIsDisplayed().performClick()
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag("inventory_lazy_list").performScrollToKey("col_1")
+    composeTestRule.onNodeWithTag("inventory_item_card_col_1").assertIsDisplayed()
   }
 }
 

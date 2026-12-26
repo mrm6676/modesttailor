@@ -295,4 +295,88 @@
     <string name="language_picker_subtitle">انٹرفیس کی زبان فوراً بدلیں۔ عربی اور اردو خودکار طور پر دائیں سے بائیں (RTL) ہو جاتی ہیں۔</string>
     <string name="language_rtl_badge">RTL</string>
     <string name="cd_change_language">ایپ کی زبان بدلیں</string>
+
+    <!-- Currency Mode -->
+    <string name="currency_setting_title">کرنسی</string>
+    <string name="currency_change_cta">تبدیل کریں</string>
+    <string name="currency_picker_title">کرنسی منتخب کریں</string>
+    <string name="currency_picker_subtitle">دکھائی جانے والی قیمتیں، بجٹ اور فی پہناو لاگت فوراً تبدیل کریں۔</string>
+    <string name="currency_rate_note">تقریباً درست بلٹ ان شرح تبادلہ استعمال کی جاتی ہے۔ محفوظ ڈیٹا USD میں رہتا ہے۔</string>
+    <string name="cd_change_currency">کرنسی تبدیل کریں</string>
+
+    <!-- Studio Promotional Banner -->
+    <string name="promo_restore_chip">موسمی آفرز (%1$d)</string>
+    <string name="promo_add_offer_chip">بوتیک کوڈ شامل کریں</string>
+    <string name="promo_min_spend">کم از کم %1$s</string>
+    <string name="promo_copy_cta">کاپی</string>
+    <string name="promo_code_copied">کاپی ہو گیا!</string>
+    <string name="promo_manager_title">بوتیک آفرز اور کوڈز</string>
+    <string name="promo_manager_subtitle">اپنے ڈسکاؤنٹ کوڈز شامل کریں، بند یا فعال کریں۔ یہ آفرز اس ڈیوائس پر محفوظ ہوتی ہیں۔</string>
+    <string name="promo_add_section_title">نیا پرومو کوڈ</string>
+    <string name="promo_field_title">سیل کا عنوان</string>
+    <string name="promo_field_code">پرومو کوڈ</string>
+    <string name="promo_field_discount">رعایت</string>
+    <string name="promo_field_min_spend">کم از کم خرید (USD)</string>
+    <string name="promo_form_error">سیل کا عنوان اور کوڈ دونوں درج کریں۔</string>
+    <string name="promo_add_cta">آفر شامل کریں</string>
+    <string name="promo_reset_defaults">ڈیفالٹ آفرز بحال کریں</string>
+    <string name="action_done">مکمل</string>
+    <string name="cd_promo_pause">سلائیڈ روکیں</string>
+    <string name="cd_promo_resume">سلائیڈ چلائیں</string>
+    <string name="cd_promo_manage">کوڈز منظم کریں</string>
+    <string name="cd_promo_dismiss">بینر چھپائیں</string>
+    <string name="cd_promo_copy_code">کوڈ کاپی کریں</string>
+    <string name="cd_promo_prev">پچھلی آفر</string>
+    <string name="cd_promo_next">اگلی آفر</string>
+    <string name="promo_apply_in_planner_cta">پلانر میں لگائیں</string>
+
+    <!-- Planner Promo Discounts & Sync -->
+    <string name="planner_budget_cap_label">بجٹ کی حد: %1$s</string>
+    <string name="planner_budget_net_planned">خالص منصوبہ بند</string>
+    <string name="planner_sync_synced">ہم آہنگ</string>
+    <string name="planner_sync_local">مقامی</string>
+    <string name="planner_promo_title">پرومو کوڈ اور رعایت</string>
+    <string name="planner_promo_placeholder">کوڈ درج کریں (مثلاً NOOR20)</string>
+    <string name="planner_promo_apply_cta">لاگو کریں</string>
+    <string name="planner_promo_subtotal">اصل مجموعہ</string>
+    <string name="planner_promo_savings_label">کوڈ %1$s (%2$s)</string>
+    <string name="planner_promo_applied_msg">کوڈ %1$s لاگو — اہل آئٹمز پر %2$s بچت۔</string>
+    <string name="planner_promo_min_spend_hint">%3$s کے لیے %2$s سے مزید %1$s شامل کریں۔</string>
+    <string name="planner_promo_boutique_hint">%2$s کے لیے %1$s کے آئٹمز شامل کریں۔</string>
+    <string name="planner_promo_empty_list_hint">%1$s کی رعایت جاننے کے لیے آئٹمز شامل کریں۔</string>
+    <string name="planner_promo_inactive_hint">کوڈ %1$s اس وقت روکا ہوا ہے۔</string>
+    <string name="planner_promo_no_value_hint">کوڈ %1$s میں عددی رعایت نہیں ہے۔</string>
+    <string name="planner_promo_invalid_hint">کوڈ %1$s فعال آفرز میں نہیں ملا۔</string>
+    <string name="planner_promo_remove_cd">پرومو کوڈ ہٹائیں</string>
+    <string name="planner_owned_label">موجود</string>
+    <string name="planner_trip_name_label">سفر / منزل کا نام</string>
+    <string name="planner_trip_duration_label">سفر کا دورانیہ</string>
+    <string name="planner_days_one">%1$d دن</string>
+    <string name="planner_days_many">%1$d دن</string>
+    <string name="cd_trip_days_inc">دن بڑھائیں</string>
+    <string name="planner_selected_count">%1$d منتخب</string>
+    <string name="planner_open_closet_cta">میری الماری کھولیں</string>
+    <string name="planner_packed_count">%1$d / %2$d پیک</string>
+    <string name="action_add">شامل کریں</string>
+    <string name="planner_dialog_budget_title">الماری بجٹ کی حد مقرر کریں</string>
+    <string name="planner_dialog_budget_label">بجٹ (USD)</string>
+    <string name="planner_dialog_add_item_title">خریداری آئٹم شامل کریں</string>
+    <string name="planner_dialog_price_label">قیمت (USD)</string>
+    <string name="planner_dialog_size_label">سائز</string>
+
+    <!-- Additional Inventory & Closet UI Labels -->
+    <string name="inventory_closet_piece">الماری کا حصہ</string>
+    <string name="inventory_tailor_prefix">درزی: %1$s</string>
+    <string name="inventory_empty_rack">ریک خالی ہے</string>
+    <string name="closet_estimated_total">اندازاً</string>
+
+    <!-- Inventory Color Palette Filter -->
+    <string name="inventory_color_palette_label">رنگوں کا پیلیٹ</string>
+    <string name="inventory_color_all_hues">تمام رنگ</string>
+    <string name="inventory_color_selected_count">%1$d منتخب</string>
+    <string name="inventory_color_clear">صاف کریں</string>
+    <string name="inventory_color_clear_all">فلٹر صاف کریں</string>
+    <string name="inventory_color_empty_title">کوئی مماثل رنگ نہیں ملا</string>
+    <string name="inventory_color_empty_body">موجودہ رنگوں اور زمرے کے مطابق کوئی لباس دستیاب نہیں۔ مزید ملبوسات دیکھنے کے لیے کسی رنگ کو ہٹائیں۔</string>
+    <string name="cd_inventory_color_chip">%1$s کے لحاظ سے فلٹر کریں، %2$d مماثل ملبوسات</string>
 </resources>

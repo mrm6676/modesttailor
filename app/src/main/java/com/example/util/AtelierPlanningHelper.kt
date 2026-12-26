@@ -77,7 +77,8 @@ data class PackingListEntry(
 data class AtelierPlannerState(
     val budgetCapUsd: Double = 350.0,
     val shoppingList: List<ShoppingChecklistItem> = emptyList(),
-    val capsule: TravelCapsuleState = TravelCapsuleState()
+    val capsule: TravelCapsuleState = TravelCapsuleState(),
+    val appliedPromoCode: String = ""
 ) {
     val plannedTotalUsd: Double
         get() = shoppingList.sumOf { it.priceUsd.coerceAtLeast(0.0) }
@@ -96,6 +97,18 @@ data class AtelierPlannerState(
 
     val purchasedCount: Int
         get() = shoppingList.count { it.purchased }
+
+    fun evaluatePromo(promos: List<BoutiquePromo>): PromoEvaluation =
+        PromoDiscountHelper.evaluate(appliedPromoCode, promos, shoppingList)
+
+    fun netPlannedTotalUsd(promos: List<BoutiquePromo>): Double =
+        evaluatePromo(promos).netTotalUsd
+
+    fun netRemainingBudgetUsd(promos: List<BoutiquePromo>): Double =
+        budgetCapUsd - netPlannedTotalUsd(promos)
+
+    fun netBudgetUtilization(promos: List<BoutiquePromo>): Float =
+        if (budgetCapUsd > 0.0) (netPlannedTotalUsd(promos) / budgetCapUsd).toFloat().coerceIn(0f, 1.5f) else 0f
 }
 
 interface PlannerStore {
@@ -136,6 +149,7 @@ class SharedPreferencesPlannerStore(
         fun encodeState(state: AtelierPlannerState): String {
             val root = JSONObject()
             root.put("budgetCapUsd", state.budgetCapUsd)
+            root.put("appliedPromoCode", state.appliedPromoCode)
 
             val shopArray = JSONArray()
             state.shoppingList.forEach { item ->
@@ -166,14 +180,28 @@ class SharedPreferencesPlannerStore(
             return root.toString()
         }
 
-        fun decodeState(raw: String): AtelierPlannerState {
-            val root = JSONObject(raw)
-            val budgetCap = root.optDouble("budgetCapUsd", 350.0).let {
-                if (it.isNaN() || it <= 0.0) 350.0 else it
+        fun encodeShoppingListJson(items: List<ShoppingChecklistItem>): String {
+            val shopArray = JSONArray()
+            items.forEach { item ->
+                shopArray.put(
+                    JSONObject().apply {
+                        put("id", item.id)
+                        put("name", item.name)
+                        put("boutiqueName", item.boutiqueName)
+                        put("priceUsd", item.priceUsd)
+                        put("sizeNote", item.sizeNote)
+                        put("sourceOutfitTitle", item.sourceOutfitTitle)
+                        put("category", item.category)
+                        put("purchased", item.purchased)
+                    }
+                )
             }
+            return shopArray.toString()
+        }
 
-            val shopArray = root.optJSONArray("shoppingList") ?: JSONArray()
-            val shopItems = buildList {
+        fun decodeShoppingListJson(rawJson: String): List<ShoppingChecklistItem> {
+            val shopArray = runCatching { JSONArray(rawJson) }.getOrElse { JSONArray() }
+            return buildList {
                 for (i in 0 until shopArray.length()) {
                     val obj = shopArray.optJSONObject(i) ?: continue
                     val name = obj.optString("name").trim()
@@ -192,17 +220,44 @@ class SharedPreferencesPlannerStore(
                     )
                 }
             }
+        }
+
+        fun encodeCapsuleJson(capsule: TravelCapsuleState): String {
+            return JSONObject().apply {
+                put("tripName", capsule.tripName)
+                put("daysCount", capsule.daysCount)
+                put("climate", capsule.climate)
+                put("includedOutfitIds", JSONArray(capsule.includedOutfitIds.toList()))
+                put("customItems", JSONArray(capsule.customItems))
+                put("packedItemKeys", JSONArray(capsule.packedItemKeys.toList()))
+            }.toString()
+        }
+
+        fun decodeCapsuleJson(rawJson: String): TravelCapsuleState {
+            val capsuleObj = runCatching { JSONObject(rawJson) }.getOrNull() ?: return TravelCapsuleState()
+            return TravelCapsuleState(
+                tripName = capsuleObj.optString("tripName", "Weekend Getaway").ifBlank { "Weekend Getaway" },
+                daysCount = capsuleObj.optInt("daysCount", 3).coerceIn(1, 30),
+                climate = capsuleObj.optString("climate", "Mild / All-Season").ifBlank { "Mild / All-Season" },
+                includedOutfitIds = capsuleObj.optJSONArray("includedOutfitIds").toStringSet(),
+                customItems = capsuleObj.optJSONArray("customItems").toStringList(),
+                packedItemKeys = capsuleObj.optJSONArray("packedItemKeys").toStringSet()
+            )
+        }
+
+        fun decodeState(raw: String): AtelierPlannerState {
+            val root = JSONObject(raw)
+            val budgetCap = root.optDouble("budgetCapUsd", 350.0).let {
+                if (it.isNaN() || it <= 0.0) 350.0 else it
+            }
+            val appliedPromoCode = PromoDiscountHelper.normalizeCode(root.optString("appliedPromoCode", ""))
+
+            val shopArray = root.optJSONArray("shoppingList") ?: JSONArray()
+            val shopItems = decodeShoppingListJson(shopArray.toString())
 
             val capsuleObj = root.optJSONObject("capsule")
             val capsule = if (capsuleObj != null) {
-                TravelCapsuleState(
-                    tripName = capsuleObj.optString("tripName", "Weekend Getaway").ifBlank { "Weekend Getaway" },
-                    daysCount = capsuleObj.optInt("daysCount", 3).coerceIn(1, 30),
-                    climate = capsuleObj.optString("climate", "Mild / All-Season").ifBlank { "Mild / All-Season" },
-                    includedOutfitIds = capsuleObj.optJSONArray("includedOutfitIds").toStringSet(),
-                    customItems = capsuleObj.optJSONArray("customItems").toStringList(),
-                    packedItemKeys = capsuleObj.optJSONArray("packedItemKeys").toStringSet()
-                )
+                decodeCapsuleJson(capsuleObj.toString())
             } else {
                 TravelCapsuleState()
             }
@@ -210,7 +265,8 @@ class SharedPreferencesPlannerStore(
             return AtelierPlannerState(
                 budgetCapUsd = budgetCap,
                 shoppingList = shopItems,
-                capsule = capsule
+                capsule = capsule,
+                appliedPromoCode = appliedPromoCode
             )
         }
 
@@ -239,7 +295,10 @@ object AtelierPlanningHelper {
 
     private val PAREN_REGEX = Regex("""\([^)]*\)""")
 
-    fun formatUsd(amount: Double): String {
+    fun formatUsd(amount: Double, currency: AppCurrency = AppCurrency.USD): String {
+        if (currency != AppCurrency.USD) {
+            return currency.formatFromUsd(amount)
+        }
         val safe = if (amount.isNaN()) 0.0 else amount
         val absVal = abs(safe)
         val rounded = absVal.roundToInt().toDouble()
@@ -249,6 +308,10 @@ object AtelierPlanningHelper {
             String.format(Locale.US, "%.2f", absVal)
         }
         return if (safe < -0.005) "-$$numberStr" else "$$numberStr"
+    }
+
+    fun formatAmount(amountUsd: Double, currency: AppCurrency): String {
+        return currency.formatFromUsd(amountUsd)
     }
 
     fun inferPieceCategory(pieceText: String): String {

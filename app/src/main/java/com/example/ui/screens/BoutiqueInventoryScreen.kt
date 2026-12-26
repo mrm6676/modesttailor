@@ -5,9 +5,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,12 +37,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Checkroom
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.AlertDialog
@@ -58,6 +64,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,11 +78,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -86,9 +97,13 @@ import com.example.data.model.AiGarmentScanResult
 import com.example.data.model.FashionCatalogConstants
 import com.example.data.model.InventoryItem
 import com.example.ui.components.ScrollControlsDock
+import com.example.ui.theme.atelierSwatchColor
 import com.example.ui.viewmodel.DataUiState
 import com.example.ui.viewmodel.GarmentScanUiState
+import com.example.util.AtelierPlanningHelper
+import com.example.util.ClosetAnalyticsHelper
 import com.example.util.ExactSizeStockAlertState
+import com.example.util.LocalAppCurrency
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -114,6 +129,7 @@ fun BoutiqueInventoryScreen(
     val scope = rememberCoroutineScope()
 
     var selectedFilter by rememberSaveable { mutableStateOf("All") }
+    var selectedColors by rememberSaveable { mutableStateOf(listOf<String>()) }
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<InventoryItem?>(null) }
     var scannedPrefill by remember { mutableStateOf<AiGarmentScanResult?>(null) }
@@ -163,6 +179,37 @@ fun BoutiqueInventoryScreen(
             stringResource(R.string.inventory_filter_alterations)
         }
     )
+
+    val allInventoryItems = (inventoryState as? DataUiState.Success)?.data.orEmpty()
+    val audienceFilteredItems = remember(allInventoryItems, selectedFilter) {
+        when (selectedFilter) {
+            "All" -> allInventoryItems
+            "Wishlist" -> allInventoryItems.filter { it.wishlist }
+            "Alterations" -> allInventoryItems.filter {
+                it.alterationStatus != "None" || it.alterationNote.isNotBlank()
+            }
+            else -> allInventoryItems.filter { it.audience == selectedFilter }
+        }
+    }
+    val colorPaletteOptions = remember(allInventoryItems) {
+        ClosetAnalyticsHelper.buildInventoryColorOptions(allInventoryItems)
+    }
+    val colorMatchCounts = remember(audienceFilteredItems, colorPaletteOptions) {
+        colorPaletteOptions.associateWith { hue ->
+            audienceFilteredItems.count { item ->
+                ClosetAnalyticsHelper.matchesColorFilter(item.color, hue)
+            }
+        }
+    }
+    val filteredInventoryItems = remember(audienceFilteredItems, selectedColors) {
+        if (selectedColors.isEmpty()) {
+            audienceFilteredItems
+        } else {
+            audienceFilteredItems.filter { item ->
+                ClosetAnalyticsHelper.matchesAnyColor(item.color, selectedColors)
+            }
+        }
+    }
 
     val listState = rememberLazyListState()
 
@@ -362,6 +409,20 @@ fun BoutiqueInventoryScreen(
                             )
                         }
                     }
+
+                    ColorPaletteFilterBar(
+                        paletteOptions = colorPaletteOptions,
+                        selectedColors = selectedColors,
+                        colorCounts = colorMatchCounts,
+                        onToggleColor = { hue ->
+                            selectedColors = if (selectedColors.any { it.equals(hue, ignoreCase = true) }) {
+                                selectedColors.filterNot { it.equals(hue, ignoreCase = true) }
+                            } else {
+                                selectedColors + hue
+                            }
+                        },
+                        onClearColors = { selectedColors = emptyList() }
+                    )
                 }
             }
 
@@ -396,14 +457,8 @@ fun BoutiqueInventoryScreen(
                 }
 
                 is DataUiState.Success -> {
-                    val filteredItems = when (selectedFilter) {
-                        "All" -> inventoryState.data
-                        "Wishlist" -> inventoryState.data.filter { it.wishlist }
-                        "Alterations" -> inventoryState.data.filter {
-                            it.alterationStatus != "None" || it.alterationNote.isNotBlank()
-                        }
-                        else -> inventoryState.data.filter { it.audience == selectedFilter }
-                    }
+                    val filteredItems = filteredInventoryItems
+                    val hasActiveFilters = selectedFilter != "All" || selectedColors.isNotEmpty()
 
                     if (filteredItems.isEmpty()) {
                         item {
@@ -430,7 +485,11 @@ fun BoutiqueInventoryScreen(
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
-                                                imageVector = Icons.Default.Checkroom,
+                                                imageVector = if (hasActiveFilters && inventoryState.data.isNotEmpty()) {
+                                                    Icons.Default.Palette
+                                                } else {
+                                                    Icons.Default.Checkroom
+                                                },
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                                 modifier = Modifier.size(28.dp)
@@ -438,23 +497,45 @@ fun BoutiqueInventoryScreen(
                                         }
                                     }
                                     Text(
-                                        text = stringResource(R.string.inventory_empty_title),
+                                        text = if (hasActiveFilters && inventoryState.data.isNotEmpty()) {
+                                            stringResource(R.string.inventory_color_empty_title)
+                                        } else {
+                                            stringResource(R.string.inventory_empty_title)
+                                        },
                                         style = MaterialTheme.typography.titleLarge,
                                         textAlign = TextAlign.Center
                                     )
                                     Text(
-                                        text = stringResource(R.string.inventory_empty_body),
+                                        text = if (hasActiveFilters && inventoryState.data.isNotEmpty()) {
+                                            stringResource(R.string.inventory_color_empty_body)
+                                        } else {
+                                            stringResource(R.string.inventory_empty_body)
+                                        },
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         textAlign = TextAlign.Center
                                     )
-                                    Button(
-                                        onClick = onSeedStarterInventory,
-                                        modifier = Modifier
-                                            .height(48.dp)
-                                            .testTag("empty_seed_boutique_button")
-                                    ) {
-                                        Text(stringResource(R.string.atelier_seed_starter_cta))
+                                    if (hasActiveFilters && inventoryState.data.isNotEmpty()) {
+                                        Button(
+                                            onClick = {
+                                                selectedFilter = "All"
+                                                selectedColors = emptyList()
+                                            },
+                                            modifier = Modifier
+                                                .height(48.dp)
+                                                .testTag("inventory_clear_all_filters_button")
+                                        ) {
+                                            Text(stringResource(R.string.inventory_color_clear_all))
+                                        }
+                                    } else {
+                                        Button(
+                                            onClick = onSeedStarterInventory,
+                                            modifier = Modifier
+                                                .height(48.dp)
+                                                .testTag("empty_seed_boutique_button")
+                                        ) {
+                                            Text(stringResource(R.string.atelier_seed_starter_cta))
+                                        }
                                     }
                                 }
                             }
@@ -593,6 +674,240 @@ private fun DepartmentBannerCard(
     }
 }
 
+@Composable
+private fun ColorPaletteFilterBar(
+    paletteOptions: List<String>,
+    selectedColors: List<String>,
+    colorCounts: Map<String, Int>,
+    onToggleColor: (String) -> Unit,
+    onClearColors: () -> Unit
+) {
+    val allHuesSelected = selectedColors.isEmpty()
+    val fallbackColor = MaterialTheme.colorScheme.primary
+
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("inventory_color_filter_bar")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Palette,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.inventory_color_palette_label),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (selectedColors.isNotEmpty()) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = CircleShape
+                        ) {
+                            Text(
+                                text = stringResource(R.string.inventory_color_selected_count, selectedColors.size),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (selectedColors.isNotEmpty()) {
+                    TextButton(
+                        onClick = onClearColors,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("inventory_color_clear_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = stringResource(R.string.inventory_color_clear),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+            }
+
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.testTag("inventory_color_swatch_row")
+            ) {
+                item(key = "all_hues") {
+                    val containerColor by animateColorAsState(
+                        targetValue = if (allHuesSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
+                        animationSpec = spring(),
+                        label = "all_hues_bg"
+                    )
+                    val contentColor by animateColorAsState(
+                        targetValue = if (allHuesSelected) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        animationSpec = spring(),
+                        label = "all_hues_fg"
+                    )
+                    Surface(
+                        onClick = onClearColors,
+                        shape = CircleShape,
+                        color = containerColor,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (allHuesSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant
+                            }
+                        ),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .semantics { selected = allHuesSelected }
+                            .testTag("inventory_color_chip_all")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.inventory_color_all_hues),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (allHuesSelected) FontWeight.SemiBold else FontWeight.Medium
+                                ),
+                                color = contentColor
+                            )
+                        }
+                    }
+                }
+
+                items(paletteOptions, key = { it.lowercase() }) { hue ->
+                    val isSelected = selectedColors.any { it.equals(hue, ignoreCase = true) }
+                    val count = colorCounts[hue] ?: 0
+                    val swatchColor = atelierSwatchColor(colorName = hue, fallback = fallbackColor)
+                    val checkTint = if (swatchColor.luminance() > 0.55f) Color(0xFF2B2023) else Color.White
+                    val slug = hue.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
+                    val hueLabel = "$hue ($count)"
+
+                    val containerColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
+                        animationSpec = spring(),
+                        label = "swatch_bg_$slug"
+                    )
+                    val borderColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)
+                        },
+                        animationSpec = spring(),
+                        label = "swatch_border_$slug"
+                    )
+                    val chipAlpha = if (count == 0 && !isSelected) 0.62f else 1f
+                    val chipContentDesc = stringResource(R.string.cd_inventory_color_chip, hue, count)
+
+                    Surface(
+                        onClick = { onToggleColor(hue) },
+                        shape = CircleShape,
+                        color = containerColor.copy(alpha = if (isSelected) 1f else chipAlpha),
+                        border = BorderStroke(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = borderColor
+                        ),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .semantics {
+                                selected = isSelected
+                                contentDescription = chipContentDesc
+                            }
+                            .testTag("inventory_color_chip_$slug")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(start = 8.dp, end = 12.dp, top = 7.dp, bottom = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .clip(CircleShape)
+                                    .background(swatchColor)
+                                    .border(
+                                        width = 1.dp,
+                                        color = if (swatchColor.luminance() > 0.8f) {
+                                            Color(0x664A3B3D)
+                                        } else {
+                                            Color.White.copy(alpha = 0.55f)
+                                        },
+                                        shape = CircleShape
+                                    )
+                            ) {
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = checkTint,
+                                        modifier = Modifier.size(11.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = if (count > 0) hueLabel else hue,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                                ),
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = chipAlpha)
+                                },
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun InventoryGarmentCard(
@@ -716,7 +1031,7 @@ private fun InventoryGarmentCard(
                             modifier = Modifier.testTag("alteration_badge_${item.id}")
                         ) {
                             Text(
-                                text = "Tailor: ${item.alterationStatus}",
+                                text = stringResource(R.string.inventory_tailor_prefix, item.alterationStatus),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = altContent,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -724,8 +1039,13 @@ private fun InventoryGarmentCard(
                         }
                     }
                 }
+                val currentCurrency = LocalAppCurrency.current.currentCurrency
                 Text(
-                    text = if (item.priceUsd <= 0.0) "Closet Piece" else "$${item.priceUsd.toInt()}",
+                    text = if (item.priceUsd <= 0.0) {
+                        stringResource(R.string.inventory_closet_piece)
+                    } else {
+                        AtelierPlanningHelper.formatUsd(item.priceUsd, currentCurrency)
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -748,10 +1068,37 @@ private fun InventoryGarmentCard(
                     modifier = Modifier.size(15.dp)
                 )
                 Text(
-                    text = "${item.boutiqueName} • ${item.sizeRange} • ${item.color}",
+                    text = "${item.boutiqueName} • ${item.sizeRange}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (item.color.isNotBlank()) {
+                    Text(
+                        text = "•",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    val swatchColor = atelierSwatchColor(
+                        colorName = item.color,
+                        fallback = MaterialTheme.colorScheme.primary
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(swatchColor)
+                            .border(
+                                width = 0.75.dp,
+                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+                                shape = CircleShape
+                            )
+                    )
+                    Text(
+                        text = item.color,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
             Text(

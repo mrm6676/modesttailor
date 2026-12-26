@@ -75,6 +75,7 @@ import com.example.ui.theme.EditorialScrimBottom
 import com.example.ui.theme.EditorialScrimTop
 import com.example.ui.viewmodel.DailyEditUiState
 import com.example.util.AtelierPlanningHelper
+import com.example.util.LocalAppCurrency
 import com.example.util.OutfitDesignArtworkHelper
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -299,8 +300,9 @@ internal fun DailyPersonalizedEditSection(
                             val priceBreakdown = remember(outfit, inventoryItems, styleProfile) {
                                 AtelierPlanningHelper.estimateForCuratedOutfit(outfit, inventoryItems, styleProfile)
                             }
+                            val currentCurrency = LocalAppCurrency.current.currentCurrency
                             val priceLabel = (if (priceBreakdown.hasEstimatedPrices) "~" else "") +
-                                AtelierPlanningHelper.formatUsd(priceBreakdown.totalUsd)
+                                AtelierPlanningHelper.formatUsd(priceBreakdown.totalUsd, currentCurrency)
 
                             DailyLookbookPagerCard(
                                 index = index,
@@ -382,9 +384,10 @@ private fun DailyLookbookPagerCard(
 ) {
     val hoverState = rememberStudioCardHoverState(
         restElevation = 2.dp,
-        hoveredElevation = 10.dp,
+        hoveredElevation = 12.dp,
         hoveredScale = 1.018f,
-        hoveredImageScale = 1.045f
+        hoveredImageScale = 1.05f,
+        hoveredLift = (-4).dp
     )
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f),
@@ -404,6 +407,7 @@ private fun DailyLookbookPagerCard(
             .graphicsLayer {
                 scaleX = hoverState.scale
                 scaleY = hoverState.scale
+                translationY = hoverState.liftOffsetY.toPx()
             }
             .testTag("daily_outfit_card_$index")
     ) {

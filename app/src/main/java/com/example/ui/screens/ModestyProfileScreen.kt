@@ -59,10 +59,13 @@ import com.example.data.model.InventoryItem
 import com.example.data.model.StyleProfile
 import com.example.data.model.TailoringMeasurements
 import com.example.data.model.formattedSummary
+import com.example.ui.components.AppCurrencyCard
 import com.example.ui.components.AppLanguageCard
+import com.example.ui.components.CurrencyPickerDialog
 import com.example.ui.components.LanguagePickerDialog
 import com.example.ui.components.ScrollControlsDock
 import com.example.ui.viewmodel.DataUiState
+import com.example.util.LocalAppCurrency
 import com.example.util.LocalAppLanguage
 import com.example.util.SizeMatchingHelper
 
@@ -103,7 +106,9 @@ fun ModestyProfileScreen(
     var stepThreeValidationHint by remember { mutableStateOf<String?>(null) }
     var savedConfirmationVisible by remember { mutableStateOf(false) }
     var showLanguagePicker by rememberSaveable { mutableStateOf(false) }
+    var showCurrencyPicker by rememberSaveable { mutableStateOf(false) }
     val appLanguageController = LocalAppLanguage.current
+    val appCurrencyController = LocalAppCurrency.current
 
     LaunchedEffect(loadedProfile) {
         if (loadedProfile != null) {
@@ -617,6 +622,11 @@ fun ModestyProfileScreen(
                                 onOpenPicker = { showLanguagePicker = true }
                             )
 
+                            AppCurrencyCard(
+                                currentCurrency = appCurrencyController.currentCurrency,
+                                onOpenPicker = { showCurrencyPicker = true }
+                            )
+
                             if (isAuthenticated) {
                                 OutlinedButton(
                                     onClick = onSignOut,
@@ -671,6 +681,14 @@ fun ModestyProfileScreen(
             currentLanguage = appLanguageController.currentLanguage,
             onSelectLanguage = appLanguageController.onSelectLanguage,
             onDismiss = { showLanguagePicker = false }
+        )
+    }
+
+    if (showCurrencyPicker) {
+        CurrencyPickerDialog(
+            currentCurrency = appCurrencyController.currentCurrency,
+            onSelectCurrency = appCurrencyController.onSelectCurrency,
+            onDismiss = { showCurrencyPicker = false }
         )
     }
 }

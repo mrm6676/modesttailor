@@ -23,8 +23,13 @@ import com.example.data.model.preferenceFingerprint
 import com.example.data.repository.ModestStyleRepository
 import com.example.util.TryOnImageCodec
 import com.example.util.AtelierPlannerState
+import com.example.util.BoutiquePromo
+import com.example.util.BoutiquePromoDefaults
+import com.example.util.BoutiquePromoState
+import com.example.util.BoutiquePromoStore
 import com.example.util.ExactSizeStockAlertState
 import com.example.util.ExactSizeStockAlertTracker
+import com.example.util.InMemoryBoutiquePromoStore
 import com.example.util.InMemoryPlannerStore
 import com.example.util.InMemoryStockAlertStore
 import com.example.util.PlannerActions
@@ -90,13 +95,29 @@ class ModestTailorViewModel(
     private val dailyOutfitCache: DailyOutfitCache? = null,
     private val initialProfileDraft: StyleProfile? = null,
     stockAlertStore: StockAlertStore = InMemoryStockAlertStore(),
-    plannerStore: PlannerStore = InMemoryPlannerStore()
+    plannerStore: PlannerStore = InMemoryPlannerStore(),
+    private val promoStore: BoutiquePromoStore = InMemoryBoutiquePromoStore()
 ) : ViewModel() {
 
     private val stockAlertTracker = ExactSizeStockAlertTracker(stockAlertStore)
+    private val _plannerSynced = MutableStateFlow(false)
+    val plannerSynced: StateFlow<Boolean> = _plannerSynced.asStateFlow()
+    private val _promoState = MutableStateFlow(promoStore.load())
+    val promoState: StateFlow<BoutiquePromoState> = _promoState.asStateFlow()
+    private var promoCloudIds: Set<String> = emptySet()
+
     private val plannerController = PlannerStateController(
         store = plannerStore,
-        onStatusMessage = { msg -> _statusMessage.value = msg }
+        onStatusMessage = { msg -> _statusMessage.value = msg },
+        onStateChanged = { next ->
+            viewModelScope.launch {
+                repository.savePlannerState(next)
+                    .onSuccess { _plannerSynced.value = true }
+                    .onFailure { err ->
+                        Log.w(TAG, "Planner sync failed (kept locally)", err)
+                    }
+            }
+        }
     )
     val plannerState: StateFlow<AtelierPlannerState> = plannerController.state
     private var profileBootstrapped = false
@@ -291,6 +312,34 @@ class ModestTailorViewModel(
                     }
                 }
         }
+
+        viewModelScope.launch {
+            repository.observePlannerState(currentUserId)
+                .catch { error ->
+                    Log.w(TAG, "Error observing planner state", error)
+                }
+                .collect { cloudPlanner ->
+                    if (cloudPlanner != null) {
+                        plannerController.replaceStateFromCloud(cloudPlanner)
+                        _plannerSynced.value = true
+                    }
+                }
+        }
+
+        viewModelScope.launch {
+            repository.observePromos(currentUserId)
+                .catch { error ->
+                    Log.w(TAG, "Error observing boutique promos", error)
+                }
+                .collect { cloudPromos ->
+                    if (cloudPromos.isNotEmpty()) {
+                        promoCloudIds = cloudPromos.map { it.id }.toSet()
+                        val merged = _promoState.value.copy(promos = cloudPromos)
+                        _promoState.value = merged
+                        promoStore.save(merged)
+                    }
+                }
+        }
     }
 
     fun acknowledgeSizeMatchAlerts() {
@@ -316,8 +365,51 @@ class ModestTailorViewModel(
         onToggleOutfitInCapsule = plannerController::toggleOutfitInCapsule,
         onAddCustomPackingItem = plannerController::addCustomPackingItem,
         onRemoveCustomPackingItem = plannerController::removeCustomPackingItem,
-        onTogglePackingItemPacked = plannerController::togglePackingItemPacked
+        onTogglePackingItemPacked = plannerController::togglePackingItemPacked,
+        onApplyPromoCode = plannerController::applyPromoCode,
+        onClearPromoCode = plannerController::clearPromoCode
     )
+
+    fun updatePromoState(next: BoutiquePromoState) {
+        val prev = _promoState.value
+        _promoState.value = next
+        promoStore.save(next)
+
+        viewModelScope.launch {
+            val prevById = prev.promos.associateBy { it.id }
+            val nextById = next.promos.associateBy { it.id }
+
+            // Handle deletions
+            (prevById.keys - nextById.keys).forEach { deletedId ->
+                if (deletedId in promoCloudIds) {
+                    repository.deletePromo(deletedId)
+                }
+            }
+
+            // Handle additions and updates
+            next.promos.forEach { promo ->
+                val old = prevById[promo.id]
+                when {
+                    old == null -> repository.upsertPromo(promo)
+                    old.active != promo.active && old.copy(active = promo.active) == promo && promo.id in promoCloudIds ->
+                        repository.togglePromoActive(promo.id, promo.active)
+                    old != promo -> repository.upsertPromo(promo)
+                }
+            }
+        }
+    }
+
+    fun resetPromosToDefaults() {
+        val next = _promoState.value.copy(
+            promos = BoutiquePromoDefaults.SAMPLE_PROMOS,
+            bannerDismissed = false
+        )
+        _promoState.value = next
+        promoStore.save(next)
+        viewModelScope.launch {
+            repository.seedDefaultPromos()
+        }
+    }
 
     fun refreshDailyEdit() {
         val profile = currentProfileOrDefault()

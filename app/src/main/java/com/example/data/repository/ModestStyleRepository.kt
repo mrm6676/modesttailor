@@ -10,7 +10,13 @@ import com.example.data.model.SavedOutfit
 import com.example.data.model.SavedTryOnLook
 import com.example.data.model.StyleProfile
 import com.example.data.model.outfitFeedbackDocId
+import com.example.util.AtelierPlannerState
+import com.example.util.BoutiquePromo
+import com.example.util.BoutiquePromoDefaults
 import com.example.util.OperationType
+import com.example.util.PromoDiscountHelper
+import com.example.util.PromoTone
+import com.example.util.SharedPreferencesPlannerStore
 import com.example.util.handleFirestoreError
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
@@ -710,5 +716,244 @@ class ModestStyleRepository(
             handleFirestoreError(e, OperationType.DELETE, docRef.path)
             throw e
         }
+    }
+
+    // --- 6. PlannerState (/users/{userId}/planner/default) ---
+
+    fun observePlannerState(userId: String): Flow<AtelierPlannerState?> {
+        val docRef = db.collection("users")
+            .document(userId)
+            .collection("planner")
+            .document(PLANNER_DOC_ID)
+        return docRef.snapshots()
+            .map { snapshot ->
+                if (!snapshot.exists()) return@map null
+                val budget = (snapshot.getDouble("budgetCapUsd") ?: 350.0).coerceIn(10.0, 50_000.0)
+                val promoCode = PromoDiscountHelper.normalizeCode(snapshot.getString("appliedPromoCode").orEmpty())
+                val shopJson = snapshot.getString("shoppingListJson").orEmpty()
+                val capsuleJson = snapshot.getString("capsuleJson").orEmpty()
+                AtelierPlannerState(
+                    budgetCapUsd = budget,
+                    shoppingList = SharedPreferencesPlannerStore.decodeShoppingListJson(shopJson),
+                    capsule = SharedPreferencesPlannerStore.decodeCapsuleJson(capsuleJson),
+                    appliedPromoCode = promoCode
+                )
+            }
+            .catch { error ->
+                if (error is Exception) {
+                    handleFirestoreError(error, OperationType.GET, docRef.path)
+                }
+                throw error
+            }
+    }
+
+    suspend fun savePlannerState(state: AtelierPlannerState): Result<Unit> = runCatching {
+        val uid = requireUserId()
+        val docRef = db.collection("users")
+            .document(uid)
+            .collection("planner")
+            .document(PLANNER_DOC_ID)
+        try {
+            val safeBudget = state.budgetCapUsd.let {
+                if (it.isNaN()) 350.0 else it.coerceIn(10.0, 50_000.0)
+            }
+            val safePromoCode = PromoDiscountHelper.normalizeCode(state.appliedPromoCode)
+            val safeShoppingJson = SharedPreferencesPlannerStore.encodeShoppingListJson(state.shoppingList).take(40_000)
+            val safeCapsuleJson = SharedPreferencesPlannerStore.encodeCapsuleJson(state.capsule).take(16_000)
+            val existingSnap = docRef.get().await()
+
+            if (existingSnap.exists()) {
+                docRef.update(
+                    mapOf(
+                        "budgetCapUsd" to safeBudget,
+                        "appliedPromoCode" to safePromoCode,
+                        "shoppingListJson" to safeShoppingJson,
+                        "capsuleJson" to safeCapsuleJson,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            } else {
+                docRef.set(
+                    mapOf(
+                        "userId" to uid,
+                        "budgetCapUsd" to safeBudget,
+                        "appliedPromoCode" to safePromoCode,
+                        "shoppingListJson" to safeShoppingJson,
+                        "capsuleJson" to safeCapsuleJson,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, docRef.path)
+            throw e
+        }
+    }
+
+    // --- 7. BoutiquePromo (/users/{userId}/promos/{promoId}) ---
+
+    fun observePromos(userId: String): Flow<List<BoutiquePromo>> {
+        val collectionPath = "users/$userId/promos"
+        return db.collection("users")
+            .document(userId)
+            .collection("promos")
+            .whereEqualTo("userId", userId)
+            .snapshots()
+            .map { snapshot ->
+                snapshot.documents.mapNotNull { doc ->
+                    val title = doc.getString("title")?.trim().orEmpty()
+                    val code = doc.getString("code")?.trim().orEmpty()
+                    if (title.isEmpty() || code.isEmpty()) return@mapNotNull null
+                    BoutiquePromo(
+                        id = doc.id,
+                        title = title.take(80),
+                        boutiqueName = doc.getString("boutiqueName")?.trim().orEmpty().ifBlank { "Local Atelier" }.take(60),
+                        code = PromoDiscountHelper.normalizeCode(code),
+                        discountLabel = doc.getString("discountLabel")?.trim().orEmpty().ifBlank { "SALE" }.uppercase().take(24),
+                        seasonTag = doc.getString("seasonTag")?.trim().orEmpty().take(24),
+                        minSpendUsd = (doc.getDouble("minSpendUsd") ?: 0.0).coerceIn(0.0, 50_000.0),
+                        expiryLabel = doc.getString("expiryLabel")?.trim().orEmpty().take(40),
+                        active = doc.getBoolean("active") ?: true,
+                        tone = PromoTone.fromName(doc.getString("tone"))
+                    )
+                }
+            }
+            .catch { error ->
+                if (error is Exception) {
+                    handleFirestoreError(error, OperationType.LIST, collectionPath)
+                }
+                throw error
+            }
+    }
+
+    suspend fun upsertPromo(promo: BoutiquePromo): Result<Unit> = runCatching {
+        val uid = requireUserId()
+        val safeId = promo.id.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").ifBlank { "promo_custom" }.take(128)
+        val docRef = db.collection("users").document(uid).collection("promos").document(safeId)
+        try {
+            val safeTitle = promo.title.trim().ifBlank { "Boutique Offer" }.take(80)
+            val safeBoutique = promo.boutiqueName.trim().ifBlank { "Local Atelier" }.take(60)
+            val safeCode = PromoDiscountHelper.normalizeCode(promo.code).ifBlank { "SALE10" }
+            val safeDiscount = promo.discountLabel.trim().ifBlank { "10% OFF" }.uppercase().take(24)
+            val safeSeason = promo.seasonTag.trim().uppercase().take(24)
+            val safeMinSpend = promo.minSpendUsd.let { if (it.isNaN()) 0.0 else it.coerceIn(0.0, 50_000.0) }
+            val safeExpiry = promo.expiryLabel.trim().take(40)
+            val existingSnap = docRef.get().await()
+
+            if (existingSnap.exists()) {
+                docRef.update(
+                    mapOf(
+                        "title" to safeTitle,
+                        "boutiqueName" to safeBoutique,
+                        "code" to safeCode,
+                        "discountLabel" to safeDiscount,
+                        "seasonTag" to safeSeason,
+                        "minSpendUsd" to safeMinSpend,
+                        "expiryLabel" to safeExpiry,
+                        "active" to promo.active,
+                        "tone" to promo.tone.name,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            } else {
+                docRef.set(
+                    mapOf(
+                        "userId" to uid,
+                        "title" to safeTitle,
+                        "boutiqueName" to safeBoutique,
+                        "code" to safeCode,
+                        "discountLabel" to safeDiscount,
+                        "seasonTag" to safeSeason,
+                        "minSpendUsd" to safeMinSpend,
+                        "expiryLabel" to safeExpiry,
+                        "active" to promo.active,
+                        "tone" to promo.tone.name,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, docRef.path)
+            throw e
+        }
+    }
+
+    suspend fun togglePromoActive(promoId: String, active: Boolean): Result<Unit> = runCatching {
+        val uid = requireUserId()
+        val safeId = promoId.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").take(128)
+        val docRef = db.collection("users").document(uid).collection("promos").document(safeId)
+        try {
+            docRef.update(
+                mapOf(
+                    "active" to active,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, docRef.path)
+            throw e
+        }
+    }
+
+    suspend fun deletePromo(promoId: String): Result<Unit> = runCatching {
+        val uid = requireUserId()
+        val safeId = promoId.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").take(128)
+        val docRef = db.collection("users").document(uid).collection("promos").document(safeId)
+        try {
+            docRef.delete().await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, docRef.path)
+            throw e
+        }
+    }
+
+    suspend fun seedDefaultPromos(): Result<Unit> = runCatching {
+        val uid = requireUserId()
+        val collectionRef = db.collection("users").document(uid).collection("promos")
+        try {
+            val existing = collectionRef.get().await()
+            val batch = db.batch()
+            existing.documents.forEach { batch.delete(it.reference) }
+            BoutiquePromoDefaults.SAMPLE_PROMOS.forEach { promo ->
+                val docRef = collectionRef.document(promo.id)
+                batch.set(
+                    docRef,
+                    mapOf(
+                        "userId" to uid,
+                        "title" to promo.title.take(80),
+                        "boutiqueName" to promo.boutiqueName.take(60),
+                        "code" to PromoDiscountHelper.normalizeCode(promo.code),
+                        "discountLabel" to promo.discountLabel.uppercase().take(24),
+                        "seasonTag" to promo.seasonTag.uppercase().take(24),
+                        "minSpendUsd" to promo.minSpendUsd.coerceIn(0.0, 50_000.0),
+                        "expiryLabel" to promo.expiryLabel.take(40),
+                        "active" to promo.active,
+                        "tone" to promo.tone.name,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }
+            batch.commit().await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, collectionRef.path)
+            throw e
+        }
+    }
+
+    private companion object {
+        const val PLANNER_DOC_ID = "default"
     }
 }

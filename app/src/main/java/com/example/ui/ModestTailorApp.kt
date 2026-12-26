@@ -27,6 +27,7 @@ import com.example.ui.auth.authStateFlow
 import com.example.ui.auth.findActivity
 import com.example.ui.auth.signOutUser
 import com.example.ui.viewmodel.ModestTailorViewModel
+import com.example.util.SharedPreferencesBoutiquePromoStore
 import com.example.util.SharedPreferencesPlannerStore
 import com.example.util.SharedPreferencesStockAlertStore
 import com.google.firebase.Firebase
@@ -125,7 +126,8 @@ private fun AuthenticatedAtelierShell(
                     dailyOutfitCache = DailyOutfitCache(app.applicationContext),
                     initialProfileDraft = guestProfileDraft,
                     stockAlertStore = SharedPreferencesStockAlertStore(app.applicationContext, currentUserId),
-                    plannerStore = SharedPreferencesPlannerStore(app.applicationContext, currentUserId)
+                    plannerStore = SharedPreferencesPlannerStore(app.applicationContext, currentUserId),
+                    promoStore = SharedPreferencesBoutiquePromoStore(app.applicationContext)
                 )
             }
         }
@@ -146,6 +148,8 @@ private fun AuthenticatedAtelierShell(
     val tryOnLooksCount by viewModel.tryOnLooksCount.collectAsStateWithLifecycle()
     val sizeMatchAlertState by viewModel.sizeMatchAlertState.collectAsStateWithLifecycle()
     val plannerState by viewModel.plannerState.collectAsStateWithLifecycle()
+    val plannerSynced by viewModel.plannerSynced.collectAsStateWithLifecycle()
+    val promoState by viewModel.promoState.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
     val isSavingProfile by viewModel.isSavingProfile.collectAsStateWithLifecycle()
 
@@ -168,6 +172,10 @@ private fun AuthenticatedAtelierShell(
         sizeMatchAlertState = sizeMatchAlertState,
         plannerState = plannerState,
         plannerActions = viewModel.plannerActions,
+        promoState = promoState,
+        onUpdatePromoState = viewModel::updatePromoState,
+        onResetPromosToDefaults = viewModel::resetPromosToDefaults,
+        plannerSynced = plannerSynced,
         statusMessage = statusMessage,
         isSavingProfile = isSavingProfile,
         incomingDeepLinkUri = incomingDeepLinkUri,

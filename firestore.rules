@@ -153,6 +153,37 @@ service cloud.firestore {
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
+    // 6. PlannerState Validation (/users/{userId}/planner/{docId})
+    function isValidPlannerDoc(data, pathUserId) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userId == request.auth.uid &&
+             data.userId == pathUserId &&
+             (data.budgetCapUsd is int || data.budgetCapUsd is float) && data.budgetCapUsd >= 10 && data.budgetCapUsd <= 50000 &&
+             data.appliedPromoCode is string && data.appliedPromoCode.size() <= 24 &&
+             data.shoppingListJson is string && data.shoppingListJson.size() <= 40000 &&
+             data.capsuleJson is string && data.capsuleJson.size() <= 16000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // 7. BoutiquePromo Validation (/users/{userId}/promos/{promoId})
+    function isValidBoutiquePromo(data, pathUserId) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userId == request.auth.uid &&
+             data.userId == pathUserId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.boutiqueName is string && data.boutiqueName.size() >= 1 && data.boutiqueName.size() <= 60 &&
+             data.code is string && data.code.size() >= 1 && data.code.size() <= 24 &&
+             data.discountLabel is string && data.discountLabel.size() >= 1 && data.discountLabel.size() <= 24 &&
+             data.seasonTag is string && data.seasonTag.size() <= 24 &&
+             (data.minSpendUsd is int || data.minSpendUsd is float) && data.minSpendUsd >= 0 && data.minSpendUsd <= 50000 &&
+             data.expiryLabel is string && data.expiryLabel.size() <= 40 &&
+             data.active is bool &&
+             data.tone is string && data.tone in ['ROSEWOOD', 'BRASS', 'SAGE'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
     match /users/{userId} {
       allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
 
@@ -385,6 +416,99 @@ service cloud.firestore {
                          request.auth.uid == userId &&
                          isValidId(userId) &&
                          isValidId(lookId);
+      }
+
+      match /planner/{docId} {
+        allow get: if isSignedIn() &&
+                      request.auth.uid == userId &&
+                      isValidId(userId) &&
+                      docId == 'default' &&
+                      (resource == null || existing().userId == request.auth.uid);
+
+        allow list: if false;
+
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(userId) &&
+                         docId == 'default' &&
+                         incoming().keys().hasAll([
+                           'userId', 'budgetCapUsd', 'appliedPromoCode',
+                           'shoppingListJson', 'capsuleJson', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'budgetCapUsd', 'appliedPromoCode',
+                           'shoppingListJson', 'capsuleJson', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidPlannerDoc(incoming(), userId);
+
+        allow update: if isSignedIn() &&
+                         resource != null &&
+                         request.auth.uid == userId &&
+                         isValidId(userId) &&
+                         docId == 'default' &&
+                         isValidPlannerDoc(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'budgetCapUsd', 'appliedPromoCode',
+                           'shoppingListJson', 'capsuleJson', 'updatedAt'
+                         ]);
+
+        allow delete: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(userId) &&
+                         docId == 'default';
+      }
+
+      match /promos/{promoId} {
+        allow get: if isSignedIn() &&
+                      request.auth.uid == userId &&
+                      isValidId(userId) &&
+                      isValidId(promoId) &&
+                      existing().userId == request.auth.uid;
+
+        allow list: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       existing().userId == request.auth.uid;
+
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(userId) &&
+                         isValidId(promoId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'boutiqueName', 'code', 'discountLabel',
+                           'seasonTag', 'minSpendUsd', 'expiryLabel', 'active', 'tone',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'boutiqueName', 'code', 'discountLabel',
+                           'seasonTag', 'minSpendUsd', 'expiryLabel', 'active', 'tone',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidBoutiquePromo(incoming(), userId);
+
+        allow update: if isSignedIn() &&
+                         resource != null &&
+                         request.auth.uid == userId &&
+                         isValidId(userId) &&
+                         isValidId(promoId) &&
+                         isValidBoutiquePromo(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['active', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'boutiqueName', 'code', 'discountLabel',
+                             'seasonTag', 'minSpendUsd', 'expiryLabel', 'active', 'tone',
+                             'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(userId) &&
+                         isValidId(promoId);
       }
     }
   }

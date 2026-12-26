@@ -11,6 +11,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -93,6 +94,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -118,6 +120,7 @@ import com.example.ui.viewmodel.DataUiState
 import com.example.util.AtelierPlanningHelper
 import com.example.util.BoutiqueBreakdownEntry
 import com.example.util.ClosetAnalyticsHelper
+import com.example.util.LocalAppCurrency
 import com.example.util.ClosetAnalyticsSummary
 import com.example.util.ClosetSearchHelper
 import com.example.util.ClosetSearchHelper.deriveStyleTags
@@ -638,9 +641,10 @@ fun MyClosetScreen(
                                 val priceBreakdown = remember(outfit, inventoryItems, activeProfile) {
                                     AtelierPlanningHelper.estimateForSavedOutfit(outfit, inventoryItems, activeProfile)
                                 }
+                                val currentCurrency = LocalAppCurrency.current.currentCurrency
                                 val priceTag = (if (priceBreakdown.hasEstimatedPrices) "~" else "") +
-                                    AtelierPlanningHelper.formatUsd(priceBreakdown.totalUsd)
-                                val cpwLabel = formatCostPerWear(priceBreakdown.totalUsd, outfit.wearCount)
+                                    AtelierPlanningHelper.formatUsd(priceBreakdown.totalUsd, currentCurrency)
+                                val cpwLabel = formatCostPerWear(priceBreakdown.totalUsd, outfit.wearCount, currentCurrency)
                                 ClosetOutfitGridCard(
                                     outfit = outfit,
                                     estimatedPriceLabel = priceTag,
@@ -739,16 +743,41 @@ private fun ClosetOutfitGridCard(
 ) {
     val derivedTags = remember(outfit) { outfit.deriveStyleTags().take(2) }
     val designImageRes = remember(outfit) { OutfitDesignArtworkHelper.resolveOutfitImage(outfit) }
+    val hoverState = rememberStudioCardHoverState(
+        restElevation = 2.dp,
+        hoveredElevation = 11.dp,
+        hoveredScale = 1.016f,
+        hoveredImageScale = 1.05f,
+        hoveredLift = (-4).dp
+    )
 
     Card(
         onClick = onClick,
+        interactionSource = hoverState.interactionSource,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (hoverState.isHovered) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+            }
+        ),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = hoverState.elevation,
+            hoveredElevation = hoverState.elevation
+        ),
         shape = MaterialTheme.shapes.large,
         modifier = Modifier
             .fillMaxWidth()
+            .hoverable(hoverState.interactionSource)
+            .graphicsLayer {
+                scaleX = hoverState.scale
+                scaleY = hoverState.scale
+                translationY = hoverState.liftOffsetY.toPx()
+            }
             .testTag("saved_outfit_card_${outfit.id}")
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -757,12 +786,18 @@ private fun ClosetOutfitGridCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(134.dp)
+                    .clip(MaterialTheme.shapes.large)
             ) {
                 Image(
                     painter = painterResource(id = designImageRes),
                     contentDescription = "${outfit.title} — ${stringResource(R.string.cd_outfit_design_preview)}",
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = hoverState.imageScale
+                            scaleY = hoverState.imageScale
+                        }
                 )
                 Box(
                     modifier = Modifier

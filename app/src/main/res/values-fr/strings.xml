@@ -295,4 +295,88 @@
     <string name="language_picker_subtitle">Changez la langue instantanément. L\'arabe et l\'ourdou basculent automatiquement en RTL.</string>
     <string name="language_rtl_badge">RTL</string>
     <string name="cd_change_language">Changer la langue</string>
+
+    <!-- Currency Mode -->
+    <string name="currency_setting_title">Devise d\'affichage</string>
+    <string name="currency_change_cta">Changer</string>
+    <string name="currency_picker_title">Choisir la devise</string>
+    <string name="currency_picker_subtitle">Convertissez immédiatement les prix, budgets et coûts par port affichés.</string>
+    <string name="currency_rate_note">Taux de change approximatifs intégrés. Les données enregistrées restent en USD.</string>
+    <string name="cd_change_currency">Changer la devise</string>
+
+    <!-- Studio Promotional Banner -->
+    <string name="promo_restore_chip">Offres de saison (%1$d)</string>
+    <string name="promo_add_offer_chip">Ajouter une promo</string>
+    <string name="promo_min_spend">Min %1$s</string>
+    <string name="promo_copy_cta">Copier</string>
+    <string name="promo_code_copied">Copié !</string>
+    <string name="promo_manager_title">Offres &amp; codes boutique</string>
+    <string name="promo_manager_subtitle">Activez, supprimez ou ajoutez vos propres codes promo. Les offres sont stockées sur cet appareil.</string>
+    <string name="promo_add_section_title">Ajouter un code promo</string>
+    <string name="promo_field_title">Titre de l\'offre</string>
+    <string name="promo_field_code">Code promo</string>
+    <string name="promo_field_discount">Remise</string>
+    <string name="promo_field_min_spend">Achat min (USD)</string>
+    <string name="promo_form_error">Saisissez un titre et un code promo.</string>
+    <string name="promo_add_cta">Ajouter l\'offre</string>
+    <string name="promo_reset_defaults">Restaurer les offres</string>
+    <string name="action_done">Terminé</string>
+    <string name="cd_promo_pause">Mettre en pause</string>
+    <string name="cd_promo_resume">Reprendre</string>
+    <string name="cd_promo_manage">Gérer les codes promo</string>
+    <string name="cd_promo_dismiss">Masquer la bannière</string>
+    <string name="cd_promo_copy_code">Copier le code promo</string>
+    <string name="cd_promo_prev">Offre précédente</string>
+    <string name="cd_promo_next">Offre suivante</string>
+    <string name="promo_apply_in_planner_cta">Appliquer</string>
+
+    <!-- Planner Promo Discounts & Sync -->
+    <string name="planner_budget_cap_label">Plafond : %1$s</string>
+    <string name="planner_budget_net_planned">Net prévu</string>
+    <string name="planner_sync_synced">Synchronisé</string>
+    <string name="planner_sync_local">Local</string>
+    <string name="planner_promo_title">Code promo &amp; remises</string>
+    <string name="planner_promo_placeholder">Entrer un code (ex. NOOR20)</string>
+    <string name="planner_promo_apply_cta">Appliquer</string>
+    <string name="planner_promo_subtotal">Sous-total initial</string>
+    <string name="planner_promo_savings_label">Promo %1$s (%2$s)</string>
+    <string name="planner_promo_applied_msg">Code %1$s appliqué — %2$s économisés sur les articles éligibles.</string>
+    <string name="planner_promo_min_spend_hint">Ajoutez %1$s de %2$s pour débloquer %3$s.</string>
+    <string name="planner_promo_boutique_hint">Ajoutez des articles de %1$s pour débloquer %2$s.</string>
+    <string name="planner_promo_empty_list_hint">Ajoutez des articles à la liste pour calculer la remise %1$s.</string>
+    <string name="planner_promo_inactive_hint">Le code %1$s est en pause dans les offres du Studio.</string>
+    <string name="planner_promo_no_value_hint">Le code %1$s n\'a pas de remise chiffrée.</string>
+    <string name="planner_promo_invalid_hint">Le code %1$s est introuvable dans les offres actives.</string>
+    <string name="planner_promo_remove_cd">Retirer le code promo</string>
+    <string name="planner_owned_label">Possédé</string>
+    <string name="planner_trip_name_label">Nom du voyage / destination</string>
+    <string name="planner_trip_duration_label">Durée du voyage</string>
+    <string name="planner_days_one">%1$d jour</string>
+    <string name="planner_days_many">%1$d jours</string>
+    <string name="cd_trip_days_inc">Augmenter les jours</string>
+    <string name="planner_selected_count">%1$d sélectionnée(s)</string>
+    <string name="planner_open_closet_cta">Ouvrir mon dressing</string>
+    <string name="planner_packed_count">%1$d / %2$d prêt(s)</string>
+    <string name="action_add">Ajouter</string>
+    <string name="planner_dialog_budget_title">Définir le budget garde-robe</string>
+    <string name="planner_dialog_budget_label">Budget (USD)</string>
+    <string name="planner_dialog_add_item_title">Ajouter un article à la liste</string>
+    <string name="planner_dialog_price_label">Prix (USD)</string>
+    <string name="planner_dialog_size_label">Taille</string>
+
+    <!-- Additional Inventory & Closet UI Labels -->
+    <string name="inventory_closet_piece">Pièce du dressing</string>
+    <string name="inventory_tailor_prefix">Retouche : %1$s</string>
+    <string name="inventory_empty_rack">Portant vide</string>
+    <string name="closet_estimated_total">Estimé</string>
+
+    <!-- Inventory Color Palette Filter -->
+    <string name="inventory_color_palette_label">Palette de couleurs</string>
+    <string name="inventory_color_all_hues">Toutes teintes</string>
+    <string name="inventory_color_selected_count">%1$d sélectionnée(s)</string>
+    <string name="inventory_color_clear">Effacer</string>
+    <string name="inventory_color_clear_all">Effacer les filtres</string>
+    <string name="inventory_color_empty_title">Aucune teinte correspondante</string>
+    <string name="inventory_color_empty_body">Aucune pièce ne correspond à votre sélection de couleurs et de catégorie. Effacez une teinte pour voir plus d\'articles.</string>
+    <string name="cd_inventory_color_chip">Filtrer par %1$s, %2$d pièces correspondantes</string>
 </resources>

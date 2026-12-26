@@ -23,8 +23,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.Luggage
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.ShoppingBag
@@ -62,18 +66,26 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.SavedOutfit
+import com.example.ui.components.CurrencyChipButton
+import com.example.ui.components.CurrencyPickerDialog
 import com.example.ui.components.ScrollControlsDock
 import com.example.util.AtelierPlannerState
 import com.example.util.AtelierPlanningHelper
+import com.example.util.BoutiquePromo
+import com.example.util.LocalAppCurrency
 import com.example.util.PackingListEntry
 import com.example.util.PlannerActions
+import com.example.util.PromoEvaluation
+import com.example.util.PromoStatusKind
 import com.example.util.ShoppingChecklistItem
 
 @Composable
@@ -81,16 +93,24 @@ fun PlannerScreen(
     plannerState: AtelierPlannerState,
     savedOutfits: List<SavedOutfit>,
     plannerActions: PlannerActions,
+    availablePromos: List<BoutiquePromo> = emptyList(),
+    isAuthenticated: Boolean = false,
+    isSyncedToCloud: Boolean = false,
     onNavigateToCloset: () -> Unit = {}
 ) {
     var activeSection by rememberSaveable { mutableStateOf(0) } // 0 = Shopping, 1 = Travel Capsule
     var showBudgetDialog by rememberSaveable { mutableStateOf(false) }
     var showAddShoppingDialog by rememberSaveable { mutableStateOf(false) }
+    var showCurrencyPicker by rememberSaveable { mutableStateOf(false) }
     var customPackingDraft by rememberSaveable { mutableStateOf("") }
+    val appCurrencyController = LocalAppCurrency.current
 
     val listState = rememberLazyListState()
     val packingList = remember(plannerState.capsule, savedOutfits) {
         AtelierPlanningHelper.buildPackingList(plannerState.capsule, savedOutfits)
+    }
+    val promoEvaluation = remember(plannerState.appliedPromoCode, availablePromos, plannerState.shoppingList) {
+        plannerState.evaluatePromo(availablePromos)
     }
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -104,16 +124,29 @@ fun PlannerScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = stringResource(R.string.planner_title),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = stringResource(R.string.planner_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f).padding(end = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.planner_title),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = stringResource(R.string.planner_subtitle),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    CurrencyChipButton(
+                        currentCurrency = appCurrencyController.currentCurrency,
+                        onClick = { showCurrencyPicker = true }
                     )
                 }
             }
@@ -165,7 +198,20 @@ fun PlannerScreen(
                 item {
                     BudgetOverviewCard(
                         plannerState = plannerState,
+                        promoEvaluation = promoEvaluation,
+                        isAuthenticated = isAuthenticated,
+                        isSyncedToCloud = isSyncedToCloud,
                         onEditBudget = { showBudgetDialog = true }
+                    )
+                }
+
+                item {
+                    PromoCodePlannerCard(
+                        appliedPromoCode = plannerState.appliedPromoCode,
+                        availablePromos = availablePromos,
+                        promoEvaluation = promoEvaluation,
+                        onApplyPromoCode = plannerActions.onApplyPromoCode,
+                        onClearPromoCode = plannerActions.onClearPromoCode
                     )
                 }
 
@@ -321,14 +367,32 @@ fun PlannerScreen(
             onDismiss = { showAddShoppingDialog = false }
         )
     }
+    if (showCurrencyPicker) {
+        CurrencyPickerDialog(
+            currentCurrency = appCurrencyController.currentCurrency,
+            onSelectCurrency = appCurrencyController.onSelectCurrency,
+            onDismiss = { showCurrencyPicker = false }
+        )
+    }
 }
 
 @Composable
 private fun BudgetOverviewCard(
     plannerState: AtelierPlannerState,
+    promoEvaluation: PromoEvaluation,
+    isAuthenticated: Boolean,
+    isSyncedToCloud: Boolean,
     onEditBudget: () -> Unit
 ) {
-    val isOverBudget = plannerState.remainingBudgetUsd < 0.0
+    val currentCurrency = LocalAppCurrency.current.currentCurrency
+    val netPlanned = promoEvaluation.netTotalUsd
+    val netRemaining = plannerState.budgetCapUsd - netPlanned
+    val netUtilization = if (plannerState.budgetCapUsd > 0.0) {
+        (netPlanned / plannerState.budgetCapUsd).toFloat().coerceIn(0f, 1.5f)
+    } else {
+        0f
+    }
+    val isOverBudget = netRemaining < 0.0
     val barColor = if (isOverBudget) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary
 
     Card(
@@ -348,13 +412,60 @@ private fun BudgetOverviewCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.planner_budget_cap_title),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        if (isAuthenticated || isSyncedToCloud) {
+                            Surface(
+                                color = if (isSyncedToCloud) {
+                                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                },
+                                shape = CircleShape,
+                                modifier = Modifier.testTag("planner_sync_badge")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isSyncedToCloud) Icons.Default.CloudDone else Icons.Default.CloudOff,
+                                        contentDescription = null,
+                                        tint = if (isSyncedToCloud) {
+                                            MaterialTheme.colorScheme.onSecondaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            if (isSyncedToCloud) R.string.planner_sync_synced else R.string.planner_sync_local
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isSyncedToCloud) {
+                                            MaterialTheme.colorScheme.onSecondaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
                     Text(
-                        text = stringResource(R.string.planner_budget_cap_title),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        text = "Budget Cap: ${AtelierPlanningHelper.formatUsd(plannerState.budgetCapUsd)}",
+                        text = stringResource(
+                            R.string.planner_budget_cap_label,
+                            AtelierPlanningHelper.formatUsd(plannerState.budgetCapUsd, currentCurrency)
+                        ),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -376,7 +487,7 @@ private fun BudgetOverviewCard(
             }
 
             LinearProgressIndicator(
-                progress = { plannerState.budgetUtilization.coerceIn(0f, 1f) },
+                progress = { netUtilization.coerceIn(0f, 1f) },
                 color = barColor,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 strokeCap = StrokeCap.Round,
@@ -386,20 +497,73 @@ private fun BudgetOverviewCard(
                     .clip(CircleShape)
             )
 
+            if (promoEvaluation.hasDiscount && promoEvaluation.promo != null) {
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("planner_discount_breakdown")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = stringResource(R.string.planner_promo_subtotal),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = AtelierPlanningHelper.formatUsd(promoEvaluation.rawSubtotalUsd, currentCurrency),
+                                style = MaterialTheme.typography.labelSmall.copy(textDecoration = TextDecoration.LineThrough),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.planner_promo_savings_label,
+                                    promoEvaluation.normalizedCode,
+                                    promoEvaluation.promo.discountLabel
+                                ),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                            Text(
+                                text = "-${AtelierPlanningHelper.formatUsd(promoEvaluation.discountUsd, currentCurrency)}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.testTag("planner_promo_savings_amount")
+                            )
+                        }
+                    }
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 BudgetMetricTile(
-                    label = stringResource(R.string.planner_budget_planned),
-                    value = AtelierPlanningHelper.formatUsd(plannerState.plannedTotalUsd),
+                    label = stringResource(
+                        if (promoEvaluation.hasDiscount) R.string.planner_budget_net_planned else R.string.planner_budget_planned
+                    ),
+                    value = AtelierPlanningHelper.formatUsd(netPlanned, currentCurrency),
                     containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.weight(1f)
                 )
                 BudgetMetricTile(
                     label = stringResource(R.string.planner_budget_purchased),
-                    value = AtelierPlanningHelper.formatUsd(plannerState.purchasedTotalUsd),
+                    value = AtelierPlanningHelper.formatUsd(plannerState.purchasedTotalUsd, currentCurrency),
                     containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.weight(1f)
@@ -410,7 +574,7 @@ private fun BudgetOverviewCard(
                     } else {
                         stringResource(R.string.planner_budget_remaining)
                     },
-                    value = AtelierPlanningHelper.formatUsd(plannerState.remainingBudgetUsd),
+                    value = AtelierPlanningHelper.formatUsd(netRemaining, currentCurrency),
                     containerColor = if (isOverBudget) {
                         MaterialTheme.colorScheme.errorContainer
                     } else {
@@ -423,6 +587,194 @@ private fun BudgetOverviewCard(
                     },
                     modifier = Modifier.weight(1f)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PromoCodePlannerCard(
+    appliedPromoCode: String,
+    availablePromos: List<BoutiquePromo>,
+    promoEvaluation: PromoEvaluation,
+    onApplyPromoCode: (String) -> Unit,
+    onClearPromoCode: () -> Unit
+) {
+    val currentCurrency = LocalAppCurrency.current.currentCurrency
+    var codeDraft by rememberSaveable(appliedPromoCode) { mutableStateOf(appliedPromoCode) }
+    val activePromos = remember(availablePromos) { availablePromos.filter { it.active } }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("planner_promo_card")
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.LocalOffer,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = stringResource(R.string.planner_promo_title),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = codeDraft,
+                    onValueChange = { codeDraft = it.uppercase().replace(" ", "").take(24) },
+                    placeholder = { Text(stringResource(R.string.planner_promo_placeholder)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("planner_promo_input")
+                )
+                FilledTonalButton(
+                    onClick = { onApplyPromoCode(codeDraft) },
+                    enabled = codeDraft.isNotBlank(),
+                    modifier = Modifier
+                        .height(52.dp)
+                        .testTag("planner_promo_apply_button")
+                ) {
+                    Text(stringResource(R.string.planner_promo_apply_cta))
+                }
+            }
+
+            if (activePromos.isNotEmpty()) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(activePromos, key = { it.id }) { promo ->
+                        val selected = appliedPromoCode.equals(promo.code, ignoreCase = true)
+                        FilterChip(
+                            selected = selected,
+                            onClick = {
+                                if (selected) {
+                                    onClearPromoCode()
+                                } else {
+                                    codeDraft = promo.code
+                                    onApplyPromoCode(promo.code)
+                                }
+                            },
+                            label = {
+                                Text(
+                                    text = "${promo.code} • ${promo.discountLabel}",
+                                    fontFamily = FontFamily.Monospace,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                                )
+                            },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("planner_promo_chip_${promo.code}")
+                        )
+                    }
+                }
+            }
+
+            if (appliedPromoCode.isNotBlank()) {
+                val (bg, fg, message) = when (promoEvaluation.statusKind) {
+                    PromoStatusKind.APPLIED -> Triple(
+                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                        MaterialTheme.colorScheme.onSecondaryContainer,
+                        stringResource(
+                            R.string.planner_promo_applied_msg,
+                            promoEvaluation.normalizedCode,
+                            AtelierPlanningHelper.formatUsd(promoEvaluation.discountUsd, currentCurrency)
+                        )
+                    )
+                    PromoStatusKind.MIN_SPEND_NOT_MET -> Triple(
+                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
+                        MaterialTheme.colorScheme.onTertiaryContainer,
+                        stringResource(
+                            R.string.planner_promo_min_spend_hint,
+                            AtelierPlanningHelper.formatUsd(promoEvaluation.minSpendShortfallUsd, currentCurrency),
+                            promoEvaluation.promo?.boutiqueName ?: "",
+                            promoEvaluation.normalizedCode
+                        )
+                    )
+                    PromoStatusKind.BOUTIQUE_NO_MATCH -> Triple(
+                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
+                        MaterialTheme.colorScheme.onTertiaryContainer,
+                        stringResource(
+                            R.string.planner_promo_boutique_hint,
+                            promoEvaluation.promo?.boutiqueName ?: "",
+                            promoEvaluation.normalizedCode
+                        )
+                    )
+                    PromoStatusKind.EMPTY_LIST -> Triple(
+                        MaterialTheme.colorScheme.surfaceVariant,
+                        MaterialTheme.colorScheme.onSurfaceVariant,
+                        stringResource(R.string.planner_promo_empty_list_hint, promoEvaluation.normalizedCode)
+                    )
+                    PromoStatusKind.INACTIVE -> Triple(
+                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
+                        MaterialTheme.colorScheme.onErrorContainer,
+                        stringResource(R.string.planner_promo_inactive_hint, promoEvaluation.normalizedCode)
+                    )
+                    PromoStatusKind.NO_NUMERIC_VALUE -> Triple(
+                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
+                        MaterialTheme.colorScheme.onTertiaryContainer,
+                        stringResource(R.string.planner_promo_no_value_hint, promoEvaluation.normalizedCode)
+                    )
+                    else -> Triple(
+                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
+                        MaterialTheme.colorScheme.onErrorContainer,
+                        stringResource(R.string.planner_promo_invalid_hint, promoEvaluation.normalizedCode)
+                    )
+                }
+
+                Surface(
+                    color = bg,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("planner_promo_status_banner")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                            color = fg,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = {
+                                codeDraft = ""
+                                onClearPromoCode()
+                            },
+                            modifier = Modifier.testTag("planner_promo_remove_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = stringResource(R.string.planner_promo_remove_cd),
+                                tint = fg,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -536,8 +888,13 @@ private fun ShoppingItemRowCard(
                     )
                 }
             }
+            val currentCurrency = LocalAppCurrency.current.currentCurrency
             Text(
-                text = if (item.priceUsd <= 0.0) "Owned" else AtelierPlanningHelper.formatUsd(item.priceUsd),
+                text = if (item.priceUsd <= 0.0) {
+                    stringResource(R.string.planner_owned_label)
+                } else {
+                    AtelierPlanningHelper.formatUsd(item.priceUsd, currentCurrency)
+                },
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 color = if (item.priceUsd <= 0.0) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
             )
@@ -581,7 +938,7 @@ private fun TripCapsuleConfigCard(
             OutlinedTextField(
                 value = capsule.tripName,
                 onValueChange = { onUpdateMeta(it, capsule.daysCount, capsule.climate) },
-                label = { Text("Trip / Destination Name") },
+                label = { Text(stringResource(R.string.planner_trip_name_label)) },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -593,7 +950,7 @@ private fun TripCapsuleConfigCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Trip Duration",
+                    text = stringResource(R.string.planner_trip_duration_label),
                     style = MaterialTheme.typography.labelLarge
                 )
                 Row(
@@ -611,7 +968,10 @@ private fun TripCapsuleConfigCard(
                         shape = CircleShape
                     ) {
                         Text(
-                            text = "${capsule.daysCount} day${if (capsule.daysCount == 1) "" else "s"}",
+                            text = stringResource(
+                                if (capsule.daysCount == 1) R.string.planner_days_one else R.string.planner_days_many,
+                                capsule.daysCount
+                            ),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
@@ -621,7 +981,7 @@ private fun TripCapsuleConfigCard(
                         onClick = { onUpdateMeta(capsule.tripName, (capsule.daysCount + 1).coerceAtMost(30), capsule.climate) },
                         modifier = Modifier.testTag("capsule_days_increment")
                     ) {
-                        Icon(imageVector = Icons.Default.Add, contentDescription = "Increase trip days")
+                        Icon(imageVector = Icons.Default.Add, contentDescription = stringResource(R.string.cd_trip_days_inc))
                     }
                 }
             }
@@ -670,7 +1030,10 @@ private fun CapsuleSavedOutfitsSelectorCard(
                     shape = CircleShape
                 ) {
                     Text(
-                        text = "${includedIds.count { id -> savedOutfits.any { it.id == id } }} selected",
+                        text = stringResource(
+                            R.string.planner_selected_count,
+                            includedIds.count { id -> savedOutfits.any { it.id == id } }
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -688,7 +1051,7 @@ private fun CapsuleSavedOutfitsSelectorCard(
                     onClick = onNavigateToCloset,
                     modifier = Modifier.minimumInteractiveComponentSize()
                 ) {
-                    Text("Open My Closet")
+                    Text(stringResource(R.string.planner_open_closet_cta))
                 }
             } else {
                 savedOutfits.forEach { outfit ->
@@ -771,7 +1134,7 @@ private fun PackingHeaderAndAddCard(
                     style = MaterialTheme.typography.titleMedium
                 )
                 Text(
-                    text = "$packedCount / ${packingList.size} packed",
+                    text = stringResource(R.string.planner_packed_count, packedCount, packingList.size),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.secondary
                 )
@@ -812,7 +1175,7 @@ private fun PackingHeaderAndAddCard(
                 ) {
                     Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Add")
+                    Text(stringResource(R.string.action_add))
                 }
             }
         }
@@ -904,12 +1267,12 @@ private fun EditBudgetCapDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Set Wardrobe Budget Cap") },
+        title = { Text(stringResource(R.string.planner_dialog_budget_title)) },
         text = {
             OutlinedTextField(
                 value = input,
                 onValueChange = { input = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                label = { Text("Budget (USD)") },
+                label = { Text(stringResource(R.string.planner_dialog_budget_label)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
                 modifier = Modifier
@@ -946,7 +1309,7 @@ private fun AddShoppingItemDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Shopping List Item") },
+        title = { Text(stringResource(R.string.planner_dialog_add_item_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
@@ -969,7 +1332,7 @@ private fun AddShoppingItemDialog(
                     OutlinedTextField(
                         value = priceInput,
                         onValueChange = { priceInput = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                        label = { Text("Price (USD)") },
+                        label = { Text(stringResource(R.string.planner_dialog_price_label)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier
@@ -979,7 +1342,7 @@ private fun AddShoppingItemDialog(
                     OutlinedTextField(
                         value = sizeNote,
                         onValueChange = { sizeNote = it },
-                        label = { Text("Size") },
+                        label = { Text(stringResource(R.string.planner_dialog_size_label)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )

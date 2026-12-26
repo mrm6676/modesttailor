@@ -70,17 +70,23 @@ import com.example.data.model.AiCuratedOutfit
 import com.example.data.model.InventoryItem
 import com.example.data.model.SavedOutfit
 import com.example.data.model.StyleProfile
+import com.example.util.AppCurrency
 import com.example.util.AtelierPlanningHelper
 import com.example.util.ClosetSearchHelper.deriveStyleTags
+import com.example.util.LocalAppCurrency
 import com.example.util.OutfitDesignArtworkHelper
 import com.example.util.OutfitPriceBreakdown
 import com.google.firebase.Timestamp
 import java.text.SimpleDateFormat
 import java.util.Locale
 
-internal fun formatCostPerWear(totalUsd: Double, wearCount: Int): String? {
+internal fun formatCostPerWear(
+    totalUsd: Double,
+    wearCount: Int,
+    currency: AppCurrency = AppCurrency.USD
+): String? {
     if (wearCount <= 0 || totalUsd <= 0.0) return null
-    return "${AtelierPlanningHelper.formatUsd(totalUsd / wearCount)} / wear"
+    return "${AtelierPlanningHelper.formatUsd(totalUsd / wearCount, currency)} / wear"
 }
 
 internal fun formatLastWornDate(timestamp: Timestamp?): String? {
@@ -106,6 +112,7 @@ internal fun ClosetOutfitDetailDialog(
     onEditNotes: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val currentCurrency = LocalAppCurrency.current.currentCurrency
     val breakdown = remember(outfit, inventoryItems, styleProfile) {
         AtelierPlanningHelper.estimateForSavedOutfit(outfit, inventoryItems, styleProfile)
     }
@@ -177,7 +184,7 @@ internal fun ClosetOutfitDetailDialog(
                     ) {
                         val prefix = if (breakdown.hasEstimatedPrices) "~" else ""
                         Text(
-                            text = "$prefix${AtelierPlanningHelper.formatUsd(breakdown.totalUsd)} est.",
+                            text = "$prefix${AtelierPlanningHelper.formatUsd(breakdown.totalUsd, currentCurrency)} est.",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -426,6 +433,7 @@ internal fun CuratedOutfitDetailDialog(
     onShare: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val currentCurrency = LocalAppCurrency.current.currentCurrency
     val breakdown = remember(outfit, inventoryItems, styleProfile, season) {
         AtelierPlanningHelper.estimateForCuratedOutfit(outfit, inventoryItems, styleProfile, season)
     }
@@ -480,7 +488,7 @@ internal fun CuratedOutfitDetailDialog(
                     ) {
                         val prefix = if (breakdown.hasEstimatedPrices) "~" else ""
                         Text(
-                            text = "$prefix${AtelierPlanningHelper.formatUsd(breakdown.totalUsd)} est.",
+                            text = "$prefix${AtelierPlanningHelper.formatUsd(breakdown.totalUsd, currentCurrency)} est.",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -638,6 +646,7 @@ internal fun OutfitPricingAndComfortSection(
         else -> MaterialTheme.colorScheme.onSecondaryContainer
     }
 
+    val currentCurrency = LocalAppCurrency.current.currentCurrency
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Price Breakdown Card
         Surface(
@@ -674,7 +683,7 @@ internal fun OutfitPricingAndComfortSection(
                     }
                     val totalPrefix = if (breakdown.hasEstimatedPrices) "~" else ""
                     Text(
-                        text = "$totalPrefix${AtelierPlanningHelper.formatUsd(breakdown.totalUsd)}",
+                        text = "$totalPrefix${AtelierPlanningHelper.formatUsd(breakdown.totalUsd, currentCurrency)}",
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -711,8 +720,8 @@ internal fun OutfitPricingAndComfortSection(
                         }
                         val priceLabel = when {
                             piece.isOwnedOrCloset -> "Owned"
-                            piece.isEstimatedPrice -> "~${AtelierPlanningHelper.formatUsd(piece.priceUsd)}"
-                            else -> AtelierPlanningHelper.formatUsd(piece.priceUsd)
+                            piece.isEstimatedPrice -> "~${AtelierPlanningHelper.formatUsd(piece.priceUsd, currentCurrency)}"
+                            else -> AtelierPlanningHelper.formatUsd(piece.priceUsd, currentCurrency)
                         }
                         Text(
                             text = priceLabel,
@@ -838,7 +847,8 @@ private fun OutfitWearTrackerCard(
     onLogWear: () -> Unit,
     onAdjustWear: (Int) -> Unit
 ) {
-    val cpw = remember(totalUsd, wearCount) { formatCostPerWear(totalUsd, wearCount) }
+    val currentCurrency = LocalAppCurrency.current.currentCurrency
+    val cpw = remember(totalUsd, wearCount, currentCurrency) { formatCostPerWear(totalUsd, wearCount, currentCurrency) }
     val lastWornLabel = remember(lastWornAt) { formatLastWornDate(lastWornAt) }
     val countText = when (wearCount) {
         0 -> stringResource(R.string.wear_count_zero)

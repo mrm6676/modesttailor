@@ -302,6 +302,7 @@ const TAG_KEYWORD_RULES = [
 
 const DEFAULT_PLANNER_STATE = {
   budgetCapUsd: 350,
+  appliedPromoCode: "",
   shoppingList: [],
   capsule: {
     tripName: "Weekend Getaway",
@@ -327,6 +328,7 @@ const state = {
   customNote: "",
   composerResult: null,
   inventoryFilter: "All",
+  inventoryColors: [],
   closetFilter: "All",
   closetSubTab: "outfits",
   closetSearch: "",
@@ -1807,6 +1809,7 @@ function loadPlanner() {
     const capsule = parsed?.capsule || {};
     return {
       budgetCapUsd: Number.isFinite(cap) && cap >= 10 ? cap : 350,
+      appliedPromoCode: normalizePromoCodeJs(parsed?.appliedPromoCode || ""),
       shoppingList: Array.isArray(parsed?.shoppingList) ? parsed.shoppingList : [],
       capsule: {
         tripName: typeof capsule.tripName === "string" && capsule.tripName.trim() ? capsule.tripName.trim() : "Weekend Getaway",
@@ -1835,12 +1838,16 @@ function savePlannerToStorage(planner) {
 }
 
 function formatUsd(amount) {
-  const safe = Number.isFinite(Number(amount)) ? Number(amount) : 0;
-  const absVal = Math.abs(safe);
-  const formatted = Math.abs(absVal - Math.round(absVal)) < 0.005
-    ? String(Math.round(absVal))
-    : absVal.toFixed(2);
-  return safe < -0.005 ? `-$${formatted}` : `$${formatted}`;
+  const meta = getCurrencyMeta(state.currency);
+  const raw = Number.isFinite(Number(amount)) ? Number(amount) : 0;
+  const converted = raw * meta.rate;
+  const isNegative = converted < -0.005;
+  const absVal = Math.abs(converted);
+  const hasFraction = Math.abs(absVal - Math.round(absVal)) >= 0.005 && absVal < 100;
+  const formatted = hasFraction
+    ? absVal.toFixed(2)
+    : Math.round(absVal).toLocaleString("en-US");
+  return isNegative ? `-${meta.symbol}${formatted}` : `${meta.symbol}${formatted}`;
 }
 
 function inferPieceCategoryJs(pieceText) {
@@ -3055,6 +3062,184 @@ function adjustOutfitWear(outfitId, nextCount) {
   }
 }
 
+const INVENTORY_COLOR_I18N = {
+  en: {
+    label: "Color Palette",
+    allHues: "All Hues",
+    selected: (n) => `${n} selected`,
+    clear: "Clear",
+    clearAll: "Clear Filters",
+    emptyTitle: "No Matching Hues",
+    emptyBody: "No boutique garments match your current color palette and audience filters. Try clearing a hue to see more pieces."
+  },
+  ar: {
+    label: "لوحة الألوان",
+    allHues: "جميع الألوان",
+    selected: (n) => `${n} محدد`,
+    clear: "مسح",
+    clearAll: "مسح الفلاتر",
+    emptyTitle: "لا توجد ألوان مطابقة",
+    emptyBody: "لا توجد قطع مطابقة لاختيار الألوان والفئة الحالية. جرّب مسح أحد الألوان لعرض المزيد."
+  },
+  fr: {
+    label: "Palette de couleurs",
+    allHues: "Toutes teintes",
+    selected: (n) => `${n} sélectionnée(s)`,
+    clear: "Effacer",
+    clearAll: "Effacer les filtres",
+    emptyTitle: "Aucune teinte correspondante",
+    emptyBody: "Aucune pièce ne correspond à votre sélection de couleurs et de catégorie. Effacez une teinte pour voir plus d'articles."
+  },
+  tr: {
+    label: "Renk Paleti",
+    allHues: "Tüm Renkler",
+    selected: (n) => `${n} seçili`,
+    clear: "Temizle",
+    clearAll: "Filtreleri Temizle",
+    emptyTitle: "Eşleşen Renk Yok",
+    emptyBody: "Seçtiğiniz renk paleti ve kategoriye uyan parça bulunamadı. Daha fazla ürün görmek için bir rengi kaldırın."
+  },
+  ur: {
+    label: "رنگوں کا پیلیٹ",
+    allHues: "تمام رنگ",
+    selected: (n) => `${n} منتخب`,
+    clear: "صاف کریں",
+    clearAll: "فلٹر صاف کریں",
+    emptyTitle: "کوئی مماثل رنگ نہیں ملا",
+    emptyBody: "موجودہ رنگوں اور زمرے کے مطابق کوئی لباس دستیاب نہیں۔ مزید ملبوسات دیکھنے کے لیے کسی رنگ کو ہٹائیں۔"
+  }
+};
+
+const INVENTORY_COLOR_RULES = [
+  { name: "Rosewood", re: /\brosewood\b/i },
+  { name: "Silk Ivory", re: /\b(?:silk ivory|ivory|cream)\b/i },
+  { name: "Sage Olive", re: /\b(?:sage olive|sage|olive)\b/i },
+  { name: "Warm Camel", re: /\b(?:warm camel|camel|khaki|tan)\b/i },
+  { name: "Dusty Mauve", re: /\b(?:dusty mauve|dusty rose|mauve|blush)\b/i },
+  { name: "Chambray Blue", re: /\b(?:chambray blue|chambray|denim|navy|blue)\b/i },
+  { name: "Espresso", re: /\b(?:espresso|chocolate|mocha)\b/i },
+  { name: "Champagne Gold", re: /\b(?:champagne gold|champagne|gold|brass)\b/i }
+];
+
+function getColorFilterI18n() {
+  return INVENTORY_COLOR_I18N[state.language] || INVENTORY_COLOR_I18N.en;
+}
+
+function resolveAtelierColorHex(colorName) {
+  const clean = String(colorName || "").trim().toLowerCase();
+  const exact = (CATALOG.colors || []).find((c) => c.name.toLowerCase() === clean);
+  if (exact) return exact.hex;
+  const fuzzy = INVENTORY_COLOR_RULES.find((r) => r.re.test(clean));
+  if (fuzzy) {
+    const def = (CATALOG.colors || []).find((c) => c.name === fuzzy.name);
+    if (def) return def.hex;
+  }
+  return "#6e3b49";
+}
+
+function isLightHex(hex) {
+  const raw = String(hex || "").replace("#", "");
+  if (raw.length !== 6) return false;
+  const r = parseInt(raw.slice(0, 2), 16);
+  const g = parseInt(raw.slice(2, 4), 16);
+  const b = parseInt(raw.slice(4, 6), 16);
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 165;
+}
+
+function matchesInventoryColorFilter(itemColor, selectedColor) {
+  const target = String(selectedColor || "").trim();
+  if (!target) return true;
+  const actual = String(itemColor || "").trim();
+  if (!actual) return false;
+  if (actual.toLowerCase() === target.toLowerCase()) return true;
+  if (actual.toLowerCase().includes(target.toLowerCase()) || target.toLowerCase().includes(actual.toLowerCase())) {
+    return true;
+  }
+  const rule = INVENTORY_COLOR_RULES.find((r) => r.name.toLowerCase() === target.toLowerCase());
+  return Boolean(rule && rule.re.test(actual));
+}
+
+function matchesAnyInventoryColor(itemColor, selectedColors) {
+  if (!Array.isArray(selectedColors) || selectedColors.length === 0) return true;
+  return selectedColors.some((hue) => matchesInventoryColorFilter(itemColor, hue));
+}
+
+function buildInventoryColorOptions(items) {
+  const map = new Map();
+  (CATALOG.colors || []).forEach((c) => map.set(c.name.toLowerCase(), { name: c.name, hex: c.hex }));
+  (items || []).forEach((item) => {
+    const cleaned = String(item.color || "").trim();
+    if (!cleaned) return;
+    const alreadyCovered = Array.from(map.values()).some((opt) => matchesInventoryColorFilter(cleaned, opt.name));
+    if (!alreadyCovered) {
+      map.set(cleaned.toLowerCase(), { name: cleaned, hex: resolveAtelierColorHex(cleaned) });
+    }
+  });
+  return Array.from(map.values());
+}
+
+function renderInventoryColorBar(allItems, audienceFiltered) {
+  const row = document.getElementById("inventory-color-swatches");
+  const labelEl = document.getElementById("inventory-color-filter-label");
+  const selectedPill = document.getElementById("inventory-color-selected-pill");
+  const clearBtn = document.getElementById("inventory-color-clear-btn");
+  if (!row) return;
+
+  const ct = getColorFilterI18n();
+  const selectedColors = Array.isArray(state.inventoryColors) ? state.inventoryColors : [];
+  if (labelEl) labelEl.textContent = ct.label;
+  if (selectedPill) {
+    selectedPill.textContent = ct.selected(selectedColors.length);
+    selectedPill.classList.toggle("hidden", selectedColors.length === 0);
+  }
+  if (clearBtn) {
+    clearBtn.textContent = ct.clear;
+    clearBtn.classList.toggle("hidden", selectedColors.length === 0);
+  }
+
+  const options = buildInventoryColorOptions(allItems);
+  const allBtn = el("button", `color-filter-pill is-all${selectedColors.length === 0 ? " active" : ""}`, ct.allHues);
+  allBtn.type = "button";
+  allBtn.setAttribute("aria-pressed", selectedColors.length === 0 ? "true" : "false");
+  allBtn.addEventListener("click", () => {
+    state.inventoryColors = [];
+    renderInventory();
+  });
+
+  const hueButtons = options.map((opt) => {
+    const isActive = selectedColors.some((s) => s.toLowerCase() === opt.name.toLowerCase());
+    const count = audienceFiltered.filter((item) => matchesInventoryColorFilter(item.color, opt.name)).length;
+    const btn = el(
+      "button",
+      `color-filter-pill${isActive ? " active" : ""}${count === 0 && !isActive ? " is-empty" : ""}`
+    );
+    btn.type = "button";
+    btn.setAttribute("aria-pressed", isActive ? "true" : "false");
+    btn.setAttribute("aria-label", `${opt.name} (${count})`);
+
+    const dot = el("span", "color-filter-dot");
+    dot.style.backgroundColor = opt.hex;
+    if (isActive) {
+      dot.textContent = "\u2713";
+      dot.style.color = isLightHex(opt.hex) ? "#2b2023" : "#ffffff";
+    }
+    const textLabel = count > 0 ? `${opt.name} (${count})` : opt.name;
+    btn.append(dot, document.createTextNode(textLabel));
+    btn.addEventListener("click", () => {
+      const prev = Array.isArray(state.inventoryColors) ? state.inventoryColors : [];
+      if (prev.some((s) => s.toLowerCase() === opt.name.toLowerCase())) {
+        state.inventoryColors = prev.filter((s) => s.toLowerCase() !== opt.name.toLowerCase());
+      } else {
+        state.inventoryColors = [...prev, opt.name];
+      }
+      renderInventory();
+    });
+    return btn;
+  });
+
+  row.replaceChildren(allBtn, ...hueButtons);
+}
+
 function renderInventory() {
   const items = state.inventory || [];
   const inStockItems = items.filter((i) => i.inStock !== false);
@@ -3092,7 +3277,7 @@ function renderInventory() {
     );
   }
 
-  const filtered = items.filter((item) => {
+  const audienceFiltered = items.filter((item) => {
     if (state.inventoryFilter === "Exact Size Match") {
       return item.inStock !== false && matchesItemSavedSizes(item, state.profile);
     }
@@ -3108,16 +3293,41 @@ function renderInventory() {
     return true;
   });
 
+  renderInventoryColorBar(items, audienceFiltered);
+
+  const selectedColors = Array.isArray(state.inventoryColors) ? state.inventoryColors : [];
+  const filtered = selectedColors.length === 0
+    ? audienceFiltered
+    : audienceFiltered.filter((item) => matchesAnyInventoryColor(item.color, selectedColors));
+
   const grid = document.getElementById("inventory-grid");
   const emptyEl = document.getElementById("inventory-empty-state");
+  const emptyTitleEl = document.getElementById("inventory-empty-title");
+  const emptyMsgEl = document.getElementById("inventory-empty-message");
+  const emptyClearBtn = document.getElementById("inventory-empty-clear-btn");
   if (!grid || !emptyEl) return;
 
   if (filtered.length === 0) {
     grid.replaceChildren();
     emptyEl.classList.remove("hidden");
+    const hasFilters = items.length > 0 && (state.inventoryFilter !== "All" || selectedColors.length > 0);
+    const ct = getColorFilterI18n();
+    if (emptyTitleEl) {
+      emptyTitleEl.textContent = hasFilters ? ct.emptyTitle : "No Matching Boutique Stock";
+    }
+    if (emptyMsgEl) {
+      emptyMsgEl.textContent = hasFilters
+        ? ct.emptyBody
+        : "Add a new boutique garment or switch your filter to view all local inventory items.";
+    }
+    if (emptyClearBtn) {
+      emptyClearBtn.textContent = ct.clearAll;
+      emptyClearBtn.classList.toggle("hidden", !hasFilters);
+    }
     return;
   }
 
+  if (emptyClearBtn) emptyClearBtn.classList.add("hidden");
   emptyEl.classList.add("hidden");
   const cards = filtered.map((item) => {
     const isInStock = item.inStock !== false;
@@ -3158,16 +3368,20 @@ function renderInventory() {
             : "alteration-pill-done";
       badges.append(el("span", `pill ${altClass}`, `Tailor: ${item.alterationStatus}`));
     }
-    topRow.append(badges, el("span", "inventory-price", `$${Math.round(Number(item.priceUsd) || 0)}`));
+    topRow.append(badges, el("span", "inventory-price", formatUsd(Number(item.priceUsd) || 0)));
     card.append(topRow);
 
     card.append(el("h3", "serif-title inventory-card-title", item.name));
 
     const metaRow = el("div", "inventory-meta-row");
+    const colorChip = el("span", "tag-chip inventory-card-color-chip");
+    const colorDot = el("span", "inventory-card-color-dot");
+    colorDot.style.backgroundColor = resolveAtelierColorHex(item.color);
+    colorChip.append(colorDot, document.createTextNode(item.color || "Neutral"));
     metaRow.append(
       el("span", "tag-chip", item.boutiqueName || "Local Atelier"),
       el("span", "tag-chip", `Size: ${item.sizeRange || "One Size"}`),
-      el("span", "tag-chip", item.color || "Neutral")
+      colorChip
     );
     if (item.trendTag) {
       metaRow.append(el("span", "tag-chip", item.trendTag));
@@ -3298,16 +3512,301 @@ function renderPlanner() {
   renderPlannerCapsule(planner);
 }
 
+const PLANNER_PROMO_I18N = {
+  en: {
+    applyInPlanner: "Apply in Planner",
+    budgetOverview: "Budget Overview",
+    budgetCap: (v) => `Budget Cap: ${v}`,
+    editBudget: "Edit Budget",
+    subtotal: "Original Subtotal",
+    savingsLabel: (c, d) => `Promo ${c} (${d})`,
+    planned: "Planned",
+    netPlanned: "Net Planned",
+    purchased: "Purchased",
+    remaining: "Remaining",
+    overBudget: "Over Budget",
+    promoTitle: "Promo Code & Discounts",
+    promoPlaceholder: "Enter code (e.g. NOOR20)",
+    apply: "Apply",
+    addItem: "+ Add Shopping Item",
+    clearPurchased: "Clear Purchased",
+    owned: "Owned",
+    remove: "Remove",
+    appliedMsg: (c, s) => `Code ${c} applied — saving ${s} on eligible items.`,
+    minSpendHint: (s, b, c) => `Add ${s} more from ${b} to unlock ${c}.`,
+    boutiqueHint: (b, c) => `Add items from ${b} to unlock ${c}.`,
+    emptyListHint: (c) => `Add shopping list items to calculate savings for ${c}.`,
+    inactiveHint: (c) => `Code ${c} is currently paused in Studio Offers.`,
+    noValueHint: (c) => `Code ${c} has no numeric discount (e.g. 20% OFF or $25 OFF).`,
+    invalidHint: (c) => `Code ${c} was not found in active Studio Offers.`,
+    appliedToast: (c) => `Applied promo code ${c} in Planner.`,
+    removedToast: (c) => `Removed promo code ${c}.`
+  },
+  ar: {
+    applyInPlanner: "تطبيق في المخطط",
+    budgetOverview: "نظرة عامة على الميزانية",
+    budgetCap: (v) => `سقف الميزانية: ${v}`,
+    editBudget: "تعديل الميزانية",
+    subtotal: "المجموع الأصلي",
+    savingsLabel: (c, d) => `كود ${c} (${d})`,
+    planned: "المخطط",
+    netPlanned: "الصافي المخطط",
+    purchased: "المشترى",
+    remaining: "المتبقي",
+    overBudget: "تجاوز الميزانية",
+    promoTitle: "أكواد الخصم والعروض",
+    promoPlaceholder: "أدخل الكود (مثال NOOR20)",
+    apply: "تطبيق",
+    addItem: "+ إضافة قطعة للتسوق",
+    clearPurchased: "مسح المشتريات",
+    owned: "مملوك",
+    remove: "حذف",
+    appliedMsg: (c, s) => `تم تطبيق الكود ${c} — توفير ${s} على القطع المؤهلة.`,
+    minSpendHint: (s, b, c) => `أضف ${s} أخرى من ${b} لتفعيل ${c}.`,
+    boutiqueHint: (b, c) => `أضف قطعًا من ${b} لتفعيل الكود ${c}.`,
+    emptyListHint: (c) => `أضف قطعًا لقائمة التسوق لحساب خصم ${c}.`,
+    inactiveHint: (c) => `الكود ${c} متوقف حاليًا في عروض الاستوديو.`,
+    noValueHint: (c) => `الكود ${c} لا يحتوي على قيمة خصم رقمية.`,
+    invalidHint: (c) => `الكود ${c} غير موجود في العروض النشطة.`,
+    appliedToast: (c) => `تم تطبيق الكود ${c} في المخطط.`,
+    removedToast: (c) => `تم إزالة الكود ${c}.`
+  },
+  fr: {
+    applyInPlanner: "Appliquer au Plan",
+    budgetOverview: "Aperçu du Budget",
+    budgetCap: (v) => `Plafond : ${v}`,
+    editBudget: "Modifier",
+    subtotal: "Sous-total initial",
+    savingsLabel: (c, d) => `Code ${c} (${d})`,
+    planned: "Prévu",
+    netPlanned: "Net Prévu",
+    purchased: "Acheté",
+    remaining: "Restant",
+    overBudget: "Dépassé",
+    promoTitle: "Code Promo & Remises",
+    promoPlaceholder: "Entrer un code (ex. NOOR20)",
+    apply: "Appliquer",
+    addItem: "+ Ajouter un Article",
+    clearPurchased: "Effacer les Achats",
+    owned: "Possédé",
+    remove: "Retirer",
+    appliedMsg: (c, s) => `Code ${c} appliqué — économie de ${s} sur les articles éligibles.`,
+    minSpendHint: (s, b, c) => `Ajoutez ${s} de chez ${b} pour débloquer ${c}.`,
+    boutiqueHint: (b, c) => `Ajoutez des articles de ${b} pour débloquer ${c}.`,
+    emptyListHint: (c) => `Ajoutez des articles pour calculer la remise ${c}.`,
+    inactiveHint: (c) => `Le code ${c} est actuellement en pause.`,
+    noValueHint: (c) => `Le code ${c} n'a pas de remise chiffrée.`,
+    invalidHint: (c) => `Code ${c} introuvable dans les offres actives.`,
+    appliedToast: (c) => `Code promo ${c} appliqué au Planificateur.`,
+    removedToast: (c) => `Code promo ${c} retiré.`
+  },
+  tr: {
+    applyInPlanner: "Planlayıcıda Uygula",
+    budgetOverview: "Bütçe Özeti",
+    budgetCap: (v) => `Bütçe Limiti: ${v}`,
+    editBudget: "Düzenle",
+    subtotal: "İlk Ara Toplam",
+    savingsLabel: (c, d) => `Kod ${c} (${d})`,
+    planned: "Planlanan",
+    netPlanned: "Net Planlanan",
+    purchased: "Satın Alınan",
+    remaining: "Kalan",
+    overBudget: "Bütçe Aşıldı",
+    promoTitle: "Promosyon Kodu & İndirimler",
+    promoPlaceholder: "Kod girin (ör. NOOR20)",
+    apply: "Uygula",
+    addItem: "+ Alışveriş Ürünü Ekle",
+    clearPurchased: "Alınanları Temizle",
+    owned: "Mevcut",
+    remove: "Kaldır",
+    appliedMsg: (c, s) => `${c} uygulandı — uygun ürünlerde ${s} tasarruf.`,
+    minSpendHint: (s, b, c) => `${c} için ${b} mağazasından ${s} daha ekleyin.`,
+    boutiqueHint: (b, c) => `${c} kodunu açmak için ${b} ürünleri ekleyin.`,
+    emptyListHint: (c) => `${c} tasarrufunu görmek için ürün ekleyin.`,
+    inactiveHint: (c) => `${c} kodu şu anda duraklatıldı.`,
+    noValueHint: (c) => `${c} kodunda sayısal indirim değeri yok.`,
+    invalidHint: (c) => `${c} kodu aktif tekliflerde bulunamadı.`,
+    appliedToast: (c) => `${c} kodu Planlayıcıda uygulandı.`,
+    removedToast: (c) => `${c} kodu kaldırıldı.`
+  },
+  ur: {
+    applyInPlanner: "پلانر میں لگائیں",
+    budgetOverview: "بجٹ کا جائزہ",
+    budgetCap: (v) => `بجٹ کی حد: ${v}`,
+    editBudget: "بجٹ بدلیں",
+    subtotal: "اصل مجموعہ",
+    savingsLabel: (c, d) => `کوڈ ${c} (${d})`,
+    planned: "منصوبہ بند",
+    netPlanned: "خالص منصوبہ بند",
+    purchased: "خریدا گیا",
+    remaining: "باقی",
+    overBudget: "بجٹ سے زیادہ",
+    promoTitle: "پرومو کوڈ اور رعایت",
+    promoPlaceholder: "کوڈ درج کریں (مثلاً NOOR20)",
+    apply: "لاگو کریں",
+    addItem: "+ خریداری آئٹم شامل کریں",
+    clearPurchased: "خریدی ہوئی صاف کریں",
+    owned: "موجود",
+    remove: "ہٹائیں",
+    appliedMsg: (c, s) => `کوڈ ${c} لاگو ہوگیا — اہل آئٹمز پر ${s} بچت۔`,
+    minSpendHint: (s, b, c) => `${c} کے لیے ${b} سے مزید ${s} شامل کریں۔`,
+    boutiqueHint: (b, c) => `${c} کے لیے ${b} کے آئٹمز شامل کریں۔`,
+    emptyListHint: (c) => `${c} کی رعایت کے لیے آئٹمز شامل کریں۔`,
+    inactiveHint: (c) => `کوڈ ${c} اس وقت روکا ہوا ہے۔`,
+    noValueHint: (c) => `کوڈ ${c} میں عددی رعایت نہیں ہے۔`,
+    invalidHint: (c) => `کوڈ ${c} فعال پیشکشوں میں نہیں ملا۔`,
+    appliedToast: (c) => `پرومو کوڈ ${c} پلانر میں لاگو ہوگیا۔`,
+    removedToast: (c) => `پرومو کوڈ ${c} ہٹا دیا گیا۔`
+  }
+};
+
+function plannerPromoText() {
+  return PLANNER_PROMO_I18N[state.language] || PLANNER_PROMO_I18N.en;
+}
+
+function normalizePromoCodeJs(raw) {
+  return String(raw || "").trim().toUpperCase().replace(/\s+/g, "").slice(0, 24);
+}
+
+function parseDiscountJs(label) {
+  const cleaned = String(label || "").trim();
+  if (!cleaned) return null;
+  const pctMatch = cleaned.match(/(\d+(?:\.\d+)?)\s*%/);
+  if (pctMatch) {
+    const pct = Number(pctMatch[1]);
+    if (Number.isFinite(pct) && pct > 0 && pct <= 95) return { type: "percent", value: pct };
+  }
+  const flatMatch = cleaned.match(/(?:\$|USD\s*)(\d+(?:\.\d+)?)/i) || cleaned.match(/(\d+(?:\.\d+)?)\s*(?:USD|DOLLARS?)\s*OFF/i);
+  if (flatMatch) {
+    const flat = Number(flatMatch[1]);
+    if (Number.isFinite(flat) && flat > 0) return { type: "flat", value: Math.min(50000, flat) };
+  }
+  return null;
+}
+
+function evaluatePromoDiscountJs(rawCode, promos, shoppingList) {
+  const items = Array.isArray(shoppingList) ? shoppingList : [];
+  const rawSubtotalUsd = items.reduce((s, i) => s + Math.max(0, Number(i.priceUsd) || 0), 0);
+  const code = normalizePromoCodeJs(rawCode);
+  if (!code) {
+    return { code: "", promo: null, isEligible: false, discountUsd: 0, rawSubtotalUsd, netTotalUsd: rawSubtotalUsd, statusKind: "NONE", minSpendShortfallUsd: 0 };
+  }
+  const promo = (promos || []).find((p) => normalizePromoCodeJs(p.code) === code);
+  if (!promo) {
+    return { code, promo: null, isEligible: false, discountUsd: 0, rawSubtotalUsd, netTotalUsd: rawSubtotalUsd, statusKind: "INVALID_CODE", minSpendShortfallUsd: 0 };
+  }
+  if (!promo.active) {
+    return { code, promo, isEligible: false, discountUsd: 0, rawSubtotalUsd, netTotalUsd: rawSubtotalUsd, statusKind: "INACTIVE", minSpendShortfallUsd: 0 };
+  }
+  const parsed = parseDiscountJs(promo.discountLabel);
+  if (!parsed) {
+    return { code, promo, isEligible: false, discountUsd: 0, rawSubtotalUsd, netTotalUsd: rawSubtotalUsd, statusKind: "NO_NUMERIC_VALUE", minSpendShortfallUsd: 0 };
+  }
+  if (items.length === 0) {
+    return { code, promo, isEligible: false, discountUsd: 0, rawSubtotalUsd: 0, netTotalUsd: 0, statusKind: "EMPTY_LIST", minSpendShortfallUsd: 0 };
+  }
+  const promoBoutique = String(promo.boutiqueName || "").trim().toLowerCase();
+  const isWide = !promoBoutique || ["all", "all boutiques", "any", "any boutique", "local atelier", "storewide"].includes(promoBoutique);
+  const eligibleItems = isWide
+    ? items
+    : items.filter((it) => {
+        const itemB = String(it.boutiqueName || "").trim().toLowerCase();
+        return Boolean(itemB) && (itemB.includes(promoBoutique) || promoBoutique.includes(itemB));
+      });
+  if (eligibleItems.length === 0) {
+    return { code, promo, isEligible: false, discountUsd: 0, rawSubtotalUsd, netTotalUsd: rawSubtotalUsd, statusKind: "BOUTIQUE_NO_MATCH", minSpendShortfallUsd: 0 };
+  }
+  const eligibleSubtotalUsd = eligibleItems.reduce((s, i) => s + Math.max(0, Number(i.priceUsd) || 0), 0);
+  const minSpend = Number(promo.minSpendUsd) || 0;
+  if (eligibleSubtotalUsd + 0.004 < minSpend) {
+    return { code, promo, isEligible: false, discountUsd: 0, rawSubtotalUsd, netTotalUsd: rawSubtotalUsd, statusKind: "MIN_SPEND_NOT_MET", minSpendShortfallUsd: Math.max(0, minSpend - eligibleSubtotalUsd) };
+  }
+  const rawDiscount = parsed.type === "percent" ? eligibleSubtotalUsd * (parsed.value / 100) : parsed.value;
+  const discountUsd = Math.max(0, Math.min(eligibleSubtotalUsd, rawDiscount));
+  return {
+    code,
+    promo,
+    isEligible: true,
+    discountUsd,
+    rawSubtotalUsd,
+    netTotalUsd: Math.max(0, rawSubtotalUsd - discountUsd),
+    statusKind: "APPLIED",
+    minSpendShortfallUsd: 0
+  };
+}
+
+function applyPlannerPromoCode(rawCode, switchToPlanner) {
+  const code = normalizePromoCodeJs(rawCode);
+  if (!code) return;
+  if (!state.planner) state.planner = structuredCloneFallback(DEFAULT_PLANNER_STATE);
+  state.planner.appliedPromoCode = code;
+  savePlannerToStorage(state.planner);
+  const input = document.getElementById("planner-promo-input");
+  if (input) input.value = code;
+  if (switchToPlanner && typeof switchView === "function") {
+    state.plannerSection = "shopping";
+    switchView("planner");
+  }
+  renderPlanner();
+  showToast(plannerPromoText().appliedToast(code));
+}
+
+function clearPlannerPromoCode() {
+  if (!state.planner) return;
+  const prev = state.planner.appliedPromoCode;
+  state.planner.appliedPromoCode = "";
+  savePlannerToStorage(state.planner);
+  const input = document.getElementById("planner-promo-input");
+  if (input) input.value = "";
+  renderPlanner();
+  if (prev) showToast(plannerPromoText().removedToast(prev));
+}
+
 function renderPlannerShopping(planner) {
+  const pt = plannerPromoText();
   const items = planner.shoppingList || [];
   const cap = Number(planner.budgetCapUsd) || 350;
-  const planned = items.reduce((s, i) => s + Math.max(0, Number(i.priceUsd) || 0), 0);
+  const promos = state.promoState?.promos || DEFAULT_PROMOS;
+  const evalRes = evaluatePromoDiscountJs(planner.appliedPromoCode || "", promos, items);
+  const planned = evalRes.netTotalUsd;
+  const hasDiscount = evalRes.isEligible && evalRes.discountUsd > 0.004;
   const purchased = items.filter((i) => i.purchased).reduce((s, i) => s + Math.max(0, Number(i.priceUsd) || 0), 0);
   const remaining = cap - planned;
   const isOver = remaining < -0.005;
   const pct = cap > 0 ? Math.min(100, Math.round((planned / cap) * 100)) : 0;
 
-  document.getElementById("planner-budget-cap-label").textContent = `Budget Cap: ${formatUsd(cap)}`;
+  const setText = (id, text) => {
+    const node = document.getElementById(id);
+    if (node) node.textContent = text;
+  };
+  setText("planner-budget-overview-heading", pt.budgetOverview);
+  setText("planner-budget-cap-label", pt.budgetCap(formatUsd(cap)));
+  setText("planner-edit-budget-btn", pt.editBudget);
+  setText("planner-planned-label", hasDiscount ? pt.netPlanned : pt.planned);
+  setText("planner-purchased-label", pt.purchased);
+  setText("planner-promo-title", pt.promoTitle);
+  setText("planner-promo-apply-btn", pt.apply);
+  setText("planner-add-item-btn", pt.addItem);
+  setText("planner-clear-purchased-btn", pt.clearPurchased);
+  const promoInput = document.getElementById("planner-promo-input");
+  if (promoInput) {
+    promoInput.placeholder = pt.promoPlaceholder;
+    if (promoInput !== document.activeElement && promoInput.value !== (planner.appliedPromoCode || "")) {
+      promoInput.value = planner.appliedPromoCode || "";
+    }
+  }
+
+  const breakdownEl = document.getElementById("planner-discount-breakdown");
+  if (breakdownEl) {
+    breakdownEl.classList.toggle("hidden", !hasDiscount);
+    if (hasDiscount && evalRes.promo) {
+      setText("planner-subtotal-label", pt.subtotal);
+      setText("planner-subtotal-value", formatUsd(evalRes.rawSubtotalUsd));
+      setText("planner-savings-label", pt.savingsLabel(evalRes.code, evalRes.promo.discountLabel));
+      setText("planner-savings-value", `-${formatUsd(evalRes.discountUsd)}`);
+    }
+  }
+
   const fill = document.getElementById("planner-budget-fill");
   fill.style.width = `${pct}%`;
   fill.classList.toggle("is-over", isOver);
@@ -3316,10 +3815,61 @@ function renderPlannerShopping(planner) {
   document.getElementById("planner-metric-planned").textContent = formatUsd(planned);
   document.getElementById("planner-metric-purchased").textContent = formatUsd(purchased);
   document.getElementById("planner-metric-remaining").textContent = formatUsd(remaining);
-  document.getElementById("planner-remaining-label").textContent = isOver ? "Over Budget" : "Remaining";
+  document.getElementById("planner-remaining-label").textContent = isOver ? pt.overBudget : pt.remaining;
   const remTile = document.getElementById("planner-remaining-tile");
   remTile.classList.toggle("metric-error-soft", isOver);
   remTile.classList.toggle("metric-brass-soft", !isOver);
+
+  // Promo quick chips & validation status
+  const chipsEl = document.getElementById("planner-promo-chips");
+  if (chipsEl) {
+    const activePromos = promos.filter((p) => p.active);
+    chipsEl.replaceChildren(
+      ...activePromos.map((p) => {
+        const isSel = normalizePromoCodeJs(planner.appliedPromoCode) === normalizePromoCodeJs(p.code);
+        const btn = el("button", `filter-chip planner-promo-chip${isSel ? " active" : ""}`, `${p.code} \u2022 ${p.discountLabel}`);
+        btn.type = "button";
+        btn.addEventListener("click", () => {
+          if (isSel) clearPlannerPromoCode();
+          else applyPlannerPromoCode(p.code, false);
+        });
+        return btn;
+      })
+    );
+  }
+
+  const statusEl = document.getElementById("planner-promo-status");
+  if (statusEl) {
+    if (!evalRes.code) {
+      statusEl.classList.add("hidden");
+    } else {
+      statusEl.classList.remove("hidden", "is-applied", "is-warning", "is-error");
+      let msg = "";
+      if (evalRes.statusKind === "APPLIED") {
+        statusEl.classList.add("is-applied");
+        msg = pt.appliedMsg(evalRes.code, formatUsd(evalRes.discountUsd));
+      } else if (evalRes.statusKind === "MIN_SPEND_NOT_MET") {
+        statusEl.classList.add("is-warning");
+        msg = pt.minSpendHint(formatUsd(evalRes.minSpendShortfallUsd), evalRes.promo?.boutiqueName || "", evalRes.code);
+      } else if (evalRes.statusKind === "BOUTIQUE_NO_MATCH") {
+        statusEl.classList.add("is-warning");
+        msg = pt.boutiqueHint(evalRes.promo?.boutiqueName || "", evalRes.code);
+      } else if (evalRes.statusKind === "EMPTY_LIST") {
+        statusEl.classList.add("is-warning");
+        msg = pt.emptyListHint(evalRes.code);
+      } else if (evalRes.statusKind === "INACTIVE") {
+        statusEl.classList.add("is-error");
+        msg = pt.inactiveHint(evalRes.code);
+      } else if (evalRes.statusKind === "NO_NUMERIC_VALUE") {
+        statusEl.classList.add("is-warning");
+        msg = pt.noValueHint(evalRes.code);
+      } else {
+        statusEl.classList.add("is-error");
+        msg = pt.invalidHint(evalRes.code);
+      }
+      setText("planner-promo-status-text", msg);
+    }
+  }
 
   const hasPurchased = items.some((i) => i.purchased);
   document.getElementById("planner-clear-purchased-btn").classList.toggle("hidden", !hasPurchased);
@@ -3358,10 +3908,10 @@ function renderPlannerShopping(planner) {
       const price = el(
         "span",
         `detail-piece-price${Number(item.priceUsd) <= 0 ? " is-owned" : ""}`,
-        Number(item.priceUsd) <= 0 ? "Owned" : formatUsd(item.priceUsd)
+        Number(item.priceUsd) <= 0 ? pt.owned : formatUsd(item.priceUsd)
       );
 
-      const delBtn = el("button", "btn btn-sm btn-ghost", "Remove");
+      const delBtn = el("button", "btn btn-sm btn-ghost", pt.remove);
       delBtn.type = "button";
       delBtn.addEventListener("click", () => {
         state.planner.shoppingList = state.planner.shoppingList.filter((x) => x.id !== item.id);
@@ -3533,6 +4083,7 @@ function toggleOutfitInCapsule(outfitId, outfitTitle = "") {
 function renderAll() {
   state.stockAlerts = evaluateExactSizeStockAlerts(state.inventory, state.profile);
   renderStockAlertIndicators();
+  renderPromoBanner();
   renderMastheadAndCharter();
   renderDailyEdit();
   renderComposerControls();
@@ -3644,6 +4195,11 @@ function openPreferencesModal() {
   if (langSelect) {
     populateLanguageSelect(langSelect);
     langSelect.value = state.language || "en";
+  }
+  const currencySelect = document.getElementById("pref-currency-select");
+  if (currencySelect) {
+    populateCurrencySelect(currencySelect);
+    currencySelect.value = state.currency || "USD";
   }
 
   state.draftColors = [...(p.favoriteColors || [])];
@@ -4223,6 +4779,595 @@ function applyLanguage() {
     populateLanguageSelect(langSelect);
     langSelect.value = meta.tag;
   }
+  applyCurrencyStrings();
+  renderPromoBanner();
+  renderPlanner();
+}
+
+/* Display Currency */
+const CURRENCY_STORAGE_KEY = "modest_tailor_currency_v1";
+const CURRENCIES = [
+  { code: "USD", symbol: "$", displayName: "US Dollar", rate: 1.0 },
+  { code: "EUR", symbol: "€", displayName: "Euro", rate: 0.92 },
+  { code: "GBP", symbol: "£", displayName: "British Pound", rate: 0.79 },
+  { code: "AED", symbol: "AED ", displayName: "UAE Dirham", rate: 3.67 },
+  { code: "SAR", symbol: "SAR ", displayName: "Saudi Riyal", rate: 3.75 },
+  { code: "TRY", symbol: "₺", displayName: "Turkish Lira", rate: 34.0 },
+  { code: "CAD", symbol: "CA$", displayName: "Canadian Dollar", rate: 1.38 },
+  { code: "PKR", symbol: "PKR ", displayName: "Pakistani Rupee", rate: 278.0 },
+  { code: "MYR", symbol: "RM ", displayName: "Malaysian Ringgit", rate: 4.45 }
+];
+
+const CURRENCY_I18N = {
+  en: {
+    prefLabel: "Display Currency",
+    eyebrow: "DISPLAY CURRENCY",
+    title: "Choose Currency",
+    subtitle: "Convert displayed boutique prices, budgets, and cost-per-wear estimates immediately.",
+    rateNote: "Using built-in approximate exchange rates. Saved records remain stored in USD.",
+    close: "Close",
+    toast: (code) => `Currency updated to ${code}.`
+  },
+  ar: {
+    prefLabel: "عملة العرض",
+    eyebrow: "عملة العرض",
+    title: "اختيار العملة",
+    subtitle: "حوّلي أسعار البوتيك والميزانيات وتكلفة الارتداء المعروضة فوراً.",
+    rateNote: "تُستخدم أسعار صرف تقريبية مدمجة. تبقى السجلات المحفوظة بالدولار الأمريكي.",
+    close: "إغلاق",
+    toast: (code) => `تم تحديث العملة إلى ${code}.`
+  },
+  fr: {
+    prefLabel: "Devise d'affichage",
+    eyebrow: "DEVISE D'AFFICHAGE",
+    title: "Choisir la devise",
+    subtitle: "Convertissez immédiatement les prix, budgets et coûts par port affichés.",
+    rateNote: "Taux de change approximatifs intégrés. Les données enregistrées restent en USD.",
+    close: "Fermer",
+    toast: (code) => `Devise mise à jour : ${code}.`
+  },
+  tr: {
+    prefLabel: "Para Birimi",
+    eyebrow: "PARA BİRİMİ",
+    title: "Para Birimi Seçin",
+    subtitle: "Görüntülenen butik fiyatlarını, bütçeleri ve giyim başı maliyeti anında dönüştürün.",
+    rateNote: "Yerleşik yaklaşık döviz kurları kullanılır. Kayıtlı veriler USD olarak saklanır.",
+    close: "Kapat",
+    toast: (code) => `Para birimi ${code} olarak güncellendi.`
+  },
+  ur: {
+    prefLabel: "کرنسی",
+    eyebrow: "کرنسی کا انتخاب",
+    title: "کرنسی منتخب کریں",
+    subtitle: "دکھائی جانے والی قیمتیں، بجٹ اور فی پہناو لاگت فوراً تبدیل کریں۔",
+    rateNote: "تقریباً درست بلٹ ان شرح تبادلہ استعمال کی جاتی ہے۔ محفوظ ڈیٹا USD میں رہتا ہے۔",
+    close: "بند کریں",
+    toast: (code) => `کرنسی ${code} پر تبدیل کر دی گئی۔`
+  }
+};
+
+function currencyText() {
+  return CURRENCY_I18N[state.language] || CURRENCY_I18N.en;
+}
+
+function loadCurrency() {
+  try {
+    const saved = String(localStorage.getItem(CURRENCY_STORAGE_KEY) || "USD").trim().toUpperCase();
+    return CURRENCIES.some((c) => c.code === saved) ? saved : "USD";
+  } catch {
+    return "USD";
+  }
+}
+
+function saveCurrency(code) {
+  try {
+    localStorage.setItem(CURRENCY_STORAGE_KEY, code);
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function getCurrencyMeta(code) {
+  const normalized = String(code || state.currency || "USD").trim().toUpperCase();
+  return CURRENCIES.find((c) => c.code === normalized) || CURRENCIES[0];
+}
+
+function formatCurrencyRateHint(meta) {
+  if (meta.code === "USD") return "Base currency (1 USD)";
+  const rateText = meta.rate >= 10 ? meta.rate.toFixed(1) : meta.rate.toFixed(2);
+  return `~${rateText} ${meta.code} per USD`;
+}
+
+function populateCurrencySelect(selectEl) {
+  if (!selectEl) return;
+  selectEl.replaceChildren(
+    ...CURRENCIES.map((c) => {
+      const opt = el("option", "", `${c.displayName} (${c.code})`);
+      opt.value = c.code;
+      return opt;
+    })
+  );
+}
+
+function applyCurrencyStrings() {
+  const meta = getCurrencyMeta(state.currency);
+  const ct = currencyText();
+  const setText = (id, text) => {
+    const node = document.getElementById(id);
+    if (node) node.textContent = text;
+  };
+  setText("currency-switcher-symbol", meta.symbol.trim());
+  setText("currency-switcher-code", meta.code);
+  setText("pref-currency-label", ct.prefLabel);
+  setText("currency-modal-eyebrow", ct.eyebrow);
+  setText("currency-modal-title", ct.title);
+  setText("currency-modal-subtitle", ct.subtitle);
+  setText("currency-rate-note", ct.rateNote);
+  setText("cancel-currency-btn", ct.close);
+  const currencySelect = document.getElementById("pref-currency-select");
+  if (currencySelect) {
+    populateCurrencySelect(currencySelect);
+    currencySelect.value = meta.code;
+  }
+}
+
+function renderCurrencyOptions() {
+  const listEl = document.getElementById("currency-options-list");
+  if (!listEl) return;
+  const activeCode = getCurrencyMeta(state.currency).code;
+  listEl.replaceChildren(
+    ...CURRENCIES.map((c) => {
+      const btn = el("button", `lang-option-card${c.code === activeCode ? " active" : ""}`);
+      btn.type = "button";
+      btn.dataset.currency = c.code;
+
+      const metaDiv = el("div", "lang-option-meta");
+      const titleRow = el("div", "lang-option-title-row");
+      titleRow.appendChild(el("span", "", `${c.displayName} (${c.code})`));
+      titleRow.appendChild(el("span", "lang-rtl-badge", c.symbol.trim()));
+      metaDiv.appendChild(titleRow);
+      metaDiv.appendChild(el("span", "muted small", formatCurrencyRateHint(c)));
+      btn.appendChild(metaDiv);
+
+      btn.appendChild(el("span", "lang-option-check", c.code === activeCode ? "\u2713" : ""));
+      btn.addEventListener("click", () => {
+        setAppCurrency(c.code, true);
+        closeCurrencyModal();
+      });
+      return btn;
+    })
+  );
+}
+
+function setAppCurrency(code, announce = false) {
+  const meta = getCurrencyMeta(code);
+  state.currency = meta.code;
+  saveCurrency(meta.code);
+  applyCurrencyStrings();
+  renderCurrencyOptions();
+  renderAll();
+  const detailModal = document.getElementById("closet-detail-modal");
+  if (detailModal && !detailModal.classList.contains("hidden") && state.activeDetailOutfitId) {
+    openClosetDetailModal(state.activeDetailOutfitId);
+  }
+  if (announce) {
+    showToast(currencyText().toast(meta.code));
+  }
+}
+
+function openCurrencyModal() {
+  applyCurrencyStrings();
+  renderCurrencyOptions();
+  const modal = document.getElementById("currency-modal");
+  if (modal) modal.classList.remove("hidden");
+}
+
+function closeCurrencyModal() {
+  const modal = document.getElementById("currency-modal");
+  if (modal) modal.classList.add("hidden");
+}
+
+/* Dynamic Studio Promotional Banner */
+const PROMO_STORAGE_KEY = "modest_tailor_promos_v1";
+const DEFAULT_PROMOS = [
+  {
+    id: "promo_noor_winter",
+    title: "Winter Abayas & Trench Outerwear",
+    boutiqueName: "Atelier Noor",
+    code: "NOOR20",
+    discountLabel: "20% OFF",
+    seasonTag: "WINTER EDIT",
+    minSpendUsd: 120,
+    expiryLabel: "Seasonal offer",
+    active: true,
+    tone: "rosewood"
+  },
+  {
+    id: "promo_olive_knit",
+    title: "Layered Co-ords & Modest Knits",
+    boutiqueName: "Olive & Loom Boutique",
+    code: "OLIVE15",
+    discountLabel: "15% OFF",
+    seasonTag: "BOUTIQUE CODE",
+    minSpendUsd: 85,
+    expiryLabel: "Limited run",
+    active: true,
+    tone: "sage"
+  },
+  {
+    id: "promo_cedar_family",
+    title: "Girls & Teens Occasionwear Event",
+    boutiqueName: "Little Cedar Modest Kids",
+    code: "CEDAR10",
+    discountLabel: "10% OFF",
+    seasonTag: "FAMILY SALE",
+    minSpendUsd: 60,
+    expiryLabel: "While stock lasts",
+    active: true,
+    tone: "brass"
+  },
+  {
+    id: "promo_harir_silk",
+    title: "Silk Hijabs & Evening Shawl Trio",
+    boutiqueName: "Dar Al-Harir",
+    code: "HARIR25",
+    discountLabel: "25% OFF",
+    seasonTag: "ATELIER SPECIAL",
+    minSpendUsd: 150,
+    expiryLabel: "Select silk lines",
+    active: true,
+    tone: "rosewood"
+  }
+];
+
+const PROMO_I18N = {
+  en: {
+    copy: "Copy",
+    copied: "Copied!",
+    minSpend: (amt) => `Min ${amt}`,
+    restoreChip: (n) => `Seasonal Offers (${n})`,
+    addChip: "Add Boutique Promo",
+    copiedToast: (code) => `Copied promo code ${code}.`,
+    managerEyebrow: "SEASONAL SALES",
+    managerTitle: "Boutique Offers & Codes",
+    managerSubtitle: "Toggle, remove, or add your own seasonal sale codes. Default offers are curated for starter boutiques and stored on this browser.",
+    addHeading: "Add Promo Code",
+    labelTitle: "Sale Title",
+    labelCode: "Promo Code",
+    labelDiscount: "Discount",
+    labelBoutique: "Boutique",
+    labelMinSpend: "Min Spend (USD)",
+    addCta: "Add Offer",
+    resetCta: "Restore Default Offers",
+    done: "Done",
+    activeLabel: "Active",
+    pausedLabel: "Paused",
+    deleteLabel: "Delete"
+  },
+  ar: {
+    copy: "نسخ",
+    copied: "تم النسخ!",
+    minSpend: (amt) => `الحد الأدنى ${amt}`,
+    restoreChip: (n) => `عروض الموسم (${n})`,
+    addChip: "إضافة عرض بوتيك",
+    copiedToast: (code) => `تم نسخ كود الخصم ${code}.`,
+    managerEyebrow: "عروض موسمية",
+    managerTitle: "عروض وأكواد البوتيك",
+    managerSubtitle: "فعّلي أو احذفي أو أضيفي أكواد الخصم الخاصة بك. تُحفظ العروض على هذا المتصفح.",
+    addHeading: "إضافة كود خصم",
+    labelTitle: "عنوان العرض",
+    labelCode: "كود الخصم",
+    labelDiscount: "الخصم",
+    labelBoutique: "البوتيك",
+    labelMinSpend: "الحد الأدنى (USD)",
+    addCta: "إضافة العرض",
+    resetCta: "استعادة العروض الافتراضية",
+    done: "تم",
+    activeLabel: "فعّال",
+    pausedLabel: "متوقف",
+    deleteLabel: "حذف"
+  },
+  fr: {
+    copy: "Copier",
+    copied: "Copié !",
+    minSpend: (amt) => `Min ${amt}`,
+    restoreChip: (n) => `Offres de saison (${n})`,
+    addChip: "Ajouter une promo",
+    copiedToast: (code) => `Code promo ${code} copié.`,
+    managerEyebrow: "VENTES DE SAISON",
+    managerTitle: "Offres & codes boutique",
+    managerSubtitle: "Activez, supprimez ou ajoutez vos propres codes promo. Les offres sont stockées dans ce navigateur.",
+    addHeading: "Ajouter un code promo",
+    labelTitle: "Titre de l'offre",
+    labelCode: "Code promo",
+    labelDiscount: "Remise",
+    labelBoutique: "Boutique",
+    labelMinSpend: "Achat min (USD)",
+    addCta: "Ajouter l'offre",
+    resetCta: "Restaurer les offres",
+    done: "Terminé",
+    activeLabel: "Actif",
+    pausedLabel: "Pause",
+    deleteLabel: "Supprimer"
+  },
+  tr: {
+    copy: "Kopyala",
+    copied: "Kopyalandı!",
+    minSpend: (amt) => `Min ${amt}`,
+    restoreChip: (n) => `Sezon Fırsatları (${n})`,
+    addChip: "İndirim Kodu Ekle",
+    copiedToast: (code) => `${code} kodu kopyalandı.`,
+    managerEyebrow: "SEZON İNDİRİMLERİ",
+    managerTitle: "Butik Fırsatları ve Kodlar",
+    managerSubtitle: "Kendi sezonluk indirim kodlarınızı ekleyin, açıp kapatın veya silin.",
+    addHeading: "İndirim Kodu Ekle",
+    labelTitle: "Kampanya Adı",
+    labelCode: "İndirim Kodu",
+    labelDiscount: "İndirim",
+    labelBoutique: "Butik",
+    labelMinSpend: "Min Sepet (USD)",
+    addCta: "Fırsat Ekle",
+    resetCta: "Varsayılanları Yükle",
+    done: "Tamam",
+    activeLabel: "Aktif",
+    pausedLabel: "Duraklatıldı",
+    deleteLabel: "Sil"
+  },
+  ur: {
+    copy: "کاپی",
+    copied: "کاپی ہو گیا!",
+    minSpend: (amt) => `کم از کم ${amt}`,
+    restoreChip: (n) => `موسمی آفرز (${n})`,
+    addChip: "بوتیک کوڈ شامل کریں",
+    copiedToast: (code) => `کوڈ ${code} کاپی ہو گیا۔`,
+    managerEyebrow: "موسمی سیل",
+    managerTitle: "بوتیک آفرز اور کوڈز",
+    managerSubtitle: "اپنے ڈسکاؤنٹ کوڈز شامل کریں، بند یا فعال کریں۔",
+    addHeading: "نیا پرومو کوڈ",
+    labelTitle: "سیل کا عنوان",
+    labelCode: "پرومو کوڈ",
+    labelDiscount: "رعایت",
+    labelBoutique: "بوتیک",
+    labelMinSpend: "کم از کم خرید (USD)",
+    addCta: "آفر شامل کریں",
+    resetCta: "ڈیفالٹ آفرز بحال کریں",
+    done: "مکمل",
+    activeLabel: "فعال",
+    pausedLabel: "بند",
+    deleteLabel: "حذف"
+  }
+};
+
+function promoText() {
+  return PROMO_I18N[state.language] || PROMO_I18N.en;
+}
+
+function loadPromoState() {
+  try {
+    const raw = localStorage.getItem(PROMO_STORAGE_KEY);
+    if (!raw) {
+      return { promos: DEFAULT_PROMOS.map((p) => ({ ...p })), bannerDismissed: false };
+    }
+    const parsed = JSON.parse(raw);
+    const promos = Array.isArray(parsed.promos)
+      ? parsed.promos
+          .filter((p) => p && String(p.title || "").trim() && String(p.code || "").trim())
+          .map((p, idx) => ({
+            id: String(p.id || `promo_${idx}`),
+            title: String(p.title).trim().slice(0, 80),
+            boutiqueName: String(p.boutiqueName || "Local Atelier").trim().slice(0, 60),
+            code: String(p.code).trim().toUpperCase().replace(/\s+/g, "").slice(0, 24),
+            discountLabel: String(p.discountLabel || "SALE").trim().toUpperCase().slice(0, 24),
+            seasonTag: String(p.seasonTag || "SEASONAL SALE").trim().toUpperCase().slice(0, 24),
+            minSpendUsd: Math.max(0, Math.min(50000, Number(p.minSpendUsd) || 0)),
+            expiryLabel: String(p.expiryLabel || "").trim().slice(0, 40),
+            active: p.active !== false,
+            tone: ["rosewood", "sage", "brass"].includes(p.tone) ? p.tone : "rosewood"
+          }))
+      : DEFAULT_PROMOS.map((p) => ({ ...p }));
+    return {
+      promos,
+      bannerDismissed: Boolean(parsed.bannerDismissed)
+    };
+  } catch {
+    return { promos: DEFAULT_PROMOS.map((p) => ({ ...p })), bannerDismissed: false };
+  }
+}
+
+function savePromoState(promoState) {
+  try {
+    localStorage.setItem(PROMO_STORAGE_KEY, JSON.stringify(promoState));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+let promoRotationTimer = null;
+let promoCopiedResetTimer = null;
+
+function getActivePromos() {
+  const list = state.promoState?.promos || [];
+  return list.filter((p) => p.active);
+}
+
+function schedulePromoRotation() {
+  if (promoRotationTimer) {
+    clearInterval(promoRotationTimer);
+    promoRotationTimer = null;
+  }
+  const active = getActivePromos();
+  if (state.promoPaused || state.promoState?.bannerDismissed || active.length <= 1) return;
+  promoRotationTimer = setInterval(() => {
+    const currentActive = getActivePromos();
+    if (currentActive.length <= 1 || state.promoPaused || state.promoState?.bannerDismissed) return;
+    state.promoIndex = ((state.promoIndex || 0) + 1) % currentActive.length;
+    renderPromoBanner();
+  }, 5500);
+}
+
+function renderPromoBanner() {
+  const banner = document.getElementById("studio-promo-banner");
+  const restoreBtn = document.getElementById("promo-restore-btn");
+  if (!banner || !restoreBtn) return;
+
+  const pt = promoText();
+  const promoState = state.promoState || { promos: DEFAULT_PROMOS, bannerDismissed: false };
+  const activePromos = promoState.promos.filter((p) => p.active);
+
+  const setText = (id, text) => {
+    const node = document.getElementById(id);
+    if (node) node.textContent = text;
+  };
+  setText("promo-manager-eyebrow", pt.managerEyebrow);
+  setText("promo-manager-title", pt.managerTitle);
+  setText("promo-manager-subtitle", pt.managerSubtitle);
+  setText("promo-add-heading", pt.addHeading);
+  setText("promo-label-title", pt.labelTitle);
+  setText("promo-label-code", pt.labelCode);
+  setText("promo-label-discount", pt.labelDiscount);
+  setText("promo-label-boutique", pt.labelBoutique);
+  setText("promo-label-min-spend", pt.labelMinSpend);
+  setText("promo-add-submit-btn", pt.addCta);
+  setText("promo-reset-defaults-btn", pt.resetCta);
+  setText("cancel-promo-manager-btn", pt.done);
+
+  if (promoState.bannerDismissed || activePromos.length === 0) {
+    banner.classList.add("hidden");
+    restoreBtn.classList.remove("hidden");
+    setText(
+      "promo-restore-label",
+      activePromos.length > 0 ? pt.restoreChip(activePromos.length) : pt.addChip
+    );
+    return;
+  }
+
+  banner.classList.remove("hidden");
+  restoreBtn.classList.add("hidden");
+
+  const idx = Math.max(0, Math.min(activePromos.length - 1, state.promoIndex || 0));
+  state.promoIndex = idx;
+  const promo = activePromos[idx];
+
+  banner.classList.remove("promo-tone-rosewood", "promo-tone-sage", "promo-tone-brass");
+  banner.classList.add(`promo-tone-${promo.tone || "rosewood"}`);
+
+  setText("promo-discount-badge", promo.discountLabel);
+  setText("promo-season-tag", promo.seasonTag);
+  setText("promo-title", promo.title);
+
+  const metaParts = [promo.boutiqueName];
+  if (promo.minSpendUsd > 0) metaParts.push(pt.minSpend(formatUsd(promo.minSpendUsd)));
+  if (promo.expiryLabel) metaParts.push(promo.expiryLabel);
+  setText("promo-meta", metaParts.join(" \u2022 "));
+
+  setText("promo-code-text", promo.code);
+  setText("promo-copy-label", state.copiedPromoCode === promo.code ? pt.copied : pt.copy);
+  setText("promo-apply-planner-btn", plannerPromoText().applyInPlanner);
+
+  const pauseBtn = document.getElementById("promo-pause-btn");
+  if (pauseBtn) {
+    pauseBtn.textContent = state.promoPaused ? "\u25B6" : "\u275A\u275A";
+    pauseBtn.classList.toggle("hidden", activePromos.length <= 1);
+  }
+  const controls = document.getElementById("promo-carousel-controls");
+  if (controls) {
+    controls.classList.toggle("hidden", activePromos.length <= 1);
+  }
+  const dots = document.getElementById("promo-dots");
+  if (dots) {
+    dots.replaceChildren(
+      ...activePromos.map((p, i) => {
+        const dot = el("button", `promo-dot${i === idx ? " active" : ""}`);
+        dot.type = "button";
+        dot.setAttribute("aria-label", p.title);
+        dot.addEventListener("click", () => {
+          state.promoIndex = i;
+          renderPromoBanner();
+          schedulePromoRotation();
+        });
+        return dot;
+      })
+    );
+  }
+}
+
+function renderPromoManagerList() {
+  const listEl = document.getElementById("promo-manager-list");
+  if (!listEl) return;
+  const pt = promoText();
+  const promos = state.promoState?.promos || [];
+  listEl.replaceChildren(
+    ...promos.map((p) => {
+      const row = el("div", "promo-manager-row");
+      const meta = el("div", "promo-manager-meta");
+      const titleLine = el("div", "promo-manager-title-line");
+      titleLine.appendChild(el("span", "promo-manager-code", p.code));
+      titleLine.appendChild(el("span", "lang-rtl-badge", p.discountLabel));
+      meta.appendChild(titleLine);
+      meta.appendChild(el("span", "small", p.title));
+      const subParts = [p.boutiqueName];
+      if (p.minSpendUsd > 0) subParts.push(pt.minSpend(formatUsd(p.minSpendUsd)));
+      meta.appendChild(el("span", "muted small", subParts.join(" \u2022 ")));
+
+      const actions = el("div", "promo-manager-actions");
+      const toggleBtn = el("button", `btn btn-sm ${p.active ? "btn-primary" : "btn-outline"}`, p.active ? pt.activeLabel : pt.pausedLabel);
+      toggleBtn.type = "button";
+      toggleBtn.addEventListener("click", () => {
+        state.promoState.promos = state.promoState.promos.map((x) =>
+          x.id === p.id ? { ...x, active: !x.active } : x
+        );
+        state.promoIndex = 0;
+        savePromoState(state.promoState);
+        renderPromoManagerList();
+        renderPromoBanner();
+        schedulePromoRotation();
+      });
+
+      const delBtn = el("button", "btn btn-sm btn-ghost", pt.deleteLabel);
+      delBtn.type = "button";
+      delBtn.addEventListener("click", () => {
+        state.promoState.promos = state.promoState.promos.filter((x) => x.id !== p.id);
+        state.promoIndex = 0;
+        savePromoState(state.promoState);
+        renderPromoManagerList();
+        renderPromoBanner();
+        schedulePromoRotation();
+      });
+
+      actions.append(toggleBtn, delBtn);
+      row.append(meta, actions);
+      return row;
+    })
+  );
+}
+
+function openPromoManagerModal() {
+  renderPromoBanner();
+  renderPromoManagerList();
+  const modal = document.getElementById("promo-manager-modal");
+  if (modal) modal.classList.remove("hidden");
+}
+
+function closePromoManagerModal() {
+  const modal = document.getElementById("promo-manager-modal");
+  if (modal) modal.classList.add("hidden");
+}
+
+function copyActivePromoCode() {
+  const active = getActivePromos();
+  if (!active.length) return;
+  const promo = active[Math.max(0, Math.min(active.length - 1, state.promoIndex || 0))];
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    navigator.clipboard.writeText(promo.code).catch(() => {});
+  }
+  state.copiedPromoCode = promo.code;
+  renderPromoBanner();
+  showToast(promoText().copiedToast(promo.code));
+  if (promoCopiedResetTimer) clearTimeout(promoCopiedResetTimer);
+  promoCopiedResetTimer = setTimeout(() => {
+    state.copiedPromoCode = "";
+    renderPromoBanner();
+  }, 2200);
 }
 
 function renderLanguageOptions() {
@@ -4261,6 +5406,7 @@ function setAppLanguage(tag, announce = false) {
   saveLanguage(meta.tag);
   applyLanguage();
   renderLanguageOptions();
+  renderInventory();
   if (announce) {
     showToast(t("langChangedToast"));
   }
@@ -4280,10 +5426,124 @@ function closeLanguageModal() {
 /* Event Wiring */
 document.addEventListener("DOMContentLoaded", () => {
   state.language = loadLanguage();
+  state.currency = loadCurrency();
+  state.promoState = loadPromoState();
+  state.promoIndex = 0;
+  state.promoPaused = false;
+  state.copiedPromoCode = "";
   applyLanguage();
+  applyCurrencyStrings();
   renderAll();
+  schedulePromoRotation();
   hydrateSharedDeepLink();
 
+  document.getElementById("promo-copy-btn").addEventListener("click", copyActivePromoCode);
+  const applyBannerBtn = document.getElementById("promo-apply-planner-btn");
+  if (applyBannerBtn) {
+    applyBannerBtn.addEventListener("click", () => {
+      const active = getActivePromos();
+      if (!active.length) return;
+      const promo = active[Math.max(0, Math.min(active.length - 1, state.promoIndex || 0))];
+      applyPlannerPromoCode(promo.code, true);
+    });
+  }
+  const plannerPromoApplyBtn = document.getElementById("planner-promo-apply-btn");
+  if (plannerPromoApplyBtn) {
+    plannerPromoApplyBtn.addEventListener("click", () => {
+      const input = document.getElementById("planner-promo-input");
+      if (input && input.value.trim()) applyPlannerPromoCode(input.value, false);
+    });
+  }
+  const plannerPromoInput = document.getElementById("planner-promo-input");
+  if (plannerPromoInput) {
+    plannerPromoInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && plannerPromoInput.value.trim()) {
+        e.preventDefault();
+        applyPlannerPromoCode(plannerPromoInput.value, false);
+      }
+    });
+  }
+  const plannerPromoRemoveBtn = document.getElementById("planner-promo-remove-btn");
+  if (plannerPromoRemoveBtn) {
+    plannerPromoRemoveBtn.addEventListener("click", clearPlannerPromoCode);
+  }
+  document.getElementById("promo-pause-btn").addEventListener("click", () => {
+    state.promoPaused = !state.promoPaused;
+    renderPromoBanner();
+    schedulePromoRotation();
+  });
+  document.getElementById("promo-prev-btn").addEventListener("click", () => {
+    const active = getActivePromos();
+    if (active.length <= 1) return;
+    state.promoIndex = (state.promoIndex - 1 + active.length) % active.length;
+    renderPromoBanner();
+    schedulePromoRotation();
+  });
+  document.getElementById("promo-next-btn").addEventListener("click", () => {
+    const active = getActivePromos();
+    if (active.length <= 1) return;
+    state.promoIndex = (state.promoIndex + 1) % active.length;
+    renderPromoBanner();
+    schedulePromoRotation();
+  });
+  document.getElementById("promo-dismiss-btn").addEventListener("click", () => {
+    state.promoState.bannerDismissed = true;
+    savePromoState(state.promoState);
+    renderPromoBanner();
+    schedulePromoRotation();
+  });
+  document.getElementById("promo-restore-btn").addEventListener("click", () => {
+    if (getActivePromos().length === 0) {
+      openPromoManagerModal();
+      return;
+    }
+    state.promoState.bannerDismissed = false;
+    savePromoState(state.promoState);
+    renderPromoBanner();
+    schedulePromoRotation();
+  });
+  document.getElementById("promo-manage-btn").addEventListener("click", openPromoManagerModal);
+  document.getElementById("close-promo-manager-btn").addEventListener("click", closePromoManagerModal);
+  document.getElementById("cancel-promo-manager-btn").addEventListener("click", closePromoManagerModal);
+  document.getElementById("promo-add-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const title = document.getElementById("promo-input-title").value.trim();
+    const code = document.getElementById("promo-input-code").value.trim().toUpperCase().replace(/\s+/g, "");
+    if (!title || !code) return;
+    const tones = ["rosewood", "sage", "brass"];
+    const nextPromo = {
+      id: `promo_${Date.now()}`,
+      title: title.slice(0, 80),
+      boutiqueName: (document.getElementById("promo-input-boutique").value.trim() || "Local Atelier").slice(0, 60),
+      code: code.slice(0, 24),
+      discountLabel: (document.getElementById("promo-input-discount").value.trim() || "SALE").toUpperCase().slice(0, 24),
+      seasonTag: "BOUTIQUE CODE",
+      minSpendUsd: Math.max(0, Math.min(50000, Number(document.getElementById("promo-input-min-spend").value) || 0)),
+      expiryLabel: "",
+      active: true,
+      tone: tones[state.promoState.promos.length % tones.length]
+    };
+    state.promoState.promos = [nextPromo, ...state.promoState.promos];
+    state.promoState.bannerDismissed = false;
+    state.promoIndex = 0;
+    savePromoState(state.promoState);
+    e.target.reset();
+    renderPromoManagerList();
+    renderPromoBanner();
+    schedulePromoRotation();
+  });
+  document.getElementById("promo-reset-defaults-btn").addEventListener("click", () => {
+    state.promoState = { promos: DEFAULT_PROMOS.map((p) => ({ ...p })), bannerDismissed: false };
+    state.promoIndex = 0;
+    savePromoState(state.promoState);
+    renderPromoManagerList();
+    renderPromoBanner();
+    schedulePromoRotation();
+  });
+
+  document.getElementById("currency-switcher-btn").addEventListener("click", openCurrencyModal);
+  document.getElementById("close-currency-btn").addEventListener("click", closeCurrencyModal);
+  document.getElementById("cancel-currency-btn").addEventListener("click", closeCurrencyModal);
   document.getElementById("language-switcher-btn").addEventListener("click", openLanguageModal);
   document.getElementById("close-language-btn").addEventListener("click", closeLanguageModal);
   document.getElementById("cancel-language-btn").addEventListener("click", closeLanguageModal);
@@ -4307,6 +5567,21 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("inventory-dismiss-stock-alert-btn").addEventListener("click", acknowledgeExactSizeStockAlerts);
   document.getElementById("open-add-piece-btn").addEventListener("click", openAddInventoryModal);
   document.getElementById("inventory-empty-add-btn").addEventListener("click", openAddInventoryModal);
+  const invColorClearBtn = document.getElementById("inventory-color-clear-btn");
+  if (invColorClearBtn) {
+    invColorClearBtn.addEventListener("click", () => {
+      state.inventoryColors = [];
+      renderInventory();
+    });
+  }
+  const invEmptyClearBtn = document.getElementById("inventory-empty-clear-btn");
+  if (invEmptyClearBtn) {
+    invEmptyClearBtn.addEventListener("click", () => {
+      state.inventoryFilter = "All";
+      state.inventoryColors = [];
+      renderInventory();
+    });
+  }
   document.getElementById("close-add-inv-btn").addEventListener("click", closeAddInventoryModal);
   document.getElementById("cancel-add-inv-btn").addEventListener("click", closeAddInventoryModal);
 
@@ -4585,6 +5860,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const nextLang = document.getElementById("pref-language-select")?.value;
     if (nextLang && nextLang !== state.language) {
       setAppLanguage(nextLang, false);
+    }
+    const nextCurrency = document.getElementById("pref-currency-select")?.value;
+    if (nextCurrency && nextCurrency !== state.currency) {
+      setAppCurrency(nextCurrency, false);
     }
     closePreferencesModal();
     renderAll();

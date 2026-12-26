@@ -144,4 +144,53 @@ object ClosetAnalyticsHelper {
                 ?: boutiqueEntries.firstOrNull()?.boutiqueName
         )
     }
+
+    /**
+     * Checks whether a garment's color label matches a selected palette hue.
+     * Supports exact case-insensitive matches, substring fallback, and canonical
+     * color family aliases (e.g. "Olive" matches "Sage Olive").
+     */
+    fun matchesColorFilter(itemColor: String, selectedColor: String): Boolean {
+        val target = selectedColor.trim()
+        if (target.isEmpty()) return true
+        val actual = itemColor.trim()
+        if (actual.isEmpty()) return false
+        if (actual.equals(target, ignoreCase = true)) return true
+        if (actual.contains(target, ignoreCase = true) || target.contains(actual, ignoreCase = true)) {
+            return true
+        }
+        val targetRule = COLOR_RULES.firstOrNull { it.canonicalName.equals(target, ignoreCase = true) }
+        if (targetRule != null && targetRule.regex.containsMatchIn(actual)) {
+            return true
+        }
+        return false
+    }
+
+    fun matchesAnyColor(itemColor: String, selectedColors: Collection<String>): Boolean {
+        if (selectedColors.isEmpty()) return true
+        return selectedColors.any { matchesColorFilter(itemColor, it) }
+    }
+
+    /**
+     * Returns the canonical atelier palette followed by any additional unique custom
+     * hues discovered in the given inventory items.
+     */
+    fun buildInventoryColorOptions(inventory: List<InventoryItem>): List<String> {
+        val options = linkedMapOf<String, String>()
+        for (color in FashionCatalogConstants.COLOR_PALETTE) {
+            options[color.lowercase()] = color
+        }
+        for (item in inventory) {
+            val cleaned = item.color.trim()
+            if (cleaned.isNotEmpty()) {
+                val matchedCanonical = options.keys.any { existingKey ->
+                    matchesColorFilter(cleaned, options[existingKey].orEmpty())
+                }
+                if (!matchedCanonical) {
+                    options[cleaned.lowercase()] = cleaned
+                }
+            }
+        }
+        return options.values.toList()
+    }
 }

@@ -11,7 +11,8 @@ import java.util.UUID
  */
 class PlannerStateController(
     private val store: PlannerStore,
-    private val onStatusMessage: (String) -> Unit
+    private val onStatusMessage: (String) -> Unit,
+    private val onStateChanged: (AtelierPlannerState) -> Unit = {}
 ) {
     private val _state = MutableStateFlow(store.load())
     val state: StateFlow<AtelierPlannerState> = _state.asStateFlow()
@@ -20,6 +21,28 @@ class PlannerStateController(
         val next = transform(_state.value)
         _state.value = next
         store.save(next)
+        onStateChanged(next)
+    }
+
+    fun replaceStateFromCloud(next: AtelierPlannerState) {
+        _state.value = next
+        store.save(next)
+    }
+
+    fun applyPromoCode(rawCode: String) {
+        val normalized = PromoDiscountHelper.normalizeCode(rawCode)
+        update { it.copy(appliedPromoCode = normalized) }
+        if (normalized.isNotEmpty()) {
+            onStatusMessage("Applied promo code $normalized in Planner.")
+        }
+    }
+
+    fun clearPromoCode() {
+        val previous = _state.value.appliedPromoCode
+        update { it.copy(appliedPromoCode = "") }
+        if (previous.isNotEmpty()) {
+            onStatusMessage("Removed promo code $previous.")
+        }
     }
 
     fun setBudgetCap(budgetCapUsd: Double) {
@@ -192,5 +215,7 @@ data class PlannerActions(
     val onToggleOutfitInCapsule: (outfitId: String, outfitTitle: String) -> Unit = { _, _ -> },
     val onAddCustomPackingItem: (label: String) -> Unit = {},
     val onRemoveCustomPackingItem: (label: String) -> Unit = {},
-    val onTogglePackingItemPacked: (key: String) -> Unit = {}
+    val onTogglePackingItemPacked: (key: String) -> Unit = {},
+    val onApplyPromoCode: (String) -> Unit = {},
+    val onClearPromoCode: () -> Unit = {}
 )

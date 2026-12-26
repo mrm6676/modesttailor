@@ -63,6 +63,16 @@
         <button
           type="button"
           class="btn btn-sm btn-outline lang-switcher-btn"
+          id="currency-switcher-btn"
+          aria-label="Change currency"
+          title="Change currency"
+        >
+          <span aria-hidden="true" id="currency-switcher-symbol">$</span>
+          <span id="currency-switcher-code">USD</span>
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm btn-outline lang-switcher-btn"
           id="language-switcher-btn"
           aria-label="Change language"
           title="Change language"
@@ -104,6 +114,44 @@
 
     <!-- VIEW 1: MODEST TAILOR STUDIO (TAILOR PERSONALIZED) -->
     <section id="view-studio" class="studio-view" aria-label="Modest Tailor Studio">
+      <!-- 0. Dynamic Seasonal Promotional & Discount Code Banner -->
+      <div id="studio-promo-section" class="studio-promo-section" aria-live="polite">
+        <div id="studio-promo-banner" class="promo-banner promo-tone-rosewood">
+          <div class="promo-banner-top">
+            <div class="promo-badges-group">
+              <span id="promo-discount-badge" class="promo-discount-badge">20% OFF</span>
+              <span id="promo-season-tag" class="promo-season-tag">WINTER EDIT</span>
+            </div>
+            <div class="promo-utility-actions">
+              <button type="button" id="promo-pause-btn" class="promo-icon-btn" aria-label="Pause rotation" title="Pause rotation">&#10074;&#10074;</button>
+              <button type="button" id="promo-manage-btn" class="promo-icon-btn" aria-label="Manage promo codes" title="Manage promo codes">&#9881;</button>
+              <button type="button" id="promo-dismiss-btn" class="promo-icon-btn" aria-label="Hide promo banner" title="Hide promo banner">&times;</button>
+            </div>
+          </div>
+          <div class="promo-banner-body">
+            <h2 id="promo-title" class="promo-title">Winter Abayas &amp; Trench Outerwear</h2>
+            <p id="promo-meta" class="promo-meta">Atelier Noor</p>
+          </div>
+          <div class="promo-banner-bottom">
+            <div class="promo-code-actions">
+              <button type="button" id="promo-copy-btn" class="promo-code-btn">
+                <span id="promo-code-text" class="promo-code-text">NOOR20</span>
+                <span id="promo-copy-label" class="promo-copy-label">Copy</span>
+              </button>
+              <button type="button" id="promo-apply-planner-btn" class="promo-apply-btn">Apply in Planner</button>
+            </div>
+            <div id="promo-carousel-controls" class="promo-carousel-controls">
+              <button type="button" id="promo-prev-btn" class="promo-nav-btn" aria-label="Previous offer">&lsaquo;</button>
+              <div id="promo-dots" class="promo-dots"></div>
+              <button type="button" id="promo-next-btn" class="promo-nav-btn" aria-label="Next offer">&rsaquo;</button>
+            </div>
+          </div>
+        </div>
+        <button type="button" id="promo-restore-btn" class="promo-restore-chip hidden">
+          <span id="promo-restore-label">Seasonal Offers (4)</span>
+        </button>
+      </div>
+
       <!-- 1. Editorial Masthead & Live Metrics -->
       <div class="masthead">
         <div class="masthead-top">
@@ -498,16 +546,30 @@
           <div class="chip-row" id="inventory-filter-chips" aria-label="Filter boutique inventory"></div>
           <span class="small muted" id="inventory-size-summary"></span>
         </div>
+        <div class="inventory-color-filter-bar" id="inventory-color-filter-bar" aria-label="Filter boutique inventory by color palette">
+          <div class="inventory-color-filter-head">
+            <div class="inventory-color-filter-title-row">
+              <span class="inventory-color-filter-icon" aria-hidden="true">&#127912;</span>
+              <span class="inventory-color-filter-label" id="inventory-color-filter-label">Color Palette</span>
+              <span class="pill pill-rose hidden" id="inventory-color-selected-pill"></span>
+            </div>
+            <button type="button" class="btn btn-sm btn-ghost hidden" id="inventory-color-clear-btn">Clear</button>
+          </div>
+          <div class="inventory-color-swatches" id="inventory-color-swatches" role="group" aria-label="Boutique garment color hues"></div>
+        </div>
       </div>
 
       <div id="inventory-grid" class="inventory-grid"></div>
 
       <div id="inventory-empty-state" class="surface-panel empty-state hidden">
-        <h2 class="serif-title">No Matching Boutique Stock</h2>
+        <h2 class="serif-title" id="inventory-empty-title">No Matching Boutique Stock</h2>
         <p class="muted" id="inventory-empty-message">
           Add a new boutique garment or switch your filter to view all local inventory items.
         </p>
         <div class="hero-actions" style="justify-content: center; margin-top: 12px;">
+          <button type="button" class="btn btn-outline hidden" id="inventory-empty-clear-btn">
+            Clear Filters
+          </button>
           <button type="button" class="btn btn-primary" id="inventory-empty-add-btn">
             + Add Boutique Piece
           </button>
@@ -540,7 +602,7 @@
         <div class="surface-panel budget-overview-card">
           <div class="budget-head">
             <div>
-              <h2 class="serif-title" style="margin:0; font-size:1.45rem;">Budget Overview</h2>
+              <h2 class="serif-title" id="planner-budget-overview-heading" style="margin:0; font-size:1.45rem;">Budget Overview</h2>
               <p class="small muted" id="planner-budget-cap-label" style="margin:2px 0 0;">Budget Cap: $350</p>
             </div>
             <button type="button" class="btn btn-sm btn-outline" id="planner-edit-budget-btn">Edit Budget</button>
@@ -548,19 +610,44 @@
           <div class="budget-progress-track" role="progressbar" id="planner-budget-track" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
             <div class="budget-progress-fill" id="planner-budget-fill"></div>
           </div>
+          <div id="planner-discount-breakdown" class="planner-discount-breakdown hidden">
+            <div class="planner-discount-row">
+              <span class="small muted" id="planner-subtotal-label">Original Subtotal</span>
+              <span class="small muted planner-strike" id="planner-subtotal-value">$0</span>
+            </div>
+            <div class="planner-discount-row">
+              <span class="small planner-savings-label" id="planner-savings-label">Promo Discount</span>
+              <strong class="small planner-savings-amount" id="planner-savings-value">-$0</strong>
+            </div>
+          </div>
           <div class="budget-metrics-grid">
             <div class="budget-metric-tile metric-rose-soft">
-              <span class="small">Planned</span>
+              <span class="small" id="planner-planned-label">Planned</span>
               <strong id="planner-metric-planned">$0</strong>
             </div>
             <div class="budget-metric-tile metric-sage-soft">
-              <span class="small">Purchased</span>
+              <span class="small" id="planner-purchased-label">Purchased</span>
               <strong id="planner-metric-purchased">$0</strong>
             </div>
             <div class="budget-metric-tile metric-brass-soft" id="planner-remaining-tile">
               <span class="small" id="planner-remaining-label">Remaining</span>
               <strong id="planner-metric-remaining">$350</strong>
             </div>
+          </div>
+        </div>
+
+        <div id="planner-promo-card" class="surface-panel planner-promo-card">
+          <div class="planner-promo-head">
+            <h3 class="planner-promo-title" id="planner-promo-title">Promo Code &amp; Discounts</h3>
+          </div>
+          <div class="planner-promo-input-row">
+            <input id="planner-promo-input" type="text" class="text-input planner-promo-input" maxlength="24" placeholder="Enter code (e.g. NOOR20)" />
+            <button type="button" class="btn btn-primary" id="planner-promo-apply-btn">Apply</button>
+          </div>
+          <div id="planner-promo-chips" class="planner-promo-chips"></div>
+          <div id="planner-promo-status" class="planner-promo-status hidden" role="status" aria-live="polite">
+            <span id="planner-promo-status-text" class="small"></span>
+            <button type="button" class="btn btn-sm btn-ghost" id="planner-promo-remove-btn" aria-label="Remove promo code">&times;</button>
           </div>
         </div>
 
@@ -641,9 +728,15 @@
       </div>
 
       <form id="preferences-form" class="modal-body-scroll">
-        <div class="form-field" style="margin-bottom: 12px;">
-          <label for="pref-language-select" id="pref-language-label">App Language</label>
-          <select id="pref-language-select" class="text-input"></select>
+        <div class="form-grid-2" style="margin-bottom: 12px;">
+          <div class="form-field">
+            <label for="pref-language-select" id="pref-language-label">App Language</label>
+            <select id="pref-language-select" class="text-input"></select>
+          </div>
+          <div class="form-field">
+            <label for="pref-currency-select" id="pref-currency-label">Display Currency</label>
+            <select id="pref-currency-select" class="text-input"></select>
+          </div>
         </div>
         <div class="form-grid-2">
           <div class="form-field">
@@ -1109,6 +1202,83 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline" id="cancel-language-btn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CURRENCY PICKER -->
+  <div id="currency-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="currency-modal-title">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow" id="currency-modal-eyebrow">DISPLAY CURRENCY</p>
+          <h2 id="currency-modal-title" class="serif-title">Choose Currency</h2>
+        </div>
+        <button type="button" class="icon-close-btn" id="close-currency-btn" aria-label="Close currency picker">&times;</button>
+      </div>
+      <div class="modal-body-scroll">
+        <p class="muted small" id="currency-modal-subtitle" style="margin-top: 0;">
+          Convert displayed boutique prices, budgets, and cost-per-wear estimates immediately.
+        </p>
+        <div id="currency-options-list" class="lang-options-grid"></div>
+        <p class="muted small" id="currency-rate-note" style="margin-top: 12px; margin-bottom: 0;">
+          Using built-in approximate exchange rates. Saved records remain stored in USD.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="cancel-currency-btn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PROMO CODES MANAGER -->
+  <div id="promo-manager-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="promo-manager-title">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow" id="promo-manager-eyebrow">SEASONAL SALES</p>
+          <h2 id="promo-manager-title" class="serif-title">Boutique Offers &amp; Codes</h2>
+        </div>
+        <button type="button" class="icon-close-btn" id="close-promo-manager-btn" aria-label="Close promo manager">&times;</button>
+      </div>
+      <div class="modal-body-scroll">
+        <p class="muted small" id="promo-manager-subtitle" style="margin-top: 0;">
+          Toggle, remove, or add your own seasonal sale codes. Default offers are curated for starter boutiques and stored on this browser.
+        </p>
+        <div id="promo-manager-list" class="promo-manager-list"></div>
+        <hr class="promo-divider" />
+        <h3 class="modal-subheading" id="promo-add-heading" style="margin-top: 0;">Add Promo Code</h3>
+        <form id="promo-add-form" class="promo-add-form">
+          <div class="form-field">
+            <label for="promo-input-title" id="promo-label-title">Sale Title</label>
+            <input id="promo-input-title" type="text" class="text-input" maxlength="80" placeholder="Spring Silk Event" required />
+          </div>
+          <div class="form-grid-2">
+            <div class="form-field">
+              <label for="promo-input-code" id="promo-label-code">Promo Code</label>
+              <input id="promo-input-code" type="text" class="text-input" maxlength="24" placeholder="SPRING20" required />
+            </div>
+            <div class="form-field">
+              <label for="promo-input-discount" id="promo-label-discount">Discount</label>
+              <input id="promo-input-discount" type="text" class="text-input" maxlength="24" placeholder="20% OFF" />
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-field">
+              <label for="promo-input-boutique" id="promo-label-boutique">Boutique</label>
+              <input id="promo-input-boutique" type="text" class="text-input" maxlength="60" placeholder="Atelier Noor" />
+            </div>
+            <div class="form-field">
+              <label for="promo-input-min-spend" id="promo-label-min-spend">Min Spend (USD)</label>
+              <input id="promo-input-min-spend" type="number" step="1" min="0" max="50000" class="text-input" placeholder="100" />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary" id="promo-add-submit-btn" style="width: 100%; margin-top: 6px;">Add Offer</button>
+        </form>
+        <button type="button" class="btn btn-outline" id="promo-reset-defaults-btn" style="width: 100%; margin-top: 8px;">Restore Default Offers</button>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="cancel-promo-manager-btn">Done</button>
       </div>
     </div>
   </div>

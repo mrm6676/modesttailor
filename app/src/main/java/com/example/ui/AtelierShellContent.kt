@@ -102,6 +102,7 @@ import com.example.ui.viewmodel.GarmentScanUiState
 import com.example.ui.viewmodel.StylistUiState
 import com.example.ui.viewmodel.VirtualTryOnViewModel
 import com.example.util.AtelierPlannerState
+import com.example.util.BoutiquePromoState
 import com.example.util.ExactSizeStockAlertState
 import com.example.util.OutfitDesignArtworkHelper
 import com.example.util.OutfitShareHelper
@@ -167,6 +168,10 @@ internal fun AtelierShellContent(
     sizeMatchAlertState: ExactSizeStockAlertState = ExactSizeStockAlertState(),
     plannerState: AtelierPlannerState = AtelierPlannerState(),
     plannerActions: PlannerActions = PlannerActions(),
+    promoState: BoutiquePromoState = BoutiquePromoState(),
+    onUpdatePromoState: (BoutiquePromoState) -> Unit = {},
+    onResetPromosToDefaults: () -> Unit = {},
+    plannerSynced: Boolean = false,
     statusMessage: String?,
     isSavingProfile: Boolean,
     incomingDeepLinkUri: Uri?,
@@ -268,7 +273,7 @@ internal fun AtelierShellContent(
         if (!msg.isNullOrBlank()) {
             val isClosetSave = msg.contains("to your Closet")
             val isGallerySave = msg.contains("to your Try-On Gallery")
-            val isPlannerAdd = msg.contains("to Shopping List") || msg.contains("to Travel Capsule")
+            val isPlannerAdd = msg.contains("to Shopping List") || msg.contains("to Travel Capsule") || msg.contains("in Planner")
             val actionLabel = when {
                 isGallerySave -> "View Gallery"
                 isClosetSave -> "My Closet"
@@ -390,7 +395,14 @@ internal fun AtelierShellContent(
                             onTryOnOutfit = { outfit -> tryOnViewModel.openTryOn(outfit.toTryOnTarget()) },
                             onNavigateToProfile = { currentTab = AtelierDestination.PROFILE },
                             onNavigateToInventory = { currentTab = AtelierDestination.INVENTORY },
-                            onNavigateToCloset = { currentTab = AtelierDestination.LOOKBOOK }
+                            onNavigateToCloset = { currentTab = AtelierDestination.LOOKBOOK },
+                            externalPromoState = promoState,
+                            onUpdatePromoState = onUpdatePromoState,
+                            onResetPromosToDefaults = onResetPromosToDefaults,
+                            onApplyPromoInPlanner = { code ->
+                                plannerActions.onApplyPromoCode(code)
+                                currentTab = AtelierDestination.PLANNER
+                            }
                         )
 
                         AtelierDestination.INVENTORY -> BoutiqueInventoryScreen(
@@ -438,6 +450,9 @@ internal fun AtelierShellContent(
                             plannerState = plannerState,
                             savedOutfits = (savedOutfitsState as? DataUiState.Success)?.data.orEmpty(),
                             plannerActions = plannerActions,
+                            availablePromos = promoState.promos,
+                            isAuthenticated = isAuthenticated,
+                            isSyncedToCloud = plannerSynced,
                             onNavigateToCloset = { currentTab = AtelierDestination.LOOKBOOK }
                         )
 
