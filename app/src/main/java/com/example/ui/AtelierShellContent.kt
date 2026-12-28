@@ -89,6 +89,8 @@ import com.example.data.model.InventoryItem
 import com.example.data.model.SavedOutfit
 import com.example.data.model.SavedTryOnLook
 import com.example.data.model.StyleProfile
+import com.example.ui.components.ShoppingBagFloatingPill
+import com.example.ui.components.ShoppingBagSheet
 import com.example.ui.screens.BoutiqueInventoryScreen
 import com.example.ui.screens.ClosetSubTab
 import com.example.ui.screens.ModestyProfileScreen
@@ -103,10 +105,14 @@ import com.example.ui.viewmodel.StylistUiState
 import com.example.ui.viewmodel.VirtualTryOnViewModel
 import com.example.util.AtelierPlannerState
 import com.example.util.BoutiquePromoState
+import com.example.util.BoutiqueReservation
 import com.example.util.ExactSizeStockAlertState
 import com.example.util.OutfitDesignArtworkHelper
 import com.example.util.OutfitShareHelper
 import com.example.util.PlannerActions
+import com.example.util.ReservationActions
+import com.example.util.ShoppingBagActions
+import com.example.util.ShoppingBagState
 import com.example.util.toTryOnTarget
 import kotlinx.coroutines.launch
 
@@ -168,6 +174,12 @@ internal fun AtelierShellContent(
     sizeMatchAlertState: ExactSizeStockAlertState = ExactSizeStockAlertState(),
     plannerState: AtelierPlannerState = AtelierPlannerState(),
     plannerActions: PlannerActions = PlannerActions(),
+    shoppingBagState: ShoppingBagState = ShoppingBagState(),
+    shoppingBagActions: ShoppingBagActions = ShoppingBagActions(),
+    bagSynced: Boolean = false,
+    reservations: List<BoutiqueReservation> = emptyList(),
+    reservationActions: ReservationActions = ReservationActions(),
+    reservationsSynced: Boolean = false,
     promoState: BoutiquePromoState = BoutiquePromoState(),
     onUpdatePromoState: (BoutiquePromoState) -> Unit = {},
     onResetPromosToDefaults: () -> Unit = {},
@@ -206,6 +218,7 @@ internal fun AtelierShellContent(
 
     var currentTab by rememberSaveable { mutableStateOf(AtelierDestination.STYLIST) }
     var closetInitialTab by rememberSaveable { mutableStateOf(ClosetSubTab.OUTFITS) }
+    var showShoppingBagSheet by rememberSaveable { mutableStateOf(false) }
     var sharingOutfitTitle by remember { mutableStateOf<String?>(null) }
     var isSharingTryOn by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -274,9 +287,11 @@ internal fun AtelierShellContent(
             val isClosetSave = msg.contains("to your Closet")
             val isGallerySave = msg.contains("to your Try-On Gallery")
             val isPlannerAdd = msg.contains("to Shopping List") || msg.contains("to Travel Capsule") || msg.contains("in Planner")
+            val isBagAdd = msg.contains("in Shopping Bag") || msg.contains("to Shopping Bag")
             val actionLabel = when {
                 isGallerySave -> "View Gallery"
                 isClosetSave -> "My Closet"
+                isBagAdd -> "View Bag"
                 isPlannerAdd -> "Planner"
                 else -> null
             }
@@ -295,6 +310,7 @@ internal fun AtelierShellContent(
                         closetInitialTab = ClosetSubTab.OUTFITS
                         currentTab = AtelierDestination.LOOKBOOK
                     }
+                    isBagAdd -> showShoppingBagSheet = true
                     isPlannerAdd -> currentTab = AtelierDestination.PLANNER
                 }
             }
@@ -409,7 +425,14 @@ internal fun AtelierShellContent(
                             inventoryState = inventoryState,
                             garmentScanState = garmentScanState,
                             defaultDistrict = currentDistrict,
+                            styleProfile = activeProfile ?: StyleProfile(),
                             sizeMatchAlertState = sizeMatchAlertState,
+                            bagItemCount = shoppingBagState.totalQuantity,
+                            bagQuantitiesByItemId = shoppingBagState.items
+                                .filter { it.inventoryItemId.isNotBlank() }
+                                .associate { it.inventoryItemId to it.quantity },
+                            onOpenBag = { showShoppingBagSheet = true },
+                            onAddToBag = shoppingBagActions.onAddFromInventory,
                             onAcknowledgeSizeMatchAlerts = onAcknowledgeSizeMatchAlerts,
                             onAddItem = onAddInventoryItem,
                             onToggleStock = onToggleInventoryStock,
@@ -471,8 +494,50 @@ internal fun AtelierShellContent(
                             onSignOut = onSignOutClick
                         )
                     }
+
+                    // Global quick-access Shopping Bag pill whenever items are in the bag
+                    ShoppingBagFloatingPill(
+                        itemCount = shoppingBagState.totalQuantity,
+                        netTotalUsd = shoppingBagState.netTotalUsd(promoState.promos),
+                        onClick = { showShoppingBagSheet = true },
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(start = 16.dp, bottom = 16.dp)
+                    )
                 }
             }
+        }
+
+        if (showShoppingBagSheet) {
+            ShoppingBagSheet(
+                bagState = shoppingBagState,
+                availablePromos = promoState.promos,
+                reservations = reservations,
+                reservationActions = reservationActions,
+                isAuthenticated = isAuthenticated,
+                isSyncedToCloud = bagSynced,
+                reservationsSynced = reservationsSynced,
+                actions = shoppingBagActions.copy(
+                    onMoveToPlanner = {
+                        shoppingBagActions.onMoveToPlanner()
+                        currentTab = AtelierDestination.PLANNER
+                    }
+                ),
+                onShareSummary = { summaryText ->
+                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "Modest Tailor Boutique Bag")
+                        putExtra(Intent.EXTRA_TEXT, summaryText)
+                    }
+                    val chooser = Intent.createChooser(sendIntent, "Share Bag Summary")
+                    if (context !is Activity) {
+                        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(chooser)
+                },
+                onBrowseBoutique = { currentTab = AtelierDestination.INVENTORY },
+                onDismiss = { showShoppingBagSheet = false }
+            )
         }
 
         if (sharedDeepLinkOutfit != null) {

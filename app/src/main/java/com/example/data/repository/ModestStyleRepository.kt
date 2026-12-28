@@ -256,6 +256,7 @@ class ModestStyleRepository(
                 "desiredSizeNote" to item.desiredSizeNote.trim().take(40),
                 "alterationNote" to item.alterationNote.trim().take(180),
                 "alterationStatus" to if (item.alterationStatus in FashionCatalogConstants.ALTERATION_STATUS_OPTIONS) item.alterationStatus else "None",
+                "alterationCostUsd" to item.alterationCostUsd.coerceIn(0.0, 5000.0),
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
@@ -336,6 +337,7 @@ class ModestStyleRepository(
                     "desiredSizeNote" to item.desiredSizeNote.trim().take(40),
                     "alterationNote" to item.alterationNote.trim().take(180),
                     "alterationStatus" to if (item.alterationStatus in FashionCatalogConstants.ALTERATION_STATUS_OPTIONS) item.alterationStatus else "None",
+                    "alterationCostUsd" to item.alterationCostUsd.coerceIn(0.0, 5000.0),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()
@@ -953,7 +955,184 @@ class ModestStyleRepository(
         }
     }
 
+    // --- 8. ShoppingBagState (/users/{userId}/bag/{docId}) ---
+
+    fun observeShoppingBag(userId: String): Flow<com.example.util.ShoppingBagState?> {
+        val docRef = db.collection("users")
+            .document(userId)
+            .collection("bag")
+            .document(BAG_DOC_ID)
+        return docRef.snapshots()
+            .map { snapshot ->
+                if (!snapshot.exists()) return@map null
+                val itemsJson = snapshot.getString("itemsJson").orEmpty()
+                val promoCode = com.example.util.PromoDiscountHelper.normalizeCode(
+                    snapshot.getString("appliedPromoCode").orEmpty()
+                )
+                com.example.util.ShoppingBagState(
+                    items = com.example.util.SharedPreferencesShoppingBagStore.decodeItemsJson(itemsJson),
+                    appliedPromoCode = promoCode
+                )
+            }
+            .catch { error ->
+                if (error is Exception) {
+                    handleFirestoreError(error, OperationType.GET, docRef.path)
+                }
+                throw error
+            }
+    }
+
+    suspend fun saveShoppingBag(state: com.example.util.ShoppingBagState): Result<Unit> = runCatching {
+        val uid = requireUserId()
+        val docRef = db.collection("users")
+            .document(uid)
+            .collection("bag")
+            .document(BAG_DOC_ID)
+        try {
+            val safePromoCode = com.example.util.PromoDiscountHelper.normalizeCode(state.appliedPromoCode)
+            val safeItemsJson = com.example.util.SharedPreferencesShoppingBagStore
+                .encodeItemsJson(state.items)
+                .take(40_000)
+            val existingSnap = docRef.get().await()
+
+            if (existingSnap.exists()) {
+                docRef.update(
+                    mapOf(
+                        "appliedPromoCode" to safePromoCode,
+                        "itemsJson" to safeItemsJson,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            } else {
+                docRef.set(
+                    mapOf(
+                        "userId" to uid,
+                        "appliedPromoCode" to safePromoCode,
+                        "itemsJson" to safeItemsJson,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, docRef.path)
+            throw e
+        }
+    }
+
+    // --- 9. BoutiqueReservations (/users/{userId}/reservations/{reservationId}) ---
+
+    fun observeReservations(userId: String): Flow<List<com.example.util.BoutiqueReservation>> {
+        val collectionRef = db.collection("users")
+            .document(userId)
+            .collection("reservations")
+            .whereEqualTo("userId", userId)
+        val collectionPath = "users/$userId/reservations"
+        return collectionRef.snapshots()
+            .map { snapshot ->
+                snapshot.documents.mapNotNull { doc ->
+                    val itemsJson = doc.getString("itemsJson").orEmpty()
+                    val boutiques = (doc.get("boutiques") as? List<*>)
+                        ?.filterIsInstance<String>()
+                        .orEmpty()
+                    val createdMs = doc.getTimestamp("createdAt")?.toDate()?.time
+                        ?: System.currentTimeMillis()
+                    com.example.util.BoutiqueReservation(
+                        id = doc.id,
+                        createdAtMs = createdMs,
+                        status = com.example.util.ReservationStatus.fromRaw(doc.getString("status")),
+                        items = com.example.util.SharedPreferencesShoppingBagStore.decodeItemsJson(itemsJson),
+                        appliedPromoCode = com.example.util.PromoDiscountHelper.normalizeCode(
+                            doc.getString("appliedPromoCode").orEmpty()
+                        ),
+                        subtotalUsd = doc.getDouble("subtotalUsd") ?: 0.0,
+                        discountUsd = doc.getDouble("discountUsd") ?: 0.0,
+                        alterationCostUsd = doc.getDouble("alterationCostUsd") ?: 0.0,
+                        netTotalUsd = doc.getDouble("netTotalUsd") ?: 0.0,
+                        pickupNotes = doc.getString("pickupNotes").orEmpty(),
+                        pickupSlotMs = com.example.util.PickupSlotHelper.sanitize(doc.getLong("pickupSlotMs")),
+                        boutiques = boutiques
+                    )
+                }.sortedByDescending { it.createdAtMs }
+            }
+            .catch { error ->
+                if (error is Exception) {
+                    handleFirestoreError(error, OperationType.LIST, collectionPath)
+                }
+                throw error
+            }
+    }
+
+    suspend fun upsertReservation(reservation: com.example.util.BoutiqueReservation): Result<Unit> = runCatching {
+        val uid = requireUserId()
+        val safeId = reservation.id.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").ifBlank { "res_default" }.take(120)
+        val docRef = db.collection("users")
+            .document(uid)
+            .collection("reservations")
+            .document(safeId)
+        try {
+            val safeItemsJson = com.example.util.SharedPreferencesShoppingBagStore
+                .encodeItemsJson(reservation.items)
+                .take(40_000)
+            val existingSnap = docRef.get().await()
+            if (existingSnap.exists()) {
+                docRef.update(
+                    mapOf(
+                        "status" to reservation.status.raw,
+                        "pickupNotes" to reservation.pickupNotes.trim().take(300),
+                        "pickupSlotMs" to com.example.util.PickupSlotHelper.sanitize(reservation.pickupSlotMs),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            } else {
+                val payload = mutableMapOf<String, Any?>(
+                    "userId" to uid,
+                    "status" to reservation.status.raw,
+                    "appliedPromoCode" to com.example.util.PromoDiscountHelper.normalizeCode(reservation.appliedPromoCode),
+                    "itemsJson" to safeItemsJson,
+                    "subtotalUsd" to reservation.subtotalUsd.coerceIn(0.0, 100_000.0),
+                    "discountUsd" to reservation.discountUsd.coerceIn(0.0, 100_000.0),
+                    "alterationCostUsd" to reservation.alterationCostUsd.coerceIn(0.0, 25_000.0),
+                    "netTotalUsd" to reservation.netTotalUsd.coerceIn(0.0, 125_000.0),
+                    "pickupNotes" to reservation.pickupNotes.trim().take(300),
+                    "boutiques" to reservation.boutiques.take(20),
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                com.example.util.PickupSlotHelper.sanitize(reservation.pickupSlotMs)?.let {
+                    payload["pickupSlotMs"] = it
+                }
+                docRef.set(payload).await()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, docRef.path)
+            throw e
+        }
+    }
+
+    suspend fun deleteReservation(reservationId: String): Result<Unit> = runCatching {
+        val uid = requireUserId()
+        val safeId = reservationId.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").take(120)
+        val docRef = db.collection("users")
+            .document(uid)
+            .collection("reservations")
+            .document(safeId)
+        try {
+            docRef.delete().await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, docRef.path)
+            throw e
+        }
+    }
+
     private companion object {
         const val PLANNER_DOC_ID = "default"
+        const val BAG_DOC_ID = "default"
     }
 }

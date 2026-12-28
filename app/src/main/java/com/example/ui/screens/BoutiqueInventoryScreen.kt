@@ -6,7 +6,17 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -44,6 +54,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.LocalMall
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhotoCamera
@@ -78,10 +89,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -96,13 +110,18 @@ import com.example.R
 import com.example.data.model.AiGarmentScanResult
 import com.example.data.model.FashionCatalogConstants
 import com.example.data.model.InventoryItem
+import com.example.data.model.StyleProfile
+import com.example.ui.components.BoutiqueFitChartCard
 import com.example.ui.components.ScrollControlsDock
+import com.example.ui.components.ShoppingBagHeaderButton
 import com.example.ui.theme.atelierSwatchColor
 import com.example.ui.viewmodel.DataUiState
 import com.example.ui.viewmodel.GarmentScanUiState
 import com.example.util.AtelierPlanningHelper
+import com.example.util.BoutiqueFitChartHelper
 import com.example.util.ClosetAnalyticsHelper
 import com.example.util.ExactSizeStockAlertState
+import com.example.util.FitChartFilter
 import com.example.util.LocalAppCurrency
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -113,7 +132,12 @@ fun BoutiqueInventoryScreen(
     inventoryState: DataUiState<List<InventoryItem>>,
     garmentScanState: GarmentScanUiState,
     defaultDistrict: String,
+    styleProfile: StyleProfile = StyleProfile(),
     sizeMatchAlertState: ExactSizeStockAlertState = ExactSizeStockAlertState(),
+    bagItemCount: Int = 0,
+    bagQuantitiesByItemId: Map<String, Int> = emptyMap(),
+    onOpenBag: () -> Unit = {},
+    onAddToBag: (InventoryItem) -> Unit = {},
     onAcknowledgeSizeMatchAlerts: () -> Unit = {},
     onAddItem: (InventoryItem) -> Unit,
     onToggleStock: (itemId: String, inStock: Boolean) -> Unit,
@@ -129,7 +153,10 @@ fun BoutiqueInventoryScreen(
     val scope = rememberCoroutineScope()
 
     var selectedFilter by rememberSaveable { mutableStateOf("All") }
+    var filterTransitionDir by remember { mutableStateOf(1) }
+    var filterTransitionTrigger by remember { mutableStateOf(0) }
     var selectedColors by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var activeFitChartFilter by remember { mutableStateOf<FitChartFilter?>(null) }
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<InventoryItem?>(null) }
     var scannedPrefill by remember { mutableStateOf<AiGarmentScanResult?>(null) }
@@ -201,17 +228,47 @@ fun BoutiqueInventoryScreen(
             }
         }
     }
-    val filteredInventoryItems = remember(audienceFilteredItems, selectedColors) {
-        if (selectedColors.isEmpty()) {
+    val filteredInventoryItems = remember(audienceFilteredItems, selectedColors, activeFitChartFilter, styleProfile) {
+        val colorFiltered = if (selectedColors.isEmpty()) {
             audienceFilteredItems
         } else {
             audienceFilteredItems.filter { item ->
                 ClosetAnalyticsHelper.matchesAnyColor(item.color, selectedColors)
             }
         }
+        if (activeFitChartFilter == null) {
+            colorFiltered
+        } else {
+            colorFiltered.filter { item ->
+                BoutiqueFitChartHelper.matchesFilter(item, styleProfile, activeFitChartFilter)
+            }
+        }
     }
 
     val listState = rememberLazyListState()
+    val layoutDirection = LocalLayoutDirection.current
+    val rtlSign = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
+    val filterSlideProgress = remember { Animatable(1f) }
+
+    LaunchedEffect(filterTransitionTrigger) {
+        if (filterTransitionTrigger > 0) {
+            filterSlideProgress.snapTo(0f)
+            filterSlideProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
+            )
+        }
+    }
+
+    val selectFilter: (String) -> Unit = { nextKey ->
+        if (nextKey != selectedFilter) {
+            val prevIdx = filterOptions.indexOfFirst { it.first == selectedFilter }.coerceAtLeast(0)
+            val nextIdx = filterOptions.indexOfFirst { it.first == nextKey }.coerceAtLeast(0)
+            filterTransitionDir = if (nextIdx >= prevIdx) 1 else -1
+            selectedFilter = nextKey
+            filterTransitionTrigger += 1
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -225,16 +282,29 @@ fun BoutiqueInventoryScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = stringResource(R.string.inventory_title),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = stringResource(R.string.inventory_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f).padding(end = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.inventory_title),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = stringResource(R.string.inventory_subtitle),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    ShoppingBagHeaderButton(
+                        itemCount = bagItemCount,
+                        onClick = onOpenBag
                     )
                 }
             }
@@ -321,7 +391,7 @@ fun BoutiqueInventoryScreen(
                         subtitle = "Maxi, Linen & Abayas",
                         selected = selectedFilter == "Ladies",
                         onClick = {
-                            selectedFilter = if (selectedFilter == "Ladies") "All" else "Ladies"
+                            selectFilter(if (selectedFilter == "Ladies") "All" else "Ladies")
                         },
                         modifier = Modifier.weight(1f)
                     )
@@ -331,7 +401,7 @@ fun BoutiqueInventoryScreen(
                         subtitle = "Tiered & Playful Modest",
                         selected = selectedFilter == "Girls",
                         onClick = {
-                            selectedFilter = if (selectedFilter == "Girls") "All" else "Girls"
+                            selectFilter(if (selectedFilter == "Girls") "All" else "Girls")
                         },
                         modifier = Modifier.weight(1f)
                     )
@@ -396,16 +466,60 @@ fun BoutiqueInventoryScreen(
                         }
                     }
 
+                    if (allInventoryItems.isNotEmpty()) {
+                        BoutiqueFitChartCard(
+                            items = allInventoryItems,
+                            styleProfile = styleProfile,
+                            activeFilter = activeFitChartFilter,
+                            onToggleFilter = { next ->
+                                activeFitChartFilter = if (activeFitChartFilter == next) null else next
+                                filterTransitionDir = if (activeFitChartFilter != null) 1 else -1
+                                filterTransitionTrigger += 1
+                            },
+                            onClearFilter = {
+                                if (activeFitChartFilter != null) {
+                                    activeFitChartFilter = null
+                                    filterTransitionDir = -1
+                                    filterTransitionTrigger += 1
+                                }
+                            }
+                        )
+                    }
+
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.testTag("inventory_filter_row")
                     ) {
                         items(filterOptions, key = { it.first }) { (key, label) ->
+                            val isChipSelected = selectedFilter == key
+                            val chipScale by animateFloatAsState(
+                                targetValue = if (isChipSelected) 1.03f else 1f,
+                                animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
+                                label = "filter_chip_scale"
+                            )
                             FilterChip(
-                                selected = selectedFilter == key,
-                                onClick = { selectedFilter = key },
+                                selected = isChipSelected,
+                                onClick = { selectFilter(key) },
+                                leadingIcon = {
+                                    AnimatedVisibility(
+                                        visible = isChipSelected,
+                                        enter = fadeIn(tween(180)) + expandHorizontally(tween(180)) + scaleIn(initialScale = 0.7f, animationSpec = tween(180)),
+                                        exit = fadeOut(tween(140)) + shrinkHorizontally(tween(140)) + scaleOut(targetScale = 0.7f, animationSpec = tween(140))
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                },
                                 label = { Text(label) },
-                                modifier = Modifier.testTag("inventory_filter_${key.lowercase()}")
+                                modifier = Modifier
+                                    .graphicsLayer {
+                                        scaleX = chipScale
+                                        scaleY = chipScale
+                                    }
+                                    .testTag("inventory_filter_${key.lowercase()}")
                             )
                         }
                     }
@@ -458,7 +572,7 @@ fun BoutiqueInventoryScreen(
 
                 is DataUiState.Success -> {
                     val filteredItems = filteredInventoryItems
-                    val hasActiveFilters = selectedFilter != "All" || selectedColors.isNotEmpty()
+                    val hasActiveFilters = selectedFilter != "All" || selectedColors.isNotEmpty() || activeFitChartFilter != null
 
                     if (filteredItems.isEmpty()) {
                         item {
@@ -469,6 +583,16 @@ fun BoutiqueInventoryScreen(
                                 shape = MaterialTheme.shapes.extraLarge,
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .animateItem(
+                                        fadeInSpec = tween(220, easing = FastOutSlowInEasing),
+                                        placementSpec = spring(dampingRatio = 0.85f, stiffness = 360f),
+                                        fadeOutSpec = tween(160)
+                                    )
+                                    .graphicsLayer {
+                                        val p = filterSlideProgress.value
+                                        alpha = 0.25f + (0.75f * p)
+                                        translationX = (1f - p) * 28.dp.toPx() * filterTransitionDir * rtlSign
+                                    }
                                     .testTag("empty_inventory_state")
                             ) {
                                 Column(
@@ -518,8 +642,9 @@ fun BoutiqueInventoryScreen(
                                     if (hasActiveFilters && inventoryState.data.isNotEmpty()) {
                                         Button(
                                             onClick = {
-                                                selectedFilter = "All"
+                                                selectFilter("All")
                                                 selectedColors = emptyList()
+                                                activeFitChartFilter = null
                                             },
                                             modifier = Modifier
                                                 .height(48.dp)
@@ -542,15 +667,33 @@ fun BoutiqueInventoryScreen(
                         }
                     } else {
                         items(filteredItems, key = { it.id }) { item ->
-                            InventoryGarmentCard(
-                                item = item,
-                                isNewExactSizeMatch = item.id in sizeMatchAlertState.newItemIds,
-                                onToggleStock = { checked -> onToggleStock(item.id, checked) },
-                                onToggleWishlist = { onToggleWishlist(item.id, !item.wishlist) },
-                                onEdit = { editingItem = item },
-                                onDelete = { onDeleteItem(item.id) },
-                                onTryOn = { onTryOnItem(item) }
-                            )
+                            val itemIdx = filteredItems.indexOf(item).coerceAtMost(6)
+                            Box(
+                                modifier = Modifier
+                                    .animateItem(
+                                        fadeInSpec = tween(220, easing = FastOutSlowInEasing),
+                                        placementSpec = spring(dampingRatio = 0.82f, stiffness = 360f),
+                                        fadeOutSpec = tween(150)
+                                    )
+                                    .graphicsLayer {
+                                        val staggerOffset = (itemIdx * 0.06f).coerceAtMost(0.32f)
+                                        val localProgress = ((filterSlideProgress.value - staggerOffset) / (1f - staggerOffset)).coerceIn(0f, 1f)
+                                        alpha = 0.2f + (0.8f * localProgress)
+                                        translationX = (1f - localProgress) * 32.dp.toPx() * filterTransitionDir * rtlSign
+                                    }
+                            ) {
+                                InventoryGarmentCard(
+                                    item = item,
+                                    isNewExactSizeMatch = item.id in sizeMatchAlertState.newItemIds,
+                                    bagQuantity = bagQuantitiesByItemId[item.id] ?: 0,
+                                    onToggleStock = { checked -> onToggleStock(item.id, checked) },
+                                    onToggleWishlist = { onToggleWishlist(item.id, !item.wishlist) },
+                                    onAddToBag = { onAddToBag(item) },
+                                    onEdit = { editingItem = item },
+                                    onDelete = { onDeleteItem(item.id) },
+                                    onTryOn = { onTryOnItem(item) }
+                                )
+                            }
                         }
                     }
                 }
@@ -913,8 +1056,10 @@ private fun ColorPaletteFilterBar(
 private fun InventoryGarmentCard(
     item: InventoryItem,
     isNewExactSizeMatch: Boolean = false,
+    bagQuantity: Int = 0,
     onToggleStock: (Boolean) -> Unit,
     onToggleWishlist: () -> Unit = {},
+    onAddToBag: () -> Unit = {},
     onEdit: () -> Unit = {},
     onDelete: () -> Unit,
     onTryOn: () -> Unit = {}
@@ -1115,9 +1260,17 @@ private fun InventoryGarmentCard(
                 )
             }
 
-            if (item.alterationNote.isNotBlank()) {
+            if (item.alterationNote.isNotBlank() || item.alterationCostUsd > 0.0) {
+                val altCurrency = LocalAppCurrency.current.currentCurrency
+                val altSummary = buildString {
+                    if (item.alterationNote.isNotBlank()) append("Alteration: ${item.alterationNote}")
+                    if (item.alterationCostUsd > 0.0) {
+                        if (isNotEmpty()) append(" • ")
+                        append("+${AtelierPlanningHelper.formatUsd(item.alterationCostUsd, altCurrency)} tailoring")
+                    }
+                }
                 Text(
-                    text = "Alteration: ${item.alterationNote}",
+                    text = altSummary,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.testTag("alteration_note_${item.id}")
@@ -1170,11 +1323,38 @@ private fun InventoryGarmentCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Button(
+                    onClick = onAddToBag,
+                    enabled = item.inStock,
+                    shape = MaterialTheme.shapes.medium,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("add_to_bag_${item.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.LocalMall,
+                        contentDescription = stringResource(R.string.cd_add_to_bag),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = when {
+                            !item.inStock -> stringResource(R.string.inventory_out_of_stock)
+                            bagQuantity > 0 -> stringResource(R.string.bag_in_bag_count, bagQuantity)
+                            else -> stringResource(R.string.bag_add_cta)
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 OutlinedButton(
                     onClick = onTryOn,
                     shape = MaterialTheme.shapes.medium,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier
-                        .weight(1f)
+                        .weight(0.85f)
                         .height(48.dp)
                         .testTag("inventory_try_on_${item.id}")
                 ) {
@@ -1183,9 +1363,19 @@ private fun InventoryGarmentCard(
                         contentDescription = stringResource(R.string.cd_try_on_action),
                         modifier = Modifier.size(16.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.try_on_cta))
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = stringResource(R.string.try_on_cta),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 IconButton(
                     onClick = onToggleWishlist,
                     modifier = Modifier.testTag("wishlist_inventory_${item.id}")
@@ -1244,6 +1434,7 @@ private fun AddGarmentDialog(
     var boutiqueName by rememberSaveable { mutableStateOf("Atelier Noor") }
     var neighborhood by rememberSaveable { mutableStateOf(defaultDistrict) }
     var priceText by rememberSaveable { mutableStateOf("68") }
+    var alterationCostText by rememberSaveable { mutableStateOf("") }
     var color by rememberSaveable(prefill) { mutableStateOf(prefill?.color ?: "Rosewood") }
     var sizeRange by rememberSaveable { mutableStateOf("S - XL") }
     var coverageSummary by rememberSaveable(prefill) {
@@ -1343,13 +1534,24 @@ private fun AddGarmentDialog(
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
-                        value = color,
-                        onValueChange = { color = it },
-                        label = { Text(stringResource(R.string.form_color)) },
+                        value = alterationCostText,
+                        onValueChange = { alterationCostText = it },
+                        label = { Text(stringResource(R.string.inventory_alteration_cost_label)) },
+                        placeholder = { Text("0") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("garment_alteration_cost_input")
                     )
                 }
+                OutlinedTextField(
+                    value = color,
+                    onValueChange = { color = it },
+                    label = { Text(stringResource(R.string.form_color)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -1389,6 +1591,7 @@ private fun AddGarmentDialog(
             Button(
                 onClick = {
                     val parsedPrice = priceText.toDoubleOrNull()?.coerceIn(0.0, 50000.0) ?: 0.0
+                    val parsedAlteration = alterationCostText.toDoubleOrNull()?.coerceIn(0.0, 5000.0) ?: 0.0
                     onSave(
                         InventoryItem(
                             name = name.ifBlank { "Modest Apparel Piece" },
@@ -1397,6 +1600,7 @@ private fun AddGarmentDialog(
                             boutiqueName = boutiqueName.ifBlank { "Personal Closet" },
                             neighborhood = neighborhood,
                             priceUsd = parsedPrice,
+                            alterationCostUsd = parsedAlteration,
                             color = color.ifBlank { "Neutral" },
                             sizeRange = sizeRange.ifBlank { "One Size" },
                             coverageSummary = coverageSummary,
@@ -1440,6 +1644,15 @@ private fun EditGarmentDialog(
         )
     }
     var alterationNote by rememberSaveable(item.id) { mutableStateOf(item.alterationNote) }
+    var alterationCostText by rememberSaveable(item.id) {
+        mutableStateOf(
+            when {
+                item.alterationCostUsd <= 0.0 -> ""
+                item.alterationCostUsd % 1.0 == 0.0 -> item.alterationCostUsd.toInt().toString()
+                else -> item.alterationCostUsd.toString()
+            }
+        )
+    }
     var inStock by rememberSaveable(item.id) { mutableStateOf(item.inStock) }
     var wishlist by rememberSaveable(item.id) { mutableStateOf(item.wishlist) }
 
@@ -1545,6 +1758,17 @@ private fun EditGarmentDialog(
                     }
                 }
                 OutlinedTextField(
+                    value = alterationCostText,
+                    onValueChange = { alterationCostText = it },
+                    label = { Text(stringResource(R.string.inventory_alteration_cost_label)) },
+                    placeholder = { Text("0") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("edit_garment_alteration_cost_input")
+                )
+                OutlinedTextField(
                     value = alterationNote,
                     onValueChange = { alterationNote = it.take(180) },
                     label = { Text(stringResource(R.string.inventory_alteration_note_label)) },
@@ -1561,11 +1785,17 @@ private fun EditGarmentDialog(
             Button(
                 onClick = {
                     val parsedPrice = priceText.toDoubleOrNull()?.coerceIn(0.0, 50000.0) ?: item.priceUsd
+                    val parsedAlteration = if (alterationCostText.isBlank()) {
+                        0.0
+                    } else {
+                        alterationCostText.toDoubleOrNull()?.coerceIn(0.0, 5000.0) ?: item.alterationCostUsd
+                    }
                     onSave(
                         item.copy(
                             name = name.trim().ifBlank { item.name },
                             boutiqueName = boutiqueName.trim().ifBlank { item.boutiqueName },
                             priceUsd = parsedPrice,
+                            alterationCostUsd = parsedAlteration,
                             color = color.trim().ifBlank { item.color },
                             sizeRange = sizeRange.trim().ifBlank { item.sizeRange },
                             desiredSizeNote = desiredSizeNote.trim().take(40),

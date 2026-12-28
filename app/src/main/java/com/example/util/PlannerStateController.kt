@@ -103,6 +103,84 @@ class PlannerStateController(
         onStatusMessage("Added \"$cleanName\" (${AtelierPlanningHelper.formatUsd(newItem.priceUsd)}) to Shopping List.")
     }
 
+    fun importShoppingBagItems(bagState: ShoppingBagState) {
+        if (bagState.items.isEmpty()) return
+        var addedCount = 0
+        var updatedCount = 0
+        update { current ->
+            val nextList = current.shoppingList.toMutableList()
+            for (bagItem in bagState.items) {
+                val label = if (bagItem.quantity > 1) {
+                    "${bagItem.name} (x${bagItem.quantity})"
+                } else {
+                    bagItem.name
+                }
+                val matchIndex = nextList.indexOfFirst {
+                    it.name.equals(bagItem.name, ignoreCase = true) &&
+                        it.boutiqueName.equals(bagItem.boutiqueName, ignoreCase = true)
+                }
+                if (matchIndex >= 0) {
+                    val existing = nextList[matchIndex]
+                    nextList[matchIndex] = existing.copy(
+                        name = label,
+                        priceUsd = bagItem.lineTotalUsd,
+                        sizeNote = bagItem.sizeLabel.ifBlank { existing.sizeNote },
+                        purchased = false,
+                        alterationCostUsd = bagItem.lineAlterationTotalUsd
+                    )
+                    updatedCount++
+                } else {
+                    val existingLabelIdx = nextList.indexOfFirst {
+                        it.name.equals(label, ignoreCase = true) &&
+                            it.boutiqueName.equals(bagItem.boutiqueName, ignoreCase = true)
+                    }
+                    if (existingLabelIdx >= 0) {
+                        val existing = nextList[existingLabelIdx]
+                        nextList[existingLabelIdx] = existing.copy(
+                            priceUsd = bagItem.lineTotalUsd,
+                            sizeNote = bagItem.sizeLabel.ifBlank { existing.sizeNote },
+                            purchased = false,
+                            alterationCostUsd = bagItem.lineAlterationTotalUsd
+                        )
+                        updatedCount++
+                    } else {
+                        nextList.add(
+                            0,
+                            ShoppingChecklistItem(
+                                id = "shop_${UUID.randomUUID()}",
+                                name = label,
+                                boutiqueName = bagItem.boutiqueName.ifBlank { "Local Atelier" },
+                                priceUsd = bagItem.lineTotalUsd,
+                                sizeNote = bagItem.sizeLabel,
+                                category = bagItem.category.ifBlank {
+                                    AtelierPlanningHelper.inferPieceCategory(bagItem.name)
+                                },
+                                purchased = false,
+                                alterationCostUsd = bagItem.lineAlterationTotalUsd
+                            )
+                        )
+                        addedCount++
+                    }
+                }
+            }
+            val nextPromo = bagState.appliedPromoCode.ifBlank { current.appliedPromoCode }
+            current.copy(
+                shoppingList = nextList,
+                appliedPromoCode = PromoDiscountHelper.normalizeCode(nextPromo)
+            )
+        }
+        val summary = buildString {
+            append("Moved ${bagState.totalQuantity} bag item")
+            if (bagState.totalQuantity != 1) append("s")
+            append(" to Shopping List")
+            if (bagState.appliedPromoCode.isNotBlank()) {
+                append(" with code ${bagState.appliedPromoCode}")
+            }
+            append(".")
+        }
+        onStatusMessage(summary)
+    }
+
     fun toggleShoppingPurchased(itemId: String) {
         update { current ->
             current.copy(

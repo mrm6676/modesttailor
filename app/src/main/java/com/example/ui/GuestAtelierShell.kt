@@ -36,17 +36,29 @@ import com.example.util.BoutiquePromoState
 import com.example.util.BoutiquePromoStore
 import com.example.util.ExactSizeStockAlertState
 import com.example.util.ExactSizeStockAlertTracker
+import com.example.util.BoutiqueReservation
 import com.example.util.InMemoryBoutiquePromoStore
 import com.example.util.InMemoryPlannerStore
+import com.example.util.InMemoryReservationStore
+import com.example.util.InMemoryShoppingBagStore
 import com.example.util.InMemoryStockAlertStore
 import com.example.util.InMemoryTryOnGalleryStore
 import com.example.util.PlannerActions
 import com.example.util.PlannerStateController
 import com.example.util.PlannerStore
+import com.example.util.ReservationActions
+import com.example.util.ReservationController
+import com.example.util.ReservationStore
 import com.example.util.SharedPreferencesBoutiquePromoStore
 import com.example.util.SharedPreferencesPlannerStore
+import com.example.util.SharedPreferencesReservationStore
+import com.example.util.SharedPreferencesShoppingBagStore
 import com.example.util.SharedPreferencesStockAlertStore
 import com.example.util.SharedPreferencesTryOnGalleryStore
+import com.example.util.ShoppingBagActions
+import com.example.util.ShoppingBagController
+import com.example.util.ShoppingBagState
+import com.example.util.ShoppingBagStore
 import com.example.util.StockAlertStore
 import com.example.util.TryOnGalleryStore
 import com.example.util.TryOnImageCodec
@@ -86,7 +98,9 @@ class GuestAtelierViewModel(
     stockAlertStore: StockAlertStore = InMemoryStockAlertStore(),
     plannerStore: PlannerStore = InMemoryPlannerStore(),
     private val tryOnGalleryStore: TryOnGalleryStore = InMemoryTryOnGalleryStore(),
-    private val promoStore: BoutiquePromoStore = InMemoryBoutiquePromoStore()
+    private val promoStore: BoutiquePromoStore = InMemoryBoutiquePromoStore(),
+    shoppingBagStore: ShoppingBagStore = InMemoryShoppingBagStore(),
+    reservationStore: ReservationStore = InMemoryReservationStore()
 ) : ViewModel() {
 
     private val stockAlertTracker = ExactSizeStockAlertTracker(stockAlertStore)
@@ -97,6 +111,16 @@ class GuestAtelierViewModel(
         onStatusMessage = { msg -> _statusMessage.value = msg }
     )
     val plannerState: StateFlow<AtelierPlannerState> = plannerController.state
+    private val shoppingBagController = ShoppingBagController(
+        store = shoppingBagStore,
+        onStatusMessage = { msg -> _statusMessage.value = msg }
+    )
+    val shoppingBagState: StateFlow<ShoppingBagState> = shoppingBagController.state
+    private val reservationController = ReservationController(
+        store = reservationStore,
+        onStatusMessage = { msg -> _statusMessage.value = msg }
+    )
+    val reservations: StateFlow<List<BoutiqueReservation>> = reservationController.reservations
     private var lastEvaluatedDailyKey: String? = null
     private var dailyEditJob: Job? = null
 
@@ -253,6 +277,37 @@ class GuestAtelierViewModel(
         onTogglePackingItemPacked = plannerController::togglePackingItemPacked,
         onApplyPromoCode = plannerController::applyPromoCode,
         onClearPromoCode = plannerController::clearPromoCode
+    )
+
+    val shoppingBagActions: ShoppingBagActions = ShoppingBagActions(
+        onAddFromInventory = shoppingBagController::addFromInventory,
+        onIncrement = shoppingBagController::increment,
+        onDecrement = shoppingBagController::decrement,
+        onRemoveItem = shoppingBagController::removeItem,
+        onClearBag = shoppingBagController::clearBag,
+        onApplyPromoCode = shoppingBagController::applyPromoCode,
+        onClearPromoCode = shoppingBagController::clearPromoCode,
+        onMoveToPlanner = {
+            plannerController.importShoppingBagItems(shoppingBagController.state.value)
+        }
+    )
+
+    val reservationActions: ReservationActions = ReservationActions(
+        onSaveFromBag = { pickupNotes, pickupSlotMs ->
+            val created = reservationController.createFromBag(
+                bagState = shoppingBagController.state.value,
+                promos = _promoState.value.promos,
+                pickupNotes = pickupNotes,
+                pickupSlotMs = pickupSlotMs
+            )
+            if (created != null) {
+                shoppingBagController.clearBag()
+            }
+        },
+        onUpdateStatus = reservationController::updateStatus,
+        onUpdatePickupNotes = reservationController::updatePickupNotes,
+        onUpdatePickupSlot = reservationController::updatePickupSlot,
+        onDelete = reservationController::deleteReservation
     )
 
     fun updatePromoState(next: BoutiquePromoState) {
@@ -686,7 +741,15 @@ internal fun GuestAtelierShell(
                         app.applicationContext,
                         "guest"
                     ),
-                    promoStore = SharedPreferencesBoutiquePromoStore(app.applicationContext)
+                    promoStore = SharedPreferencesBoutiquePromoStore(app.applicationContext),
+                    shoppingBagStore = SharedPreferencesShoppingBagStore(
+                        app.applicationContext,
+                        "guest"
+                    ),
+                    reservationStore = SharedPreferencesReservationStore(
+                        app.applicationContext,
+                        "guest"
+                    )
                 )
             }
         }
@@ -707,6 +770,8 @@ internal fun GuestAtelierShell(
     val tryOnLooksCount by viewModel.tryOnLooksCount.collectAsStateWithLifecycle()
     val sizeMatchAlertState by viewModel.sizeMatchAlertState.collectAsStateWithLifecycle()
     val plannerState by viewModel.plannerState.collectAsStateWithLifecycle()
+    val shoppingBagState by viewModel.shoppingBagState.collectAsStateWithLifecycle()
+    val reservations by viewModel.reservations.collectAsStateWithLifecycle()
     val promoState by viewModel.promoState.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
     val isSavingProfile by viewModel.isSavingProfile.collectAsStateWithLifecycle()
@@ -730,6 +795,12 @@ internal fun GuestAtelierShell(
         sizeMatchAlertState = sizeMatchAlertState,
         plannerState = plannerState,
         plannerActions = viewModel.plannerActions,
+        shoppingBagState = shoppingBagState,
+        shoppingBagActions = viewModel.shoppingBagActions,
+        bagSynced = false,
+        reservations = reservations,
+        reservationActions = viewModel.reservationActions,
+        reservationsSynced = false,
         promoState = promoState,
         onUpdatePromoState = viewModel::updatePromoState,
         onResetPromosToDefaults = viewModel::resetPromosToDefaults,

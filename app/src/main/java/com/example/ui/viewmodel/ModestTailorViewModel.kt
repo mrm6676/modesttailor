@@ -31,10 +31,20 @@ import com.example.util.ExactSizeStockAlertState
 import com.example.util.ExactSizeStockAlertTracker
 import com.example.util.InMemoryBoutiquePromoStore
 import com.example.util.InMemoryPlannerStore
+import com.example.util.InMemoryShoppingBagStore
 import com.example.util.InMemoryStockAlertStore
+import com.example.util.BoutiqueReservation
+import com.example.util.InMemoryReservationStore
 import com.example.util.PlannerActions
 import com.example.util.PlannerStateController
 import com.example.util.PlannerStore
+import com.example.util.ReservationActions
+import com.example.util.ReservationController
+import com.example.util.ReservationStore
+import com.example.util.ShoppingBagActions
+import com.example.util.ShoppingBagController
+import com.example.util.ShoppingBagState
+import com.example.util.ShoppingBagStore
 import com.example.util.StockAlertStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -96,12 +106,18 @@ class ModestTailorViewModel(
     private val initialProfileDraft: StyleProfile? = null,
     stockAlertStore: StockAlertStore = InMemoryStockAlertStore(),
     plannerStore: PlannerStore = InMemoryPlannerStore(),
-    private val promoStore: BoutiquePromoStore = InMemoryBoutiquePromoStore()
+    private val promoStore: BoutiquePromoStore = InMemoryBoutiquePromoStore(),
+    shoppingBagStore: ShoppingBagStore = InMemoryShoppingBagStore(),
+    reservationStore: ReservationStore = InMemoryReservationStore()
 ) : ViewModel() {
 
     private val stockAlertTracker = ExactSizeStockAlertTracker(stockAlertStore)
     private val _plannerSynced = MutableStateFlow(false)
     val plannerSynced: StateFlow<Boolean> = _plannerSynced.asStateFlow()
+    private val _bagSynced = MutableStateFlow(false)
+    val bagSynced: StateFlow<Boolean> = _bagSynced.asStateFlow()
+    private val _reservationsSynced = MutableStateFlow(false)
+    val reservationsSynced: StateFlow<Boolean> = _reservationsSynced.asStateFlow()
     private val _promoState = MutableStateFlow(promoStore.load())
     val promoState: StateFlow<BoutiquePromoState> = _promoState.asStateFlow()
     private var promoCloudIds: Set<String> = emptySet()
@@ -120,6 +136,45 @@ class ModestTailorViewModel(
         }
     )
     val plannerState: StateFlow<AtelierPlannerState> = plannerController.state
+
+    private val shoppingBagController = ShoppingBagController(
+        store = shoppingBagStore,
+        onStatusMessage = { msg -> _statusMessage.value = msg },
+        onStateChanged = { next ->
+            viewModelScope.launch {
+                repository.saveShoppingBag(next)
+                    .onSuccess { _bagSynced.value = true }
+                    .onFailure { err ->
+                        Log.w(TAG, "Shopping bag sync failed (kept locally)", err)
+                    }
+            }
+        }
+    )
+    val shoppingBagState: StateFlow<ShoppingBagState> = shoppingBagController.state
+
+    private val reservationController = ReservationController(
+        store = reservationStore,
+        onStatusMessage = { msg -> _statusMessage.value = msg },
+        onUpsertCloud = { reservation ->
+            viewModelScope.launch {
+                repository.upsertReservation(reservation)
+                    .onSuccess { _reservationsSynced.value = true }
+                    .onFailure { err ->
+                        Log.w(TAG, "Reservation sync failed (kept locally)", err)
+                    }
+            }
+        },
+        onDeleteCloud = { reservationId ->
+            viewModelScope.launch {
+                repository.deleteReservation(reservationId)
+                    .onSuccess { _reservationsSynced.value = true }
+                    .onFailure { err ->
+                        Log.w(TAG, "Reservation delete sync failed (kept locally)", err)
+                    }
+            }
+        }
+    )
+    val reservations: StateFlow<List<BoutiqueReservation>> = reservationController.reservations
     private var profileBootstrapped = false
     private var lastEvaluatedDailyKey: String? = null
     private var dailyEditJob: Job? = null
@@ -327,6 +382,19 @@ class ModestTailorViewModel(
         }
 
         viewModelScope.launch {
+            repository.observeShoppingBag(currentUserId)
+                .catch { error ->
+                    Log.w(TAG, "Error observing shopping bag", error)
+                }
+                .collect { cloudBag ->
+                    if (cloudBag != null) {
+                        shoppingBagController.replaceStateFromCloud(cloudBag)
+                        _bagSynced.value = true
+                    }
+                }
+        }
+
+        viewModelScope.launch {
             repository.observePromos(currentUserId)
                 .catch { error ->
                     Log.w(TAG, "Error observing boutique promos", error)
@@ -338,6 +406,17 @@ class ModestTailorViewModel(
                         _promoState.value = merged
                         promoStore.save(merged)
                     }
+                }
+        }
+
+        viewModelScope.launch {
+            repository.observeReservations(currentUserId)
+                .catch { error ->
+                    Log.w(TAG, "Error observing reservations", error)
+                }
+                .collect { cloudReservations ->
+                    reservationController.replaceFromCloud(cloudReservations)
+                    _reservationsSynced.value = true
                 }
         }
     }
@@ -368,6 +447,37 @@ class ModestTailorViewModel(
         onTogglePackingItemPacked = plannerController::togglePackingItemPacked,
         onApplyPromoCode = plannerController::applyPromoCode,
         onClearPromoCode = plannerController::clearPromoCode
+    )
+
+    val shoppingBagActions: ShoppingBagActions = ShoppingBagActions(
+        onAddFromInventory = shoppingBagController::addFromInventory,
+        onIncrement = shoppingBagController::increment,
+        onDecrement = shoppingBagController::decrement,
+        onRemoveItem = shoppingBagController::removeItem,
+        onClearBag = shoppingBagController::clearBag,
+        onApplyPromoCode = shoppingBagController::applyPromoCode,
+        onClearPromoCode = shoppingBagController::clearPromoCode,
+        onMoveToPlanner = {
+            plannerController.importShoppingBagItems(shoppingBagController.state.value)
+        }
+    )
+
+    val reservationActions: ReservationActions = ReservationActions(
+        onSaveFromBag = { pickupNotes, pickupSlotMs ->
+            val created = reservationController.createFromBag(
+                bagState = shoppingBagController.state.value,
+                promos = _promoState.value.promos,
+                pickupNotes = pickupNotes,
+                pickupSlotMs = pickupSlotMs
+            )
+            if (created != null) {
+                shoppingBagController.clearBag()
+            }
+        },
+        onUpdateStatus = reservationController::updateStatus,
+        onUpdatePickupNotes = reservationController::updatePickupNotes,
+        onUpdatePickupSlot = reservationController::updatePickupSlot,
+        onDelete = reservationController::deleteReservation
     )
 
     fun updatePromoState(next: BoutiquePromoState) {

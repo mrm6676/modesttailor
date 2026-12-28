@@ -96,6 +96,7 @@ service cloud.firestore {
              (!('desiredSizeNote' in data) || (data.desiredSizeNote is string && data.desiredSizeNote.size() <= 40)) &&
              (!('alterationNote' in data) || (data.alterationNote is string && data.alterationNote.size() <= 180)) &&
              (!('alterationStatus' in data) || (data.alterationStatus is string && data.alterationStatus in ['None', 'Needed', 'At Tailor', 'Done'])) &&
+             (!('alterationCostUsd' in data) || ((data.alterationCostUsd is int || data.alterationCostUsd is float) && data.alterationCostUsd >= 0 && data.alterationCostUsd <= 5000)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -184,6 +185,36 @@ service cloud.firestore {
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
+    // 8. ShoppingBagState Validation (/users/{userId}/bag/{docId})
+    function isValidShoppingBagDoc(data, pathUserId) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userId == request.auth.uid &&
+             data.userId == pathUserId &&
+             data.appliedPromoCode is string && data.appliedPromoCode.size() <= 24 &&
+             data.itemsJson is string && data.itemsJson.size() <= 40000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // 9. BoutiqueReservation Validation (/users/{userId}/reservations/{reservationId})
+    function isValidReservation(data, pathUserId) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userId == request.auth.uid &&
+             data.userId == pathUserId &&
+             data.status is string && data.status in ['Pending', 'Confirmed', 'Ready for Pickup', 'Picked Up', 'Cancelled'] &&
+             data.appliedPromoCode is string && data.appliedPromoCode.size() <= 24 &&
+             data.itemsJson is string && data.itemsJson.size() <= 40000 &&
+             (data.subtotalUsd is int || data.subtotalUsd is float) && data.subtotalUsd >= 0 && data.subtotalUsd <= 100000 &&
+             (data.discountUsd is int || data.discountUsd is float) && data.discountUsd >= 0 && data.discountUsd <= 100000 &&
+             (data.alterationCostUsd is int || data.alterationCostUsd is float) && data.alterationCostUsd >= 0 && data.alterationCostUsd <= 25000 &&
+             (data.netTotalUsd is int || data.netTotalUsd is float) && data.netTotalUsd >= 0 && data.netTotalUsd <= 125000 &&
+             data.pickupNotes is string && data.pickupNotes.size() <= 300 &&
+             (!('pickupSlotMs' in data) || data.pickupSlotMs == null || ((data.pickupSlotMs is int || data.pickupSlotMs is float) && data.pickupSlotMs >= 0 && data.pickupSlotMs <= 4102444800000)) &&
+             isBoundedStringList(data.boutiques, 20) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
     match /users/{userId} {
       allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
 
@@ -251,7 +282,7 @@ service cloud.firestore {
                            'neighborhood', 'priceUsd', 'color', 'sizeRange',
                            'coverageSummary', 'trendTag', 'inStock',
                            'wishlist', 'desiredSizeNote', 'alterationNote', 'alterationStatus',
-                           'createdAt', 'updatedAt'
+                           'alterationCostUsd', 'createdAt', 'updatedAt'
                          ]) &&
                          isValidInventoryItem(incoming(), userId);
 
@@ -274,7 +305,7 @@ service cloud.firestore {
                              'neighborhood', 'priceUsd', 'color', 'sizeRange',
                              'coverageSummary', 'trendTag', 'inStock',
                              'wishlist', 'desiredSizeNote', 'alterationNote', 'alterationStatus',
-                             'updatedAt'
+                             'alterationCostUsd', 'updatedAt'
                            ])
                          );
 
@@ -509,6 +540,93 @@ service cloud.firestore {
                          request.auth.uid == userId &&
                          isValidId(userId) &&
                          isValidId(promoId);
+      }
+
+      match /bag/{docId} {
+        allow get: if isSignedIn() &&
+                      request.auth.uid == userId &&
+                      isValidId(userId) &&
+                      docId == 'default' &&
+                      (resource == null || existing().userId == request.auth.uid);
+
+        allow list: if false;
+
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(userId) &&
+                         docId == 'default' &&
+                         incoming().keys().hasAll([
+                           'userId', 'appliedPromoCode', 'itemsJson', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'appliedPromoCode', 'itemsJson', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidShoppingBagDoc(incoming(), userId);
+
+        allow update: if isSignedIn() &&
+                         resource != null &&
+                         request.auth.uid == userId &&
+                         isValidId(userId) &&
+                         docId == 'default' &&
+                         isValidShoppingBagDoc(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'appliedPromoCode', 'itemsJson', 'updatedAt'
+                         ]);
+
+        allow delete: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(userId) &&
+                         docId == 'default';
+      }
+
+      match /reservations/{reservationId} {
+        allow get: if isSignedIn() &&
+                      request.auth.uid == userId &&
+                      isValidId(userId) &&
+                      isValidId(reservationId) &&
+                      existing().userId == request.auth.uid;
+
+        allow list: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       existing().userId == request.auth.uid;
+
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(userId) &&
+                         isValidId(reservationId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'status', 'appliedPromoCode', 'itemsJson',
+                           'subtotalUsd', 'discountUsd', 'alterationCostUsd',
+                           'netTotalUsd', 'pickupNotes', 'boutiques',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'status', 'appliedPromoCode', 'itemsJson',
+                           'subtotalUsd', 'discountUsd', 'alterationCostUsd',
+                           'netTotalUsd', 'pickupNotes', 'pickupSlotMs', 'boutiques',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidReservation(incoming(), userId);
+
+        allow update: if isSignedIn() &&
+                         resource != null &&
+                         request.auth.uid == userId &&
+                         isValidId(userId) &&
+                         isValidId(reservationId) &&
+                         isValidReservation(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'status', 'pickupNotes', 'pickupSlotMs', 'updatedAt'
+                         ]);
+
+        allow delete: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(userId) &&
+                         isValidId(reservationId);
       }
     }
   }

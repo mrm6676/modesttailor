@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.ai.TailorAiService
 import com.example.data.ai.TryOnGenerator
@@ -73,8 +75,25 @@ import com.example.util.PlannerActions
 import com.example.util.PlannerStateController
 import com.example.util.PromoDiscountHelper
 import com.example.util.PromoStatusKind
+import com.example.ui.components.ShoppingBagSheetContent
+import com.example.util.BoutiqueFitChartHelper
+import com.example.util.BoutiqueReservation
+import com.example.util.FitChartFilter
+import com.example.util.FitShareBucket
+import com.example.util.InMemoryReservationStore
+import com.example.util.InMemoryShoppingBagStore
+import com.example.util.PickupSlotHelper
+import com.example.util.ReservationActions
+import com.example.util.ReservationController
+import com.example.util.ReservationStatus
 import com.example.util.SharedPreferencesPlannerStore
+import com.example.util.SharedPreferencesReservationStore
+import com.example.util.SharedPreferencesShoppingBagStore
 import com.example.util.SharedPreferencesTryOnGalleryStore
+import com.example.util.ShoppingBagActions
+import com.example.util.ShoppingBagController
+import com.example.util.ShoppingBagItem
+import com.example.util.ShoppingBagState
 import com.example.util.ShoppingChecklistItem
 import com.example.util.SizeMatchingHelper
 import com.example.util.SizeMatchingHelper.matchesExactSizes
@@ -2220,6 +2239,496 @@ class ExampleRobolectricTest {
 
     composeTestRule.onNodeWithTag("inventory_lazy_list").performScrollToKey("col_1")
     composeTestRule.onNodeWithTag("inventory_item_card_col_1").assertIsDisplayed()
+  }
+
+  @Test
+  fun `shopping bag controller manages quantities promo discounts cloud sync and planner import`() {
+    val store = InMemoryShoppingBagStore()
+    val cloudSnapshots = mutableListOf<ShoppingBagState>()
+    val controller = ShoppingBagController(
+      store = store,
+      onStatusMessage = {},
+      onStateChanged = { cloudSnapshots += it }
+    )
+
+    val abaya = InventoryItem(
+      id = "inv_bag_1",
+      name = "Espresso Trench Abaya",
+      boutiqueName = "Atelier Noor",
+      category = "Outerwear",
+      color = "Espresso",
+      sizeRange = "M",
+      priceUsd = 150.0,
+      inStock = true
+    )
+
+    controller.addFromInventory(abaya)
+    assertEquals(1, controller.state.value.totalQuantity)
+    assertEquals(150.0, controller.state.value.subtotalUsd, 0.01)
+    assertEquals(1, cloudSnapshots.size)
+
+    // Re-adding the same inventory garment increments quantity instead of duplicating
+    controller.addFromInventory(abaya)
+    assertEquals(1, controller.state.value.distinctCount)
+    assertEquals(2, controller.state.value.totalQuantity)
+    assertEquals(300.0, controller.state.value.subtotalUsd, 0.01)
+    assertEquals(2, cloudSnapshots.size)
+
+    val bagItemId = controller.state.value.items.first().id
+    controller.decrement(bagItemId)
+    assertEquals(1, controller.state.value.totalQuantity)
+
+    controller.applyPromoCode("noor20")
+    assertEquals("NOOR20", controller.state.value.appliedPromoCode)
+    val eval = controller.state.value.evaluatePromo(BoutiquePromoDefaults.SAMPLE_PROMOS)
+    assertTrue(eval.hasDiscount)
+    assertEquals(30.0, eval.discountUsd, 0.01)
+    assertEquals(120.0, eval.netTotalUsd, 0.01)
+
+    // Moving bag to Planner preserves line totals and carries over the applied promo code
+    val plannerController = PlannerStateController(store = InMemoryPlannerStore(), onStatusMessage = {})
+    plannerController.importShoppingBagItems(controller.state.value)
+    assertEquals(1, plannerController.state.value.shoppingList.size)
+    assertEquals(150.0, plannerController.state.value.shoppingList.first().priceUsd, 0.01)
+    assertEquals("NOOR20", plannerController.state.value.appliedPromoCode)
+
+    // Cloud snapshot replacement updates state/store without echoing back to onStateChanged
+    val snapshotsBeforeCloud = cloudSnapshots.size
+    val cloudState = ShoppingBagState(
+      items = listOf(
+        ShoppingBagItem(
+          id = "cloud_1",
+          inventoryItemId = "inv_cloud",
+          name = "Cloud Silk Hijab",
+          boutiqueName = "Safa Silk House",
+          unitPriceUsd = 35.0,
+          quantity = 3
+        )
+      ),
+      appliedPromoCode = "SAFA15"
+    )
+    controller.replaceStateFromCloud(cloudState)
+    assertEquals(snapshotsBeforeCloud, cloudSnapshots.size)
+    assertEquals(3, controller.state.value.totalQuantity)
+    assertEquals("SAFA15", store.load().appliedPromoCode)
+
+    controller.clearBag()
+    assertTrue(controller.state.value.isEmpty)
+    assertEquals("", controller.state.value.appliedPromoCode)
+  }
+
+  @Test
+  fun `shared preferences shopping bag store round trips items and promo code`() {
+    val original = ShoppingBagState(
+      items = listOf(
+        ShoppingBagItem(
+          id = "bag_rt_1",
+          inventoryItemId = "inv_rt_1",
+          name = "Rosewood Satin Skirt",
+          boutiqueName = "Atelier Noor",
+          color = "Rosewood",
+          sizeLabel = "S - L",
+          category = "Bottom",
+          unitPriceUsd = 98.5,
+          quantity = 2,
+          inStock = true
+        )
+      ),
+      appliedPromoCode = "noor20"
+    )
+
+    val encoded = SharedPreferencesShoppingBagStore.encodeState(original)
+    val decoded = SharedPreferencesShoppingBagStore.decodeState(encoded)
+    assertEquals("NOOR20", decoded.appliedPromoCode)
+    assertEquals(1, decoded.items.size)
+    assertEquals("Rosewood Satin Skirt", decoded.items[0].name)
+    assertEquals("Rosewood", decoded.items[0].color)
+    assertEquals("S - L", decoded.items[0].sizeLabel)
+    assertEquals(98.5, decoded.items[0].unitPriceUsd, 0.01)
+    assertEquals(2, decoded.items[0].quantity)
+    assertEquals(197.0, decoded.subtotalUsd, 0.01)
+  }
+
+  @Test
+  fun `shopping bag sheet content updates quantity applies promo displays receipt and moves to planner`() {
+    val item = ShoppingBagItem(
+      id = "ui_bag_1",
+      inventoryItemId = "inv_ui_1",
+      name = "Espresso Trench Abaya",
+      boutiqueName = "Atelier Noor",
+      color = "Espresso",
+      sizeLabel = "M",
+      unitPriceUsd = 150.0,
+      quantity = 1,
+      inStock = true
+    )
+    val controller = ShoppingBagController(
+      store = InMemoryShoppingBagStore(ShoppingBagState(items = listOf(item))),
+      onStatusMessage = {}
+    )
+    var sharedSummary = ""
+    var movedToPlanner = false
+
+    composeTestRule.setContent {
+      AppLanguageProvider(store = InMemoryAppLanguageStore(AppLanguage.ENGLISH)) {
+        AppCurrencyProvider(store = InMemoryAppCurrencyStore(AppCurrency.USD)) {
+          ModestTailorTheme {
+            val bagState by controller.state.collectAsState()
+            ShoppingBagSheetContent(
+              bagState = bagState,
+              availablePromos = BoutiquePromoDefaults.SAMPLE_PROMOS,
+              isAuthenticated = true,
+              isSyncedToCloud = true,
+              actions = ShoppingBagActions(
+                onIncrement = controller::increment,
+                onDecrement = controller::decrement,
+                onRemoveItem = controller::removeItem,
+                onClearBag = controller::clearBag,
+                onApplyPromoCode = controller::applyPromoCode,
+                onClearPromoCode = controller::clearPromoCode,
+                onMoveToPlanner = { movedToPlanner = true }
+              ),
+              onShareSummary = { sharedSummary = it },
+              onBrowseBoutique = {},
+              onClose = {}
+            )
+          }
+        }
+      }
+    }
+
+    composeTestRule.onNodeWithTag("bag_sync_badge", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithTag("bag_qty_inc_ui_bag_1").performClick()
+    composeTestRule.waitForIdle()
+    assertEquals(2, controller.state.value.totalQuantity)
+    composeTestRule.onNodeWithTag("bag_total_amount").assertTextEquals("$300")
+
+    composeTestRule.onNodeWithTag("bag_items_list").performScrollToKey("bag_promo_card")
+    composeTestRule.onNodeWithTag("bag_promo_chip_NOOR20").performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+    assertEquals("NOOR20", controller.state.value.appliedPromoCode)
+
+    composeTestRule.onNodeWithTag("bag_discount_row").assertIsDisplayed()
+    composeTestRule.onNodeWithText("-$60").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("bag_total_amount").assertTextEquals("$240")
+
+    composeTestRule.onNodeWithTag("bag_reserve_button").performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("bag_receipt_card").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("bag_share_summary_button").performClick()
+    assertTrue(sharedSummary.contains("Espresso Trench Abaya"))
+    assertTrue(sharedSummary.contains("NOOR20"))
+
+    composeTestRule.onNodeWithTag("bag_done_clear_button").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Back to Bag").performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("bag_move_to_planner_button").performClick()
+    assertTrue(movedToPlanner)
+  }
+
+  @Test
+  fun `reservation controller and store persist alteration costs promos status progression and guard cloud echo`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val upserts = mutableListOf<BoutiqueReservation>()
+    val deletes = mutableListOf<String>()
+    val store = SharedPreferencesReservationStore(context, "test_res_scope")
+    val controller = ReservationController(
+      store = store,
+      onStatusMessage = {},
+      onUpsertCloud = { upserts.add(it) },
+      onDeleteCloud = { deletes.add(it) }
+    )
+    controller.replaceFromCloud(emptyList())
+    assertTrue(upserts.isEmpty())
+
+    val item = ShoppingBagItem(
+      id = "bag_alt_1",
+      inventoryItemId = "inv_alt_1",
+      name = "Pleated Linen Abaya",
+      boutiqueName = "Atelier Noor",
+      color = "Sand",
+      sizeLabel = "M",
+      unitPriceUsd = 150.0,
+      alterationCostUsd = 20.0,
+      quantity = 2,
+      inStock = true
+    )
+    val bagState = ShoppingBagState(items = listOf(item), appliedPromoCode = "NOOR20")
+    val created = controller.createFromBag(
+      bagState = bagState,
+      promos = BoutiquePromoDefaults.SAMPLE_PROMOS,
+      pickupNotes = "Friday pickup after 3pm"
+    )
+    assertNotNull(created)
+    requireNotNull(created)
+    assertEquals(300.0, created.subtotalUsd, 0.01)
+    assertEquals(60.0, created.discountUsd, 0.01)
+    assertEquals(40.0, created.alterationCostUsd, 0.01)
+    // Garment promo applies to garment subtotal only: (300 - 60) + 40 tailoring = 280
+    assertEquals(280.0, created.netTotalUsd, 0.01)
+    assertEquals("NOOR20", created.appliedPromoCode)
+    assertEquals("Friday pickup after 3pm", created.pickupNotes)
+    assertEquals(1, upserts.size)
+
+    // Reload from SharedPreferences to verify round-trip encoding/decoding
+    val reloaded = SharedPreferencesReservationStore(context, "test_res_scope").load()
+    assertEquals(1, reloaded.size)
+    assertEquals(40.0, reloaded[0].alterationCostUsd, 0.01)
+    assertEquals(280.0, reloaded[0].netTotalUsd, 0.01)
+
+    // Status progression persists and triggers cloud upsert
+    controller.updateStatus(created.id, ReservationStatus.READY)
+    assertEquals(ReservationStatus.READY, controller.reservations.value.first().status)
+    assertEquals(2, upserts.size)
+
+    // Cloud echo guard: replaceFromCloud must NOT trigger upsert or delete
+    controller.replaceFromCloud(listOf(created.copy(status = ReservationStatus.CONFIRMED)))
+    assertEquals(ReservationStatus.CONFIRMED, controller.reservations.value.first().status)
+    assertEquals(2, upserts.size)
+    assertTrue(deletes.isEmpty())
+
+    // Planner import carries alterationCostUsd into netPlannedTotalUsd
+    val plannerController = PlannerStateController(
+      store = InMemoryPlannerStore(),
+      onStatusMessage = {}
+    )
+    plannerController.importShoppingBagItems(bagState)
+    val plannerState = plannerController.state.value
+    assertEquals(300.0, plannerState.plannedTotalUsd, 0.01)
+    assertEquals(40.0, plannerState.alterationTotalUsd, 0.01)
+    assertEquals(340.0, plannerState.plannedTotalWithAlterationsUsd, 0.01)
+    assertEquals(280.0, plannerState.netPlannedTotalUsd(BoutiquePromoDefaults.SAMPLE_PROMOS), 0.01)
+
+    controller.deleteReservation(created.id)
+    assertTrue(controller.reservations.value.isEmpty())
+    assertEquals(listOf(created.id), deletes)
+  }
+
+  @Test
+  fun `boutique fit chart helper analyzes buckets and filters by size share and rule gap`() {
+    val profile = StyleProfile(
+      audience = "Ladies",
+      topSize = "M",
+      bottomSize = "M",
+      necklineRule = "High Neck",
+      sleeveRule = "Full Wrist Sleeve",
+      hemlineRule = "Ankle / Maxi",
+      hijabFriendly = true
+    )
+    val fullFit = InventoryItem(
+      id = "fit_1",
+      name = "Modest Silk Abaya",
+      boutiqueName = "Atelier Noor",
+      category = "Dress & Abaya",
+      sizeRange = "S-L",
+      inStock = true,
+      coverageSummary = "High neck, full wrist sleeve, maxi length"
+    )
+    val sleeveGap = InventoryItem(
+      id = "fit_2",
+      name = "Short Sleeve Tunic",
+      boutiqueName = "Atelier Noor",
+      category = "Top",
+      sizeRange = "M",
+      inStock = true,
+      coverageSummary = "High neck, short sleeve"
+    )
+    val otherSize = InventoryItem(
+      id = "fit_3",
+      name = "XS Coat",
+      boutiqueName = "Atelier Noor",
+      category = "Outerwear",
+      sizeRange = "XS",
+      inStock = true,
+      coverageSummary = "High neck, full sleeve, maxi length"
+    )
+    val outOfStock = InventoryItem(
+      id = "fit_4",
+      name = "Sold Out Dress",
+      boutiqueName = "Atelier Noor",
+      category = "Dress & Abaya",
+      sizeRange = "XL",
+      inStock = false,
+      coverageSummary = "High neck, full sleeve, maxi length"
+    )
+    val items = listOf(fullFit, sleeveGap, otherSize, outOfStock)
+    val summary = BoutiqueFitChartHelper.analyze(items, profile)
+    assertEquals(4, summary.totalCount)
+    assertEquals(3, summary.inStockCount)
+    assertEquals(1, summary.fullFitCount)
+    assertEquals(1, summary.sizeGapCount)
+    assertEquals(1, summary.otherSizeCount)
+    assertEquals(1, summary.unavailableCount)
+
+    val bySizeM = items.filter { BoutiqueFitChartHelper.matchesFilter(it, profile, FitChartFilter.SizeBucket("M", "M")) }
+    assertEquals(setOf("fit_1", "fit_2"), bySizeM.map { it.id }.toSet())
+
+    val byFullFit = items.filter { BoutiqueFitChartHelper.matchesFilter(it, profile, FitChartFilter.ShareCategory(FitShareBucket.FULL_FIT, "Full Fit")) }
+    assertEquals(listOf("fit_1"), byFullFit.map { it.id })
+
+    val bySleeveGap = items.filter { BoutiqueFitChartHelper.matchesFilter(it, profile, FitChartFilter.RuleGap("sleeves", "Sleeves Gap")) }
+    assertEquals(listOf("fit_2"), bySleeveGap.map { it.id })
+  }
+
+  @Test
+  fun `shopping bag sheet saves reservation with alteration costs switches tab updates status and deletes`() {
+    val item = ShoppingBagItem(
+      id = "ui_res_1",
+      inventoryItemId = "inv_res_1",
+      name = "Emerald Silk Kaftan",
+      boutiqueName = "Atelier Noor",
+      color = "Emerald",
+      sizeLabel = "M",
+      unitPriceUsd = 100.0,
+      alterationCostUsd = 15.0,
+      quantity = 1,
+      inStock = true
+    )
+    val bagController = ShoppingBagController(
+      store = InMemoryShoppingBagStore(ShoppingBagState(items = listOf(item))),
+      onStatusMessage = {}
+    )
+    val resController = ReservationController(
+      store = InMemoryReservationStore(),
+      onStatusMessage = {}
+    )
+
+    composeTestRule.setContent {
+      AppLanguageProvider(store = InMemoryAppLanguageStore(AppLanguage.ENGLISH)) {
+        AppCurrencyProvider(store = InMemoryAppCurrencyStore(AppCurrency.USD)) {
+          ModestTailorTheme {
+            val bagState by bagController.state.collectAsState()
+            val reservations by resController.reservations.collectAsState()
+            ShoppingBagSheetContent(
+              bagState = bagState,
+              availablePromos = BoutiquePromoDefaults.SAMPLE_PROMOS,
+              isAuthenticated = true,
+              isSyncedToCloud = true,
+              actions = ShoppingBagActions(
+                onIncrement = bagController::increment,
+                onDecrement = bagController::decrement,
+                onRemoveItem = bagController::removeItem,
+                onClearBag = bagController::clearBag,
+                onApplyPromoCode = bagController::applyPromoCode,
+                onClearPromoCode = bagController::clearPromoCode,
+                onMoveToPlanner = {}
+              ),
+              reservations = reservations,
+              reservationsSynced = true,
+              reservationActions = ReservationActions(
+                onSaveFromBag = { notes, pickupSlotMs ->
+                  val saved = resController.createFromBag(
+                    bagState = bagController.state.value,
+                    promos = BoutiquePromoDefaults.SAMPLE_PROMOS,
+                    pickupNotes = notes,
+                    pickupSlotMs = pickupSlotMs
+                  )
+                  if (saved != null) bagController.clearBag()
+                },
+                onUpdateStatus = resController::updateStatus,
+                onUpdatePickupSlot = resController::updatePickupSlot,
+                onDelete = resController::deleteReservation
+              ),
+              onShareSummary = {},
+              onBrowseBoutique = {},
+              onClose = {}
+            )
+          }
+        }
+      }
+    }
+
+    composeTestRule.onNodeWithTag("bag_alterations_row").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("bag_total_amount").assertTextEquals("$115")
+
+    composeTestRule.onNodeWithTag("bag_reserve_button").performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("bag_pickup_slot_button").performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("pickup_slot_date_dialog").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("pickup_slot_date_next_button").performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("pickup_slot_time_dialog").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("pickup_slot_time_confirm_button").performClick()
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag("bag_pickup_notes_input").performScrollTo().performTextInput("Collect Saturday")
+    composeTestRule.onNodeWithTag("bag_save_reservation_button").performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+
+    assertTrue(bagController.state.value.items.isEmpty())
+    assertEquals(1, resController.reservations.value.size)
+    val savedRes = resController.reservations.value.first()
+    val savedId = savedRes.id
+    assertNotNull(savedRes.pickupSlotMs)
+    assertTrue(savedRes.buildShareableText(AppCurrency.USD).contains("Pickup Slot:"))
+    composeTestRule.onNodeWithTag("reservation_card_$savedId").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("reservation_status_${savedId}_ready").performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+    assertEquals(ReservationStatus.READY, resController.reservations.value.first().status)
+
+    composeTestRule.onNodeWithTag("reservation_pickup_slot_$savedId").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("reservation_pickup_slot_clear_$savedId").performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+    assertNull(resController.reservations.value.first().pickupSlotMs)
+    composeTestRule.onNodeWithText("Pickup notes: Collect Saturday").performScrollTo().assertIsDisplayed()
+
+    composeTestRule.onNodeWithTag("reservation_delete_$savedId").performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+    assertTrue(resController.reservations.value.isEmpty())
+    composeTestRule.onNodeWithTag("reservations_empty_state").assertIsDisplayed()
+  }
+
+  @Test
+  fun `pickup slot helper round trips date time across utc and persists via reservation store`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val todayUtc = PickupSlotHelper.todayStartUtcMs()
+    val tomorrowUtc = todayUtc + 86_400_000L
+    val combinedMs = PickupSlotHelper.combineDateAndTime(tomorrowUtc, hour = 15, minute = 45)
+    assertEquals(tomorrowUtc, PickupSlotHelper.dateUtcMsFromSlot(combinedMs))
+    assertEquals(15 to 45, PickupSlotHelper.hourAndMinuteFromSlot(combinedMs))
+    assertTrue(PickupSlotHelper.formatSlot(combinedMs).isNotBlank())
+
+    val store = SharedPreferencesReservationStore(context, "test_slot_scope")
+    val upserts = mutableListOf<BoutiqueReservation>()
+    val controller = ReservationController(
+      store = store,
+      onStatusMessage = {},
+      onUpsertCloud = { upserts.add(it) }
+    )
+    controller.replaceFromCloud(emptyList())
+    val bagState = ShoppingBagState(
+      items = listOf(
+        ShoppingBagItem(
+          id = "slot_bag_1",
+          inventoryItemId = "inv_slot_1",
+          name = "Satin Evening Abaya",
+          boutiqueName = "Atelier Noor",
+          color = "Plum",
+          sizeLabel = "M",
+          unitPriceUsd = 140.0,
+          quantity = 1,
+          inStock = true
+        )
+      )
+    )
+    val created = controller.createFromBag(bagState, emptyList(), "Call on arrival", combinedMs)
+    assertNotNull(created)
+    requireNotNull(created)
+    assertEquals(combinedMs, created.pickupSlotMs)
+
+    val reloaded = SharedPreferencesReservationStore(context, "test_slot_scope").load()
+    assertEquals(1, reloaded.size)
+    assertEquals(combinedMs, reloaded.first().pickupSlotMs)
+
+    val rescheduledMs = PickupSlotHelper.combineDateAndTime(tomorrowUtc + 86_400_000L, hour = 11, minute = 15)
+    controller.updatePickupSlot(created.id, rescheduledMs)
+    assertEquals(rescheduledMs, controller.reservations.value.first().pickupSlotMs)
+    assertEquals(2, upserts.size)
+
+    controller.updatePickupSlot(created.id, null)
+    assertNull(controller.reservations.value.first().pickupSlotMs)
+    assertEquals(3, upserts.size)
   }
 }
 

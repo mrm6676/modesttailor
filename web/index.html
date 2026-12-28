@@ -72,6 +72,17 @@
         </button>
         <button
           type="button"
+          class="btn btn-sm btn-outline lang-switcher-btn bag-topbar-btn"
+          id="topbar-bag-btn"
+          aria-label="Open shopping bag"
+          title="Shopping Bag"
+        >
+          <span aria-hidden="true">&#128717;</span>
+          <span id="topbar-bag-label">Bag</span>
+          <span class="nav-badge hidden" id="topbar-bag-badge">0</span>
+        </button>
+        <button
+          type="button"
           class="btn btn-sm btn-outline lang-switcher-btn"
           id="language-switcher-btn"
           aria-label="Change language"
@@ -541,6 +552,43 @@
         </div>
       </div>
 
+      <section
+        id="inventory-fit-chart-panel"
+        class="surface-panel closet-analytics-panel inventory-fit-panel"
+        aria-label="Boutique Size and Charter Fit Breakdown"
+      >
+        <div class="closet-analytics-head">
+          <div class="closet-analytics-title-wrap">
+            <span class="closet-analytics-icon inventory-fit-icon" aria-hidden="true">&#9638;</span>
+            <div>
+              <h2 class="closet-analytics-title" id="inventory-fit-chart-title">Size &amp; Charter Fit Breakdown</h2>
+              <p class="small muted" id="inventory-fit-chart-summary">
+                Comparing available boutique size ranges against your modesty charter
+              </p>
+            </div>
+          </div>
+          <div class="inventory-fit-head-actions">
+            <button
+              type="button"
+              class="btn btn-sm btn-outline"
+              id="inventory-fit-edit-charter-btn"
+            >
+              Edit Charter
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm btn-ghost"
+              id="inventory-fit-chart-toggle-btn"
+              aria-expanded="true"
+            >
+              Hide Chart
+            </button>
+          </div>
+        </div>
+        <div id="inventory-fit-active-filter" class="inventory-fit-active-filter hidden"></div>
+        <div id="recharts-inventory-fit-root" class="recharts-closet-wrap"></div>
+      </section>
+
       <div class="closet-controls surface-panel">
         <div class="inventory-controls-top">
           <div class="chip-row" id="inventory-filter-chips" aria-label="Filter boutique inventory"></div>
@@ -611,13 +659,19 @@
             <div class="budget-progress-fill" id="planner-budget-fill"></div>
           </div>
           <div id="planner-discount-breakdown" class="planner-discount-breakdown hidden">
-            <div class="planner-discount-row">
-              <span class="small muted" id="planner-subtotal-label">Original Subtotal</span>
-              <span class="small muted planner-strike" id="planner-subtotal-value">$0</span>
+            <div id="planner-promo-rows" class="hidden">
+              <div class="planner-discount-row">
+                <span class="small muted" id="planner-subtotal-label">Original Subtotal</span>
+                <span class="small muted planner-strike" id="planner-subtotal-value">$0</span>
+              </div>
+              <div class="planner-discount-row">
+                <span class="small planner-savings-label" id="planner-savings-label">Promo Discount</span>
+                <strong class="small planner-savings-amount" id="planner-savings-value">-$0</strong>
+              </div>
             </div>
-            <div class="planner-discount-row">
-              <span class="small planner-savings-label" id="planner-savings-label">Promo Discount</span>
-              <strong class="small planner-savings-amount" id="planner-savings-value">-$0</strong>
+            <div class="planner-discount-row planner-alterations-row hidden" id="planner-alterations-row">
+              <span class="small" id="planner-alterations-label">Est. Alterations</span>
+              <strong class="small" id="planner-alterations-value">+$0</strong>
             </div>
           </div>
           <div class="budget-metrics-grid">
@@ -1018,6 +1072,10 @@
             <input id="inv-price-input" type="number" min="1" step="1" class="text-input" value="78" required />
           </div>
         </div>
+        <div class="form-field">
+          <label for="inv-alteration-cost-input">Est. Alteration Cost (USD)</label>
+          <input id="inv-alteration-cost-input" type="number" min="0" max="5000" step="1" class="text-input" value="0" placeholder="0" />
+        </div>
         <div class="form-grid-2">
           <div class="form-field">
             <label for="inv-color-input">Primary Color</label>
@@ -1103,6 +1161,10 @@
             <label for="edit-inv-alteration-note">Alteration Note</label>
             <input id="edit-inv-alteration-note" type="text" class="text-input" placeholder="e.g., Hem 1.5 in, adjust cuff" maxlength="180" />
           </div>
+        </div>
+        <div class="form-field">
+          <label for="edit-inv-alteration-cost-input">Est. Alteration Cost (USD)</label>
+          <input id="edit-inv-alteration-cost-input" type="number" min="0" max="5000" step="1" class="text-input" placeholder="0" />
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" id="cancel-edit-inv-btn">Cancel</button>
@@ -1304,6 +1366,103 @@
       title="Scroll down"
     >&#8595;</button>
   </div>
+
+  <!-- Slide-over Shopping Bag Drawer -->
+  <div id="bag-drawer-backdrop" class="bag-drawer-backdrop hidden" aria-hidden="true"></div>
+  <aside id="shopping-bag-drawer" class="bag-drawer hidden" role="dialog" aria-modal="true" aria-labelledby="bag-drawer-title">
+    <div class="bag-drawer-header">
+      <div>
+        <div class="bag-drawer-title-row">
+          <h2 class="serif-title" id="bag-drawer-title">Shopping Bag</h2>
+          <span class="pill pill-rose hidden" id="bag-drawer-count-pill">0</span>
+        </div>
+        <p class="small muted" id="bag-drawer-subtitle">Local boutique reserve &amp; promo calculator</p>
+      </div>
+      <div class="bag-drawer-header-actions">
+        <button type="button" class="btn btn-sm btn-ghost hidden" id="bag-clear-btn">Clear</button>
+        <button type="button" class="btn btn-sm btn-outline" id="bag-close-btn" aria-label="Close shopping bag">&times;</button>
+      </div>
+    </div>
+
+    <div class="bag-tab-switcher" role="tablist" aria-label="Bag and Reservations">
+      <button type="button" class="bag-tab-btn active" id="bag-tab-bag" role="tab" aria-selected="true">Bag</button>
+      <button type="button" class="bag-tab-btn" id="bag-tab-reservations" role="tab" aria-selected="false">Reservations</button>
+    </div>
+
+    <div id="bag-reservations-panel" class="bag-reservations-panel hidden">
+      <div id="bag-reservations-empty" class="bag-empty-state hidden">
+        <p class="serif-title" id="reservations-empty-title">No Reservations Yet</p>
+        <p class="small muted" id="reservations-empty-body">Save a reservation summary from your shopping bag to track pickup status, boutique notes, and estimated tailoring costs.</p>
+      </div>
+      <div id="bag-reservations-list" class="bag-reservations-list"></div>
+    </div>
+
+    <div id="bag-empty-state" class="bag-empty-state hidden">
+      <p class="serif-title" id="bag-empty-title">Your Bag is Empty</p>
+      <p class="small muted" id="bag-empty-body">Add in-stock garments from Boutique Stock to calculate totals, apply promo codes, and build a reservation summary.</p>
+      <button type="button" class="btn btn-primary" id="bag-browse-boutique-btn">Browse Boutique</button>
+    </div>
+
+    <div id="bag-drawer-body" class="bag-drawer-body hidden">
+      <div id="bag-items-list" class="bag-items-list"></div>
+
+      <div class="bag-promo-box" id="bag-promo-box">
+        <div class="bag-promo-title" id="bag-promo-title">Promo Code &amp; Discounts</div>
+        <div class="bag-promo-input-row">
+          <input type="text" id="bag-promo-input" class="input" maxlength="24" placeholder="Enter code (e.g. NOOR20)" />
+          <button type="button" class="btn btn-sm btn-primary" id="bag-promo-apply-btn">Apply</button>
+        </div>
+        <div id="bag-promo-chips" class="chip-row"></div>
+        <div id="bag-promo-status" class="planner-promo-status hidden" role="status"></div>
+      </div>
+
+      <div id="bag-receipt-card" class="bag-receipt-card hidden">
+        <strong id="bag-receipt-title">Reservation Summary Ready</strong>
+        <p class="small muted" id="bag-receipt-subtitle">Share this list with your local boutique to hold pieces for pickup. No payment is charged online.</p>
+        <div id="bag-receipt-lines" class="bag-receipt-lines"></div>
+        <div class="form-field" id="bag-pickup-slot-field">
+          <label for="bag-pickup-date-input" id="bag-pickup-slot-label">Pickup Slot (optional)</label>
+          <div class="reservation-slot-grid">
+            <input type="date" id="bag-pickup-date-input" class="input" />
+            <input type="time" id="bag-pickup-time-input" class="input" />
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="bag-pickup-notes-input" id="bag-pickup-notes-label">Pickup Notes (optional)</label>
+          <input type="text" id="bag-pickup-notes-input" class="input" maxlength="300" placeholder="e.g., Picking up Friday afternoon" />
+        </div>
+        <button type="button" class="btn btn-sm btn-primary" id="bag-save-reservation-btn">Save Reservation</button>
+        <div class="bag-receipt-actions">
+          <button type="button" class="btn btn-sm btn-outline" id="bag-copy-summary-btn">Copy Summary</button>
+          <button type="button" class="btn btn-sm btn-outline" id="bag-done-clear-btn">Clear Bag</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="bag-drawer-footer" class="bag-drawer-footer hidden">
+      <div id="bag-boutique-subtotals" class="bag-boutique-subtotals"></div>
+      <div class="bag-summary-row">
+        <span id="bag-subtotal-label">Subtotal</span>
+        <span id="bag-subtotal-value">$0</span>
+      </div>
+      <div class="bag-summary-row bag-discount-row hidden" id="bag-discount-row">
+        <span id="bag-discount-label">Promo</span>
+        <span id="bag-discount-value">-$0</span>
+      </div>
+      <div class="bag-summary-row bag-alterations-row hidden" id="bag-alterations-row">
+        <span id="bag-alterations-label">Est. Alterations</span>
+        <span id="bag-alterations-value">+$0</span>
+      </div>
+      <div class="bag-summary-row bag-total-row">
+        <strong id="bag-total-label">Estimated Total</strong>
+        <strong id="bag-total-value">$0</strong>
+      </div>
+      <div class="bag-footer-actions">
+        <button type="button" class="btn btn-outline" id="bag-move-to-planner-btn">To Planner</button>
+        <button type="button" class="btn btn-primary" id="bag-reserve-btn">Reserve Summary</button>
+      </div>
+    </div>
+  </aside>
 
   <footer class="footer">
     <div class="container footer-inner">

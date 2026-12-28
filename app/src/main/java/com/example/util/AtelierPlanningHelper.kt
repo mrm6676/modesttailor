@@ -52,7 +52,8 @@ data class ShoppingChecklistItem(
     val sizeNote: String = "",
     val sourceOutfitTitle: String = "",
     val category: String = "General",
-    val purchased: Boolean = false
+    val purchased: Boolean = false,
+    val alterationCostUsd: Double = 0.0
 )
 
 data class TravelCapsuleState(
@@ -98,11 +99,17 @@ data class AtelierPlannerState(
     val purchasedCount: Int
         get() = shoppingList.count { it.purchased }
 
+    val alterationTotalUsd: Double
+        get() = shoppingList.sumOf { it.alterationCostUsd.coerceAtLeast(0.0) }
+
+    val plannedTotalWithAlterationsUsd: Double
+        get() = plannedTotalUsd + alterationTotalUsd
+
     fun evaluatePromo(promos: List<BoutiquePromo>): PromoEvaluation =
         PromoDiscountHelper.evaluate(appliedPromoCode, promos, shoppingList)
 
     fun netPlannedTotalUsd(promos: List<BoutiquePromo>): Double =
-        evaluatePromo(promos).netTotalUsd
+        evaluatePromo(promos).netTotalUsd + alterationTotalUsd
 
     fun netRemainingBudgetUsd(promos: List<BoutiquePromo>): Double =
         budgetCapUsd - netPlannedTotalUsd(promos)
@@ -163,6 +170,7 @@ class SharedPreferencesPlannerStore(
                         put("sourceOutfitTitle", item.sourceOutfitTitle)
                         put("category", item.category)
                         put("purchased", item.purchased)
+                        put("alterationCostUsd", item.alterationCostUsd.coerceIn(0.0, 5000.0))
                     }
                 )
             }
@@ -193,6 +201,7 @@ class SharedPreferencesPlannerStore(
                         put("sourceOutfitTitle", item.sourceOutfitTitle)
                         put("category", item.category)
                         put("purchased", item.purchased)
+                        put("alterationCostUsd", item.alterationCostUsd.coerceIn(0.0, 5000.0))
                     }
                 )
             }
@@ -215,7 +224,10 @@ class SharedPreferencesPlannerStore(
                             sizeNote = obj.optString("sizeNote"),
                             sourceOutfitTitle = obj.optString("sourceOutfitTitle"),
                             category = obj.optString("category", "General"),
-                            purchased = obj.optBoolean("purchased", false)
+                            purchased = obj.optBoolean("purchased", false),
+                            alterationCostUsd = obj.optDouble("alterationCostUsd", 0.0).let {
+                                if (it.isNaN()) 0.0 else it.coerceIn(0.0, 5000.0)
+                            }
                         )
                     )
                 }

@@ -5,6 +5,8 @@ const STORAGE_KEYS = {
   inventory: "modest_tailor_inventory_v1",
   stockAlerts: "modest_tailor_stock_alerts_v1",
   planner: "modest_tailor_planner_v1",
+  shoppingBag: "modest_tailor_shopping_bag_v1",
+  reservations: "modest_tailor_reservations_v1",
   tryOnGallery: "modest_tailor_tryon_gallery_v1"
 };
 
@@ -329,6 +331,10 @@ const state = {
   composerResult: null,
   inventoryFilter: "All",
   inventoryColors: [],
+  inventoryFitChartExpanded: true,
+  inventoryFitFilter: null,
+  inventoryFilterDirection: 1,
+  inventoryAnimateCards: false,
   closetFilter: "All",
   closetSubTab: "outfits",
   closetSearch: "",
@@ -339,6 +345,11 @@ const state = {
   tryOnAudienceFilter: "All",
   planner: loadPlanner(),
   plannerSection: "shopping",
+  shoppingBag: loadShoppingBag(),
+  reservations: loadReservations(),
+  bagDrawerOpen: false,
+  bagDrawerTab: "bag",
+  bagShowReceipt: false,
   activeDetailOutfitId: null,
   activeDetailOutfit: null,
   editingOutfitId: null,
@@ -350,6 +361,9 @@ const state = {
 
 let toastTimer = null;
 let rechartsClosetRoot = null;
+let rechartsInventoryFitRoot = null;
+let inventoryFilterTimer = null;
+let inventoryTransitionToken = 0;
 
 function normalizeProfile(raw) {
   const base = raw && typeof raw === "object" ? raw : {};
@@ -474,7 +488,8 @@ function loadInventory() {
         wishlist: false,
         desiredSizeNote: "",
         alterationStatus: "None",
-        alterationNote: ""
+        alterationNote: "",
+        alterationCostUsd: 0
       }));
     }
     const parsed = JSON.parse(raw);
@@ -485,7 +500,8 @@ function loadInventory() {
           wishlist: Boolean(item.wishlist),
           desiredSizeNote: String(item.desiredSizeNote || ""),
           alterationStatus: CATALOG.alterationStatuses.includes(item.alterationStatus) ? item.alterationStatus : "None",
-          alterationNote: String(item.alterationNote || "")
+          alterationNote: String(item.alterationNote || ""),
+          alterationCostUsd: Math.min(5000, Math.max(0, Number(item.alterationCostUsd) || 0))
         }))
       : [];
   } catch {
@@ -495,7 +511,8 @@ function loadInventory() {
       wishlist: false,
       desiredSizeNote: "",
       alterationStatus: "None",
-      alterationNote: ""
+      alterationNote: "",
+      alterationCostUsd: 0
     }));
   }
 }
@@ -3240,6 +3257,819 @@ function renderInventoryColorBar(allItems, audienceFiltered) {
   row.replaceChildren(allBtn, ...hueButtons);
 }
 
+const INVENTORY_FIT_CHART_I18N = {
+  en: {
+    title: "Size & Charter Fit Breakdown",
+    subtitle: (fullFit, total, targetSizes) =>
+      `${fullFit}/${total} in-stock fit size & charter • Targets: ${targetSizes}`,
+    editCharter: "Edit Charter",
+    showChart: "Show Chart",
+    hideChart: "Hide Chart",
+    sizeChartTitle: "Available Size Ranges vs. Charter",
+    sizeChartHint: "★ = Your saved size target",
+    donutTitle: "Charter Fit Share",
+    legendCharterFit: "Charter Fit",
+    legendCoverageGap: "Charter Gap",
+    legendOutOfStock: "Out of Stock",
+    shareFullFit: "Size + Charter Fit",
+    shareSizeGap: "Size Match, Gap",
+    shareOtherSize: "Charter Fit, Other Size",
+    shareUnavailable: "Out of Stock / Gap",
+    rulesTitle: "Charter Rule Compliance (In Stock)",
+    ruleNeckline: "Neckline",
+    ruleSleeves: "Sleeves",
+    ruleHemline: "Hemline",
+    ruleHijab: "Hijab / Access.",
+    hijabOn: "Included",
+    hijabOff: "Excluded",
+    bucketLength: "Length",
+    bucketGirls: "Girls",
+    bucketOneSize: "One Size",
+    targetBadge: "Your size",
+    emptyMsg: "Add boutique garments to compare available size ranges against your modesty charter.",
+    tooltipUnit: "piece(s)"
+  },
+  ar: {
+    title: "تحليل المقاسات وميثاق الاحتشام",
+    subtitle: (fullFit, total, targetSizes) =>
+      `${fullFit}/${total} قطعة متوفرة تطابق المقاس والميثاق • المقاسات: ${targetSizes}`,
+    editCharter: "تعديل الميثاق",
+    showChart: "إظهار المخطط",
+    hideChart: "إخفاء المخطط",
+    sizeChartTitle: "المقاسات المتوفرة مقابل الميثاق",
+    sizeChartHint: "★ = مقاسك المحفوظ",
+    donutTitle: "نسبة التوافق مع الميثاق",
+    legendCharterFit: "توافق كامل",
+    legendCoverageGap: "فجوة تغطية",
+    legendOutOfStock: "غير متوفر",
+    shareFullFit: "مقاس + ميثاق",
+    shareSizeGap: "مقاس فقط (فجوة)",
+    shareOtherSize: "ميثاق (مقاس آخر)",
+    shareUnavailable: "نفد / غير متوافق",
+    rulesTitle: "الالتزام بقواعد الميثاق (المتوفر)",
+    ruleNeckline: "الياقة",
+    ruleSleeves: "الأكمام",
+    ruleHemline: "الطول",
+    ruleHijab: "الحجاب / الإكسسوارات",
+    hijabOn: "مسموح",
+    hijabOff: "مستبعد",
+    bucketLength: "الطول",
+    bucketGirls: "بناتي",
+    bucketOneSize: "مقاس موحد",
+    targetBadge: "مقاسك",
+    emptyMsg: "أضيفي قطعاً من المتجر لمقارنة المقاسات المتوفرة مع ميثاق الاحتشام الخاص بك.",
+    tooltipUnit: "قطعة"
+  },
+  fr: {
+    title: "Répartition Tailles & Charte",
+    subtitle: (fullFit, total, targetSizes) =>
+      `${fullFit}/${total} en stock conformes taille & charte • Cibles : ${targetSizes}`,
+    editCharter: "Modifier la charte",
+    showChart: "Afficher",
+    hideChart: "Masquer",
+    sizeChartTitle: "Tailles disponibles vs. charte",
+    sizeChartHint: "★ = Votre taille enregistrée",
+    donutTitle: "Part de conformité",
+    legendCharterFit: "Conforme",
+    legendCoverageGap: "Écart charte",
+    legendOutOfStock: "Rupture",
+    shareFullFit: "Taille + Charte",
+    shareSizeGap: "Taille OK, écart",
+    shareOtherSize: "Charte OK, autre taille",
+    shareUnavailable: "Rupture / Écart",
+    rulesTitle: "Respect des règles (en stock)",
+    ruleNeckline: "Encolure",
+    ruleSleeves: "Manches",
+    ruleHemline: "Longueur",
+    ruleHijab: "Hijab / Access.",
+    hijabOn: "Inclus",
+    hijabOff: "Exclu",
+    bucketLength: "Long.",
+    bucketGirls: "Filles",
+    bucketOneSize: "T. Unique",
+    targetBadge: "Votre taille",
+    emptyMsg: "Ajoutez des pièces boutique pour comparer les tailles disponibles à votre charte.",
+    tooltipUnit: "pièce(s)"
+  },
+  tr: {
+    title: "Beden & İlke Uyum Analizi",
+    subtitle: (fullFit, total, targetSizes) =>
+      `${fullFit}/${total} stokta beden ve ilke uyumlu • Hedef: ${targetSizes}`,
+    editCharter: "İlkeyi Düzenle",
+    showChart: "Grafiği Göster",
+    hideChart: "Grafiği Gizle",
+    sizeChartTitle: "Mevcut Bedenler ve İlke Uyumu",
+    sizeChartHint: "★ = Kayıtlı hedef bedeniniz",
+    donutTitle: "İlke Uyum Dağılımı",
+    legendCharterFit: "Tam Uyum",
+    legendCoverageGap: "Örtünme Farkı",
+    legendOutOfStock: "Stokta Yok",
+    shareFullFit: "Beden + İlke",
+    shareSizeGap: "Beden Tam, Fark Var",
+    shareOtherSize: "İlke Tam, Farklı Beden",
+    shareUnavailable: "Tükendi / Uyumsuz",
+    rulesTitle: "İlke Kuralları Uyumu (Stokta)",
+    ruleNeckline: "Yaka",
+    ruleSleeves: "Kol",
+    ruleHemline: "Etek Boyu",
+    ruleHijab: "Şal / Aksesuar",
+    hijabOn: "Dahil",
+    hijabOff: "Hariç",
+    bucketLength: "Boy",
+    bucketGirls: "Kız Çocuk",
+    bucketOneSize: "Tek Beden",
+    targetBadge: "Bedeniniz",
+    emptyMsg: "Mevcut beden aralıklarını örtünme ilkelerinizle karşılaştırmak için butik ürünü ekleyin.",
+    tooltipUnit: "parça"
+  },
+  ur: {
+    title: "سائز اور چارٹر مطابقت کا جائزہ",
+    subtitle: (fullFit, total, targetSizes) =>
+      `${fullFit}/${total} دستیاب اشیاء سائز اور چارٹر کے مطابق • مطلوبہ: ${targetSizes}`,
+    editCharter: "چارٹر ترمیم کریں",
+    showChart: "چارٹ دکھائیں",
+    hideChart: "چارٹ چھپائیں",
+    sizeChartTitle: "دستیاب سائز بمقابلہ چارٹر",
+    sizeChartHint: "★ = آپ کا محفوظ کردہ سائز",
+    donutTitle: "چارٹر مطابقت کا حصہ",
+    legendCharterFit: "چارٹر کے مطابق",
+    legendCoverageGap: "کورج کمی",
+    legendOutOfStock: "دستیاب نہیں",
+    shareFullFit: "سائز + چارٹر",
+    shareSizeGap: "سائز درست، کمی",
+    shareOtherSize: "چارٹر درست، دوسرا سائز",
+    shareUnavailable: "ختم / غیر مطابق",
+    rulesTitle: "چارٹر اصولوں کی پابندی (دستیاب)",
+    ruleNeckline: "گلا",
+    ruleSleeves: "آستین",
+    ruleHemline: "لمبائی",
+    ruleHijab: "حجاب / لوازمات",
+    hijabOn: "شامل",
+    hijabOff: "خارج",
+    bucketLength: "لمبائی",
+    bucketGirls: "گرلز",
+    bucketOneSize: "ون سائز",
+    targetBadge: "آپ کا سائز",
+    emptyMsg: "دستیاب سائز رینج کا اپنے چارٹر سے موازنہ کرنے کے لیے بوتیک کے ملبوسات شامل کریں۔",
+    tooltipUnit: "پیس"
+  }
+};
+
+function getFitChartI18n() {
+  return INVENTORY_FIT_CHART_I18N[state.language] || INVENTORY_FIT_CHART_I18N.en;
+}
+
+const FIT_CHART_LETTER_ORDER = [
+  { key: "XS", rank: 1 },
+  { key: "S", rank: 2 },
+  { key: "M", rank: 3 },
+  { key: "L", rank: 4 },
+  { key: "XL", rank: 5 },
+  { key: "XXL", rank: 6 },
+  { key: "XXXL", rank: 7 }
+];
+
+function evaluateCharterRuleCompliance(item, profile) {
+  const cat = (item.category || "").trim().toLowerCase();
+  const summary = (item.coverageSummary || "").trim().toLowerCase();
+
+  let hijabOk = true;
+  if (cat === "headwear & accessory") {
+    hijabOk = Boolean(profile.hijabFriendly);
+  }
+
+  let necklineOk = true;
+  const neckPref = (profile.necklineRule || "").toLowerCase();
+  if (summary && (neckPref.includes("high") || neckPref.includes("mock") || neckPref.includes("crew"))) {
+    if (/(low neck|v-neck|plunge|strapless)/.test(summary)) necklineOk = false;
+  }
+
+  let sleeveOk = true;
+  const sleevePref = (profile.sleeveRule || "").toLowerCase();
+  if (summary && (sleevePref.includes("full") || sleevePref.includes("wrist") || sleevePref.includes("long"))) {
+    if (/(sleeveless|short sleeve|cap sleeve)/.test(summary)) sleeveOk = false;
+  }
+
+  let hemlineOk = true;
+  if (summary && ["bottom", "dress & abaya", "set & co-ord", "outerwear"].includes(cat)) {
+    const hemPref = (profile.hemlineRule || "").toLowerCase();
+    const isFloorOnly = hemPref.includes("floor") && !hemPref.includes("ankle");
+    if (isFloorOnly) {
+      if (/(midi|knee)/.test(summary)) hemlineOk = false;
+      const meetsFloorOrMaxi = /(floor|maxi|full-length)/.test(summary);
+      if (!meetsFloorOrMaxi && /(calf|mid-thigh)/.test(summary)) hemlineOk = false;
+    } else if (hemPref.includes("ankle") || hemPref.includes("maxi")) {
+      if (summary.includes("above knee") || summary.includes("mini ")) hemlineOk = false;
+      if (summary.includes("midi") && !summary.includes("maxi") && !summary.includes("ankle")) hemlineOk = false;
+    }
+  }
+
+  return {
+    necklineOk,
+    sleeveOk,
+    hemlineOk,
+    hijabOk,
+    allOk: necklineOk && sleeveOk && hemlineOk && hijabOk
+  };
+}
+
+function expandItemSizeBuckets(item) {
+  const rawRange = String(item?.sizeRange || "").trim();
+  const lower = rawRange.toLowerCase();
+  const audience = String(item?.audience || "").trim().toLowerCase();
+
+  if (!rawRange || lower.includes("one size") || lower.includes("free size") || lower.includes("all sizes") || lower === "os") {
+    return ["One Size"];
+  }
+  if (audience === "girls" || (lower.includes("girls") && /\d/.test(lower))) {
+    return ["Girls"];
+  }
+  if (lower.includes("length") || lower.includes('"')) {
+    return ["Length"];
+  }
+
+  const cleaned = rawRange
+    .toUpperCase()
+    .replace(/TEENS/g, "")
+    .replace(/LADIES/g, "")
+    .trim();
+  const rangeMatch = cleaned.match(/([A-Z0-9]+)\s*(?:-|TO|–|—)\s*([A-Z0-9]+)/);
+  if (rangeMatch) {
+    const s = LETTER_SIZE_RANK[rangeMatch[1]];
+    const e = LETTER_SIZE_RANK[rangeMatch[2]];
+    if (s !== undefined && e !== undefined) {
+      const low = Math.min(s, e);
+      const high = Math.max(s, e);
+      const matched = FIT_CHART_LETTER_ORDER.filter((b) => b.rank >= low && b.rank <= high).map((b) => b.key);
+      if (matched.length > 0) return matched;
+    }
+  }
+  const tokens = cleaned.match(/[A-Z0-9]+/g) || [];
+  const tokenRanks = new Set(tokens.map((tok) => LETTER_SIZE_RANK[tok]).filter((v) => v !== undefined));
+  if (tokenRanks.size > 0) {
+    const matched = FIT_CHART_LETTER_ORDER.filter((b) => tokenRanks.has(b.rank)).map((b) => b.key);
+    if (matched.length > 0) return matched;
+  }
+  return ["One Size"];
+}
+
+function analyzeInventoryFitForCharts(items, profile, labels) {
+  const safeItems = Array.isArray(items) ? items : [];
+  const safeProfile = profile || DEFAULT_PROFILE;
+  const t = labels || INVENTORY_FIT_CHART_I18N.en;
+
+  const targetRanks = new Set();
+  const profileAudience = String(safeProfile.audience || "").trim().toLowerCase();
+  const includeLadies = profileAudience !== "girls";
+  if (includeLadies) {
+    resolveTargetRanks(safeProfile.topSize).forEach((r) => targetRanks.add(r));
+    resolveTargetRanks(safeProfile.bottomSize).forEach((r) => targetRanks.add(r));
+  }
+  const girlsPref = String(safeProfile.girlsSize || "").trim();
+  const hasGirlsTarget = Boolean(girlsPref) && girlsPref.toLowerCase() !== "not needed";
+  const hasLengthTarget = includeLadies && Boolean(String(safeProfile.dressAbayaLength || "").match(/\d+/));
+  const hasOneSizeTarget = Boolean(safeProfile.hijabFriendly);
+
+  const buckets = new Map();
+  const orderedKeys = [
+    ...FIT_CHART_LETTER_ORDER.map((b) => b.key),
+    "Length",
+    "Girls",
+    "One Size"
+  ];
+  orderedKeys.forEach((key) => {
+    buckets.set(key, { key, fit: 0, gap: 0, outOfStock: 0, total: 0 });
+  });
+
+  let fullFitCount = 0;
+  let sizeGapCount = 0;
+  let charterOtherSizeCount = 0;
+  let unavailableCount = 0;
+  let inStockTotal = 0;
+
+  let necklinePass = 0;
+  let sleevePass = 0;
+  let hemlinePass = 0;
+  let hijabPass = 0;
+
+  safeItems.forEach((item) => {
+    const isInStock = item.inStock !== false;
+    const sizeMatch = matchesItemSavedSizes(item, safeProfile);
+    const rules = evaluateCharterRuleCompliance(item, safeProfile);
+    const charterMatch = rules.allOk;
+
+    if (isInStock) {
+      inStockTotal += 1;
+      if (rules.necklineOk) necklinePass += 1;
+      if (rules.sleeveOk) sleevePass += 1;
+      if (rules.hemlineOk) hemlinePass += 1;
+      if (rules.hijabOk) hijabPass += 1;
+
+      if (sizeMatch && charterMatch) fullFitCount += 1;
+      else if (sizeMatch && !charterMatch) sizeGapCount += 1;
+      else if (!sizeMatch && charterMatch) charterOtherSizeCount += 1;
+      else unavailableCount += 1;
+    } else {
+      unavailableCount += 1;
+    }
+
+    const itemBuckets = expandItemSizeBuckets(item);
+    itemBuckets.forEach((bucketKey) => {
+      const entry = buckets.get(bucketKey);
+      if (!entry) return;
+      entry.total += 1;
+      if (!isInStock) entry.outOfStock += 1;
+      else if (charterMatch) entry.fit += 1;
+      else entry.gap += 1;
+    });
+  });
+
+  const displayLabelForKey = (key) => {
+    if (key === "Length") return t.bucketLength;
+    if (key === "Girls") return t.bucketGirls;
+    if (key === "One Size") return t.bucketOneSize;
+    return key;
+  };
+
+  const isTargetBucket = (key) => {
+    const letterDef = FIT_CHART_LETTER_ORDER.find((b) => b.key === key);
+    if (letterDef) return targetRanks.has(letterDef.rank);
+    if (key === "Length") return hasLengthTarget;
+    if (key === "Girls") return hasGirlsTarget;
+    if (key === "One Size") return hasOneSizeTarget;
+    return false;
+  };
+
+  const sizeBreakdown = orderedKeys
+    .map((key) => buckets.get(key))
+    .filter((entry) => {
+      if (!entry) return false;
+      // Always show XS-XXL when there is inventory, hide XXXL unless present or targeted
+      if (entry.key === "XXXL") return entry.total > 0 || isTargetBucket(entry.key);
+      if (entry.key === "Girls" || entry.key === "Length" || entry.key === "One Size") {
+        return entry.total > 0 || isTargetBucket(entry.key);
+      }
+      return true;
+    })
+    .map((entry) => {
+      const target = isTargetBucket(entry.key);
+      const baseLabel = displayLabelForKey(entry.key);
+      return {
+        key: entry.key,
+        name: target ? `${baseLabel} \u2605` : baseLabel,
+        baseLabel,
+        isTarget: target,
+        fit: entry.fit,
+        gap: entry.gap,
+        outOfStock: entry.outOfStock,
+        total: entry.total
+      };
+    });
+
+  const totalCount = safeItems.length;
+  const toPct = (count) => (totalCount > 0 ? Math.round((count / totalCount) * 100) : 0);
+
+  const fitShare = [
+    { bucketKey: "full_fit", name: t.shareFullFit, value: fullFitCount, fill: "#4c6455", percent: toPct(fullFitCount) },
+    { bucketKey: "size_gap", name: t.shareSizeGap, value: sizeGapCount, fill: "#c9985a", percent: toPct(sizeGapCount) },
+    { bucketKey: "other_size", name: t.shareOtherSize, value: charterOtherSizeCount, fill: "#6e3b49", percent: toPct(charterOtherSizeCount) },
+    { bucketKey: "unavailable", name: t.shareUnavailable, value: unavailableCount, fill: "#cbb8bc", percent: toPct(unavailableCount) }
+  ].filter((seg) => seg.value > 0);
+
+  const ruleChecks = [
+    {
+      key: "neckline",
+      label: t.ruleNeckline,
+      ruleValue: safeProfile.necklineRule || "Any",
+      pass: necklinePass,
+      total: inStockTotal
+    },
+    {
+      key: "sleeves",
+      label: t.ruleSleeves,
+      ruleValue: safeProfile.sleeveRule || "Any",
+      pass: sleevePass,
+      total: inStockTotal
+    },
+    {
+      key: "hemline",
+      label: t.ruleHemline,
+      ruleValue: safeProfile.hemlineRule || "Any",
+      pass: hemlinePass,
+      total: inStockTotal
+    },
+    {
+      key: "hijab",
+      label: t.ruleHijab,
+      ruleValue: safeProfile.hijabFriendly ? t.hijabOn : t.hijabOff,
+      pass: hijabPass,
+      total: inStockTotal
+    }
+  ];
+
+  return {
+    totalCount,
+    inStockTotal,
+    fullFitCount,
+    sizeGapCount,
+    charterOtherSizeCount,
+    unavailableCount,
+    sizeBreakdown,
+    fitShare,
+    ruleChecks
+  };
+}
+
+function renderInventoryFitChart(items) {
+  const panel = document.getElementById("inventory-fit-chart-panel");
+  const titleEl = document.getElementById("inventory-fit-chart-title");
+  const summaryEl = document.getElementById("inventory-fit-chart-summary");
+  const editBtn = document.getElementById("inventory-fit-edit-charter-btn");
+  const toggleBtn = document.getElementById("inventory-fit-chart-toggle-btn");
+  const rootEl = document.getElementById("recharts-inventory-fit-root");
+  if (!panel || !rootEl) return;
+
+  const ft = getFitChartI18n();
+  if (titleEl) titleEl.textContent = ft.title;
+  if (editBtn) editBtn.textContent = ft.editCharter;
+
+  const analytics = analyzeInventoryFitForCharts(items, state.profile, ft);
+  if (summaryEl) {
+    summaryEl.textContent = ft.subtitle(
+      analytics.fullFitCount,
+      analytics.inStockTotal,
+      formatSizeSummary(state.profile)
+    );
+  }
+
+  const expanded = Boolean(state.inventoryFitChartExpanded);
+  if (toggleBtn) {
+    toggleBtn.textContent = expanded ? ft.hideChart : ft.showChart;
+    toggleBtn.setAttribute("aria-expanded", expanded ? "true" : "false");
+  }
+  const activeFilterWrap = document.getElementById("inventory-fit-active-filter");
+  if (activeFilterWrap) {
+    const f = state.inventoryFitFilter;
+    if (!f) {
+      activeFilterWrap.classList.add("hidden");
+      activeFilterWrap.replaceChildren();
+    } else {
+      const bt = getBagI18n();
+      const chipBtn = el("button", "fit-filter-active-chip", `${bt.fitFilterActive(f.label)} ×`);
+      chipBtn.type = "button";
+      chipBtn.addEventListener("click", () => toggleInventoryFitFilter(null));
+      activeFilterWrap.replaceChildren(chipBtn);
+      activeFilterWrap.classList.remove("hidden");
+    }
+  }
+  rootEl.classList.toggle("hidden", !expanded);
+  if (!expanded) return;
+
+  // Avoid mounting Recharts ResponsiveContainer while tab is hidden (0x0 bounds)
+  const inventoryView = document.getElementById("view-inventory");
+  if (inventoryView && inventoryView.classList.contains("hidden")) return;
+
+  const React = window.React;
+  const ReactDOM = window.ReactDOM;
+  const Recharts = window.Recharts;
+  if (!React || !ReactDOM || !Recharts) {
+    rootEl.textContent = "Recharts is loading or unavailable offline.";
+    return;
+  }
+
+  const h = React.createElement;
+  const {
+    ResponsiveContainer,
+    BarChart,
+    Bar,
+    XAxis,
+    YAxis,
+    CartesianGrid,
+    Tooltip,
+    PieChart,
+    Pie,
+    Cell
+  } = Recharts;
+
+  const barChartCard = h(
+    "div",
+    { className: "chart-card" },
+    h(
+      "div",
+      { className: "chart-card-head" },
+      h("h3", { className: "chart-card-title" }, ft.sizeChartTitle),
+      h(
+        "div",
+        { className: "chart-legend-inline" },
+        h(
+          "span",
+          { className: "chart-legend-pill" },
+          h("span", { className: "chart-legend-swatch", style: { backgroundColor: "#4c6455" } }),
+          ft.legendCharterFit
+        ),
+        h(
+          "span",
+          { className: "chart-legend-pill" },
+          h("span", { className: "chart-legend-swatch", style: { backgroundColor: "#c9985a" } }),
+          ft.legendCoverageGap
+        ),
+        h(
+          "span",
+          { className: "chart-legend-pill" },
+          h("span", { className: "chart-legend-swatch", style: { backgroundColor: "#d8c5c8" } }),
+          ft.legendOutOfStock
+        )
+      )
+    ),
+    analytics.totalCount === 0
+      ? h("p", { className: "chart-empty-note" }, ft.emptyMsg)
+      : h(
+          "div",
+          null,
+          h(
+            "div",
+            { className: "chart-bar-wrap inventory-fit-bar-wrap" },
+            h(
+              ResponsiveContainer,
+              { width: "100%", height: 220 },
+              h(
+                BarChart,
+                {
+                  data: analytics.sizeBreakdown,
+                  margin: { top: 8, right: 12, left: -16, bottom: 4 }
+                },
+                h(CartesianGrid, { strokeDasharray: "3 3", stroke: "#eadfe1", vertical: false }),
+                h(XAxis, {
+                  dataKey: "name",
+                  tick: { fontSize: 11, fill: "#1f1a1b", fontWeight: 600 },
+                  axisLine: { stroke: "#d5c2c5" },
+                  tickLine: false,
+                  interval: 0
+                }),
+                h(YAxis, {
+                  allowDecimals: false,
+                  tick: { fontSize: 11, fill: "#59484b" },
+                  axisLine: false,
+                  tickLine: false
+                }),
+                h(Tooltip, {
+                  labelFormatter: (_label, payload) => {
+                    const p = payload?.[0]?.payload;
+                    if (!p) return _label;
+                    return p.isTarget ? `${p.baseLabel} \u2605 (${ft.targetBadge})` : p.baseLabel;
+                  },
+                  formatter: (value, name) => [`${value} ${ft.tooltipUnit}`, name],
+                  contentStyle: {
+                    borderRadius: "12px",
+                    border: "1px solid #d5c2c5",
+                    backgroundColor: "#ffffff",
+                    fontSize: "12px"
+                  }
+                }),
+                h(Bar, {
+                  dataKey: "fit",
+                  name: ft.legendCharterFit,
+                  stackId: "size",
+                  fill: "#4c6455",
+                  radius: [0, 0, 0, 0],
+                  maxBarSize: 28,
+                  onClick: (entry) => {
+                    const key = entry?.key || entry?.payload?.key;
+                    const label = entry?.baseLabel || entry?.payload?.baseLabel || key;
+                    if (key) toggleInventoryFitFilter({ kind: "size", key, label });
+                  }
+                }),
+                h(Bar, {
+                  dataKey: "gap",
+                  name: ft.legendCoverageGap,
+                  stackId: "size",
+                  fill: "#c9985a",
+                  radius: [0, 0, 0, 0],
+                  maxBarSize: 28,
+                  onClick: (entry) => {
+                    const key = entry?.key || entry?.payload?.key;
+                    const label = entry?.baseLabel || entry?.payload?.baseLabel || key;
+                    if (key) toggleInventoryFitFilter({ kind: "size", key, label });
+                  }
+                }),
+                h(Bar, {
+                  dataKey: "outOfStock",
+                  name: ft.legendOutOfStock,
+                  stackId: "size",
+                  fill: "#d8c5c8",
+                  radius: [4, 4, 0, 0],
+                  maxBarSize: 28,
+                  onClick: (entry) => {
+                    const key = entry?.key || entry?.payload?.key;
+                    const label = entry?.baseLabel || entry?.payload?.baseLabel || key;
+                    if (key) toggleInventoryFitFilter({ kind: "size", key, label });
+                  }
+                })
+              )
+            )
+          ),
+          h(
+            "p",
+            { className: "inventory-fit-hint" },
+            ft.sizeChartHint
+          )
+        )
+  );
+
+  const charterShareCard = h(
+    "div",
+    { className: "chart-card" },
+    h(
+      "div",
+      { className: "chart-card-head" },
+      h("h3", { className: "chart-card-title" }, ft.donutTitle),
+      h(
+        "span",
+        { className: "pill pill-sage" },
+        `${analytics.fullFitCount}/${analytics.inStockTotal}`
+      )
+    ),
+    analytics.totalCount === 0
+      ? h("p", { className: "chart-empty-note" }, ft.emptyMsg)
+      : h(
+          "div",
+          { className: "inventory-fit-right-body" },
+          h(
+            "div",
+            { className: "chart-body-split" },
+            h(
+              "div",
+              { className: "chart-donut-wrap" },
+              h(
+                ResponsiveContainer,
+                { width: "100%", height: 156 },
+                h(
+                  PieChart,
+                  null,
+                  h(
+                    Pie,
+                    {
+                      data: analytics.fitShare,
+                      dataKey: "value",
+                      nameKey: "name",
+                      cx: "50%",
+                      cy: "50%",
+                      innerRadius: 38,
+                      outerRadius: 62,
+                      paddingAngle: 3,
+                      stroke: "#f6f0ea",
+                      strokeWidth: 1.5,
+                      onClick: (entry) => {
+                        const bucketKey = entry?.bucketKey || entry?.payload?.bucketKey;
+                        const label = entry?.name || entry?.payload?.name || bucketKey;
+                        if (bucketKey) toggleInventoryFitFilter({ kind: "share", key: bucketKey, label });
+                      }
+                    },
+                    analytics.fitShare.map((entry) =>
+                      h(Cell, { key: entry.name, fill: entry.fill })
+                    )
+                  ),
+                  h(Tooltip, {
+                    formatter: (value, name, props) => [
+                      `${value} ${ft.tooltipUnit} (${props?.payload?.percent ?? 0}%)`,
+                      name
+                    ],
+                    contentStyle: {
+                      borderRadius: "12px",
+                      border: "1px solid #d5c2c5",
+                      backgroundColor: "#ffffff",
+                      fontSize: "12px"
+                    }
+                  })
+                )
+              )
+            ),
+            h(
+              "div",
+              { className: "color-legend-list" },
+              analytics.fitShare.map((entry) => {
+                const isAct = state.inventoryFitFilter?.kind === "share" && state.inventoryFitFilter?.key === entry.bucketKey;
+                return h(
+                  "div",
+                  {
+                    className: `color-legend-item is-clickable${isAct ? " is-active-filter" : ""}`,
+                    key: entry.name,
+                    role: "button",
+                    tabIndex: 0,
+                    onClick: () => toggleInventoryFitFilter({ kind: "share", key: entry.bucketKey, label: entry.name }),
+                    onKeyDown: (e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        toggleInventoryFitFilter({ kind: "share", key: entry.bucketKey, label: entry.name });
+                      }
+                    }
+                  },
+                  h(
+                    "span",
+                    { className: "color-legend-label" },
+                    h("span", { className: "color-legend-dot", style: { backgroundColor: entry.fill } }),
+                    h("span", { className: "color-legend-name" }, entry.name)
+                  ),
+                  h("span", { className: "color-legend-pct" }, `${entry.value} (${entry.percent}%)`)
+                );
+              })
+            )
+          ),
+          h(
+            "div",
+            { className: "charter-rule-bars" },
+            h("span", { className: "charter-rule-bars-title" }, ft.rulesTitle),
+            analytics.ruleChecks.map((rule) => {
+              const pct = rule.total > 0 ? Math.round((rule.pass / rule.total) * 100) : 0;
+              const isAct = state.inventoryFitFilter?.kind === "rule" && state.inventoryFitFilter?.key === rule.key;
+              return h(
+                "div",
+                {
+                  className: `charter-rule-row is-clickable${isAct ? " is-active-filter" : ""}`,
+                  key: rule.key,
+                  role: "button",
+                  tabIndex: 0,
+                  onClick: () => toggleInventoryFitFilter({ kind: "rule", key: rule.key, label: `${rule.label} Gap` }),
+                  onKeyDown: (e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      toggleInventoryFitFilter({ kind: "rule", key: rule.key, label: `${rule.label} Gap` });
+                    }
+                  }
+                },
+                h(
+                  "div",
+                  { className: "charter-rule-row-top" },
+                  h(
+                    "span",
+                    { className: "charter-rule-name" },
+                    `${rule.label}: `,
+                    h("span", { className: "charter-rule-val" }, rule.ruleValue)
+                  ),
+                  h("span", { className: "charter-rule-count" }, `${rule.pass}/${rule.total}`)
+                ),
+                h(
+                  "div",
+                  { className: "charter-rule-track" },
+                  h("div", {
+                    className: "charter-rule-fill",
+                    style: { width: `${pct}%` }
+                  })
+                )
+              );
+            })
+          )
+        )
+  );
+
+  const tree = h("div", { className: "recharts-closet-grid inventory-fit-grid" }, barChartCard, charterShareCard);
+  if (!rechartsInventoryFitRoot && typeof ReactDOM.createRoot === "function") {
+    rechartsInventoryFitRoot = ReactDOM.createRoot(rootEl);
+  }
+  if (rechartsInventoryFitRoot) {
+    rechartsInventoryFitRoot.render(tree);
+  } else if (typeof ReactDOM.render === "function") {
+    ReactDOM.render(tree, rootEl);
+  }
+}
+
+function matchesInventoryFitFilter(item, profile, filter) {
+  if (!filter) return true;
+  if (filter.kind === "size") {
+    return expandItemSizeBuckets(item).includes(filter.key);
+  }
+  const rules = evaluateCharterRuleCompliance(item, profile || DEFAULT_PROFILE);
+  const sizeMatch = matchesItemSavedSizes(item, profile || DEFAULT_PROFILE);
+  const inStock = item.inStock !== false;
+  if (filter.kind === "share") {
+    if (filter.key === "full_fit") return inStock && sizeMatch && rules.allOk;
+    if (filter.key === "size_gap") return inStock && sizeMatch && !rules.allOk;
+    if (filter.key === "other_size") return inStock && !sizeMatch && rules.allOk;
+    if (filter.key === "unavailable") return !inStock || (!sizeMatch && !rules.allOk);
+  }
+  if (filter.kind === "rule") {
+    if (!inStock) return false;
+    if (filter.key === "neckline") return !rules.necklineOk;
+    if (filter.key === "sleeves") return !rules.sleeveOk;
+    if (filter.key === "hemline") return !rules.hemlineOk;
+    if (filter.key === "hijab") return !rules.hijabOk;
+  }
+  return true;
+}
+
+function toggleInventoryFitFilter(nextFilter) {
+  const cur = state.inventoryFitFilter;
+  if (!nextFilter || (cur && cur.kind === nextFilter.kind && cur.key === nextFilter.key)) {
+    state.inventoryFitFilter = null;
+    state.inventoryFilterDirection = -1;
+  } else {
+    state.inventoryFitFilter = nextFilter;
+    state.inventoryFilterDirection = 1;
+  }
+  state.inventoryAnimateCards = true;
+  renderInventory();
+}
+
 function renderInventory() {
   const items = state.inventory || [];
   const inStockItems = items.filter((i) => i.inStock !== false);
@@ -3258,6 +4088,7 @@ function renderInventory() {
   if (sizeSummary) {
     sizeSummary.textContent = `Saved Sizes: ${formatSizeSummary(state.profile)}`;
   }
+  renderInventoryFitChart(items);
 
   const filterRow = document.getElementById("inventory-filter-chips");
   if (filterRow) {
@@ -3268,10 +4099,7 @@ function renderInventory() {
         if (filter === "Alterations" && alterationsCount > 0) label = `Alterations (${alterationsCount})`;
         const btn = el("button", `filter-chip ${state.inventoryFilter === filter ? "active" : ""}`, label);
         btn.type = "button";
-        btn.addEventListener("click", () => {
-          state.inventoryFilter = filter;
-          renderInventory();
-        });
+        btn.addEventListener("click", () => animateInventoryFilterChange(filter));
         return btn;
       })
     );
@@ -3296,9 +4124,12 @@ function renderInventory() {
   renderInventoryColorBar(items, audienceFiltered);
 
   const selectedColors = Array.isArray(state.inventoryColors) ? state.inventoryColors : [];
-  const filtered = selectedColors.length === 0
+  const colorFiltered = selectedColors.length === 0
     ? audienceFiltered
     : audienceFiltered.filter((item) => matchesAnyInventoryColor(item.color, selectedColors));
+  const filtered = state.inventoryFitFilter
+    ? colorFiltered.filter((item) => matchesInventoryFitFilter(item, state.profile, state.inventoryFitFilter))
+    : colorFiltered;
 
   const grid = document.getElementById("inventory-grid");
   const emptyEl = document.getElementById("inventory-empty-state");
@@ -3307,10 +4138,20 @@ function renderInventory() {
   const emptyClearBtn = document.getElementById("inventory-empty-clear-btn");
   if (!grid || !emptyEl) return;
 
+  const animateSwap = Boolean(state.inventoryAnimateCards);
+  state.inventoryAnimateCards = false;
+  const dirClass = state.inventoryFilterDirection < 0 ? "is-slide-backward" : "is-slide-forward";
+
   if (filtered.length === 0) {
+    grid.classList.remove("is-transitioning-out", "is-slide-forward", "is-slide-backward");
     grid.replaceChildren();
-    emptyEl.classList.remove("hidden");
-    const hasFilters = items.length > 0 && (state.inventoryFilter !== "All" || selectedColors.length > 0);
+    emptyEl.classList.remove("hidden", "is-slide-forward", "is-slide-backward");
+    if (animateSwap) {
+      // Force reflow so rapid filter switches replay the slide/fade entrance cleanly
+      void emptyEl.offsetWidth;
+      emptyEl.classList.add(dirClass);
+    }
+    const hasFilters = items.length > 0 && (state.inventoryFilter !== "All" || selectedColors.length > 0 || Boolean(state.inventoryFitFilter));
     const ct = getColorFilterI18n();
     if (emptyTitleEl) {
       emptyTitleEl.textContent = hasFilters ? ct.emptyTitle : "No Matching Boutique Stock";
@@ -3329,7 +4170,8 @@ function renderInventory() {
 
   if (emptyClearBtn) emptyClearBtn.classList.add("hidden");
   emptyEl.classList.add("hidden");
-  const cards = filtered.map((item) => {
+  emptyEl.classList.remove("is-slide-forward", "is-slide-backward");
+  const cards = filtered.map((item, cardIdx) => {
     const isInStock = item.inStock !== false;
     const isWishlist = Boolean(item.wishlist);
     const isExactMatch = isInStock && matchesItemSavedSizes(item, state.profile);
@@ -3338,6 +4180,7 @@ function renderInventory() {
       "article",
       `inventory-card${isNewFitAlert ? " is-new-fit" : ""}${!isInStock ? " is-out-of-stock" : ""}`
     );
+    card.style.setProperty("--inv-stagger", `${Math.min(cardIdx, 6) * 28}ms`);
 
     const topRow = el("div", "inventory-card-top");
     const badges = el("div", "inventory-card-badges");
@@ -3394,8 +4237,12 @@ function renderInventory() {
     if (item.desiredSizeNote) {
       card.append(el("div", "inventory-desired-note", `Desired size: ${item.desiredSizeNote}`));
     }
-    if (item.alterationNote) {
-      card.append(el("div", "inventory-alteration-note", `Alteration: ${item.alterationNote}`));
+    const altCost = Math.max(0, Number(item.alterationCostUsd) || 0);
+    if (item.alterationNote || altCost > 0) {
+      const parts = [];
+      if (item.alterationNote) parts.push(`Alteration: ${item.alterationNote}`);
+      if (altCost > 0) parts.push(`+${formatUsd(altCost)} tailoring`);
+      card.append(el("div", "inventory-alteration-note", parts.join(" • ")));
     }
 
     const footer = el("div", "inventory-card-footer");
@@ -3431,13 +4278,88 @@ function renderInventory() {
     delBtn.type = "button";
     delBtn.addEventListener("click", () => handleDeleteInventoryItem(item.id));
 
-    actions.append(wishBtn, editBtn, toggleBtn, delBtn);
+    const addToBagBtn = el(
+      "button",
+      `btn btn-sm ${isInStock ? "btn-primary" : "btn-outline"}`,
+      !isInStock
+        ? "Out of Stock"
+        : getBagQuantityForInventoryItem(item.id) > 0
+          ? `${getBagI18n().inBag(getBagQuantityForInventoryItem(item.id))}`
+          : getBagI18n().addToBag
+    );
+    addToBagBtn.type = "button";
+    addToBagBtn.disabled = !isInStock;
+    addToBagBtn.addEventListener("click", () => addInventoryItemToBag(item));
+
+    actions.append(addToBagBtn, wishBtn, editBtn, toggleBtn, delBtn);
     footer.append(statusText, actions);
     card.append(footer);
     return card;
   });
 
+  grid.classList.remove("is-transitioning-out", "is-slide-forward", "is-slide-backward");
   grid.replaceChildren(...cards);
+  if (animateSwap) {
+    void grid.offsetWidth;
+    grid.classList.add(dirClass);
+  }
+}
+
+function animateInventoryFilterChange(nextFilter, nextColors = undefined) {
+  const prevFilter = state.inventoryFilter;
+  const targetColors = nextColors === undefined ? state.inventoryColors : nextColors;
+  const colorsChanged = JSON.stringify(targetColors || []) !== JSON.stringify(state.inventoryColors || []);
+  if (nextFilter === prevFilter && !colorsChanged) return;
+
+  const prevIdx = Math.max(0, CATALOG.inventoryFilters.indexOf(prevFilter));
+  const nextIdx = Math.max(0, CATALOG.inventoryFilters.indexOf(nextFilter));
+  const dir = nextIdx >= prevIdx ? 1 : -1;
+  state.inventoryFilterDirection = dir;
+
+  inventoryTransitionToken += 1;
+  const token = inventoryTransitionToken;
+  if (inventoryFilterTimer) {
+    clearTimeout(inventoryFilterTimer);
+    inventoryFilterTimer = null;
+  }
+
+  const prefersReduced =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const commitRender = () => {
+    state.inventoryFilter = nextFilter;
+    if (nextColors !== undefined) {
+      state.inventoryColors = targetColors;
+    }
+    state.inventoryAnimateCards = !prefersReduced;
+    renderInventory();
+  };
+
+  const grid = document.getElementById("inventory-grid");
+  if (prefersReduced || !grid || grid.children.length === 0) {
+    commitRender();
+    return;
+  }
+
+  const isRtl = document.documentElement.getAttribute("dir") === "rtl";
+  const exitDir = (dir >= 0 ? -1 : 1) * (isRtl ? -1 : 1);
+  grid.style.setProperty("--inv-exit-dir", String(exitDir));
+  grid.classList.remove("is-slide-forward", "is-slide-backward");
+  grid.classList.add("is-transitioning-out");
+
+  // Update active chip visual immediately for snappy tactile feedback
+  const chipButtons = document.querySelectorAll("#inventory-filter-chips .filter-chip");
+  chipButtons.forEach((btn, idx) => {
+    btn.classList.toggle("active", CATALOG.inventoryFilters[idx] === nextFilter);
+  });
+
+  inventoryFilterTimer = setTimeout(() => {
+    if (token !== inventoryTransitionToken) return;
+    inventoryFilterTimer = null;
+    commitRender();
+  }, 115);
 }
 
 function handleToggleInventoryWishlist(itemId) {
@@ -3689,21 +4611,21 @@ function evaluatePromoDiscountJs(rawCode, promos, shoppingList) {
   const rawSubtotalUsd = items.reduce((s, i) => s + Math.max(0, Number(i.priceUsd) || 0), 0);
   const code = normalizePromoCodeJs(rawCode);
   if (!code) {
-    return { code: "", promo: null, isEligible: false, discountUsd: 0, rawSubtotalUsd, netTotalUsd: rawSubtotalUsd, statusKind: "NONE", minSpendShortfallUsd: 0 };
+    return { code: "", normalizedCode: "", promo: null, isEligible: false, hasDiscount: false, discountUsd: 0, rawSubtotalUsd, netTotalUsd: rawSubtotalUsd, statusKind: "NONE", minSpendShortfallUsd: 0 };
   }
   const promo = (promos || []).find((p) => normalizePromoCodeJs(p.code) === code);
   if (!promo) {
-    return { code, promo: null, isEligible: false, discountUsd: 0, rawSubtotalUsd, netTotalUsd: rawSubtotalUsd, statusKind: "INVALID_CODE", minSpendShortfallUsd: 0 };
+    return { code, normalizedCode: code, promo: null, isEligible: false, hasDiscount: false, discountUsd: 0, rawSubtotalUsd, netTotalUsd: rawSubtotalUsd, statusKind: "INVALID_CODE", minSpendShortfallUsd: 0 };
   }
   if (!promo.active) {
-    return { code, promo, isEligible: false, discountUsd: 0, rawSubtotalUsd, netTotalUsd: rawSubtotalUsd, statusKind: "INACTIVE", minSpendShortfallUsd: 0 };
+    return { code, normalizedCode: code, promo, isEligible: false, hasDiscount: false, discountUsd: 0, rawSubtotalUsd, netTotalUsd: rawSubtotalUsd, statusKind: "INACTIVE", minSpendShortfallUsd: 0 };
   }
   const parsed = parseDiscountJs(promo.discountLabel);
   if (!parsed) {
-    return { code, promo, isEligible: false, discountUsd: 0, rawSubtotalUsd, netTotalUsd: rawSubtotalUsd, statusKind: "NO_NUMERIC_VALUE", minSpendShortfallUsd: 0 };
+    return { code, normalizedCode: code, promo, isEligible: false, hasDiscount: false, discountUsd: 0, rawSubtotalUsd, netTotalUsd: rawSubtotalUsd, statusKind: "NO_NUMERIC_VALUE", minSpendShortfallUsd: 0 };
   }
   if (items.length === 0) {
-    return { code, promo, isEligible: false, discountUsd: 0, rawSubtotalUsd: 0, netTotalUsd: 0, statusKind: "EMPTY_LIST", minSpendShortfallUsd: 0 };
+    return { code, normalizedCode: code, promo, isEligible: false, hasDiscount: false, discountUsd: 0, rawSubtotalUsd: 0, netTotalUsd: 0, statusKind: "EMPTY_LIST", minSpendShortfallUsd: 0 };
   }
   const promoBoutique = String(promo.boutiqueName || "").trim().toLowerCase();
   const isWide = !promoBoutique || ["all", "all boutiques", "any", "any boutique", "local atelier", "storewide"].includes(promoBoutique);
@@ -3714,19 +4636,21 @@ function evaluatePromoDiscountJs(rawCode, promos, shoppingList) {
         return Boolean(itemB) && (itemB.includes(promoBoutique) || promoBoutique.includes(itemB));
       });
   if (eligibleItems.length === 0) {
-    return { code, promo, isEligible: false, discountUsd: 0, rawSubtotalUsd, netTotalUsd: rawSubtotalUsd, statusKind: "BOUTIQUE_NO_MATCH", minSpendShortfallUsd: 0 };
+    return { code, normalizedCode: code, promo, isEligible: false, hasDiscount: false, discountUsd: 0, rawSubtotalUsd, netTotalUsd: rawSubtotalUsd, statusKind: "BOUTIQUE_NO_MATCH", minSpendShortfallUsd: 0 };
   }
   const eligibleSubtotalUsd = eligibleItems.reduce((s, i) => s + Math.max(0, Number(i.priceUsd) || 0), 0);
   const minSpend = Number(promo.minSpendUsd) || 0;
   if (eligibleSubtotalUsd + 0.004 < minSpend) {
-    return { code, promo, isEligible: false, discountUsd: 0, rawSubtotalUsd, netTotalUsd: rawSubtotalUsd, statusKind: "MIN_SPEND_NOT_MET", minSpendShortfallUsd: Math.max(0, minSpend - eligibleSubtotalUsd) };
+    return { code, normalizedCode: code, promo, isEligible: false, hasDiscount: false, discountUsd: 0, rawSubtotalUsd, netTotalUsd: rawSubtotalUsd, statusKind: "MIN_SPEND_NOT_MET", minSpendShortfallUsd: Math.max(0, minSpend - eligibleSubtotalUsd) };
   }
   const rawDiscount = parsed.type === "percent" ? eligibleSubtotalUsd * (parsed.value / 100) : parsed.value;
   const discountUsd = Math.max(0, Math.min(eligibleSubtotalUsd, rawDiscount));
   return {
     code,
+    normalizedCode: code,
     promo,
     isEligible: true,
+    hasDiscount: discountUsd > 0.004,
     discountUsd,
     rawSubtotalUsd,
     netTotalUsd: Math.max(0, rawSubtotalUsd - discountUsd),
@@ -3764,13 +4688,15 @@ function clearPlannerPromoCode() {
 
 function renderPlannerShopping(planner) {
   const pt = plannerPromoText();
+  const bt = getBagI18n();
   const items = planner.shoppingList || [];
   const cap = Number(planner.budgetCapUsd) || 350;
   const promos = state.promoState?.promos || DEFAULT_PROMOS;
   const evalRes = evaluatePromoDiscountJs(planner.appliedPromoCode || "", promos, items);
-  const planned = evalRes.netTotalUsd;
+  const alterationTotal = items.reduce((s, i) => s + Math.max(0, Number(i.alterationCostUsd) || 0), 0);
+  const planned = evalRes.netTotalUsd + alterationTotal;
   const hasDiscount = evalRes.isEligible && evalRes.discountUsd > 0.004;
-  const purchased = items.filter((i) => i.purchased).reduce((s, i) => s + Math.max(0, Number(i.priceUsd) || 0), 0);
+  const purchased = items.filter((i) => i.purchased).reduce((s, i) => s + Math.max(0, Number(i.priceUsd) || 0) + Math.max(0, Number(i.alterationCostUsd) || 0), 0);
   const remaining = cap - planned;
   const isOver = remaining < -0.005;
   const pct = cap > 0 ? Math.min(100, Math.round((planned / cap) * 100)) : 0;
@@ -3797,13 +4723,25 @@ function renderPlannerShopping(planner) {
   }
 
   const breakdownEl = document.getElementById("planner-discount-breakdown");
+  const promoRowsEl = document.getElementById("planner-promo-rows");
+  const altRowEl = document.getElementById("planner-alterations-row");
   if (breakdownEl) {
-    breakdownEl.classList.toggle("hidden", !hasDiscount);
+    breakdownEl.classList.toggle("hidden", !hasDiscount && alterationTotal <= 0);
+    if (promoRowsEl) {
+      promoRowsEl.classList.toggle("hidden", !hasDiscount);
+    }
     if (hasDiscount && evalRes.promo) {
       setText("planner-subtotal-label", pt.subtotal);
       setText("planner-subtotal-value", formatUsd(evalRes.rawSubtotalUsd));
       setText("planner-savings-label", pt.savingsLabel(evalRes.code, evalRes.promo.discountLabel));
       setText("planner-savings-value", `-${formatUsd(evalRes.discountUsd)}`);
+    }
+    if (altRowEl) {
+      altRowEl.classList.toggle("hidden", alterationTotal <= 0);
+      if (alterationTotal > 0) {
+        setText("planner-alterations-label", bt.estAlterations);
+        setText("planner-alterations-value", `+${formatUsd(alterationTotal)}`);
+      }
     }
   }
 
@@ -3905,11 +4843,17 @@ function renderPlannerShopping(planner) {
         .join(" \u2022 ");
       body.append(el("span", "planner-row-sub", meta));
 
+      const priceCol = el("div", "planner-price-col");
       const price = el(
         "span",
         `detail-piece-price${Number(item.priceUsd) <= 0 ? " is-owned" : ""}`,
         Number(item.priceUsd) <= 0 ? pt.owned : formatUsd(item.priceUsd)
       );
+      priceCol.append(price);
+      const itemAlt = Math.max(0, Number(item.alterationCostUsd) || 0);
+      if (itemAlt > 0) {
+        priceCol.append(el("span", "bag-item-alteration-tag", bt.tailoringTag(formatUsd(itemAlt))));
+      }
 
       const delBtn = el("button", "btn btn-sm btn-ghost", pt.remove);
       delBtn.type = "button";
@@ -3919,7 +4863,7 @@ function renderPlannerShopping(planner) {
         renderPlanner();
       });
 
-      row.append(cb, body, price, delBtn);
+      row.append(cb, body, priceCol, delBtn);
       return row;
     })
   );
@@ -4091,7 +5035,1011 @@ function renderAll() {
   renderInventory();
   renderCloset();
   renderPlanner();
+  renderShoppingBag();
   requestAnimationFrame(updateScrollNavState);
+}
+
+/* Shopping Bag / Cart */
+const SHOPPING_BAG_I18N = {
+  en: {
+    bag: "Bag",
+    title: "Shopping Bag",
+    subtitle: "Local boutique reserve & promo calculator",
+    addToBag: "Add to Bag",
+    inBag: (n) => `In Bag (${n})`,
+    emptyTitle: "Your Bag is Empty",
+    emptyBody: "Add in-stock garments from Boutique Stock to calculate totals, apply promo codes, and build a reservation summary.",
+    browse: "Browse Boutique",
+    clear: "Clear",
+    subtotal: "Subtotal",
+    total: "Estimated Total",
+    toPlanner: "To Planner",
+    reserve: "Reserve Summary",
+    receiptTitle: "Reservation Summary Ready",
+    receiptBody: "Share this list with your local boutique to hold pieces for pickup. No payment is charged online.",
+    copy: "Copy Summary",
+    clearBag: "Clear Bag",
+    promoTitle: "Promo Code & Discounts",
+    apply: "Apply",
+    removedToast: "Removed item from Shopping Bag.",
+    copiedToast: "Copied bag summary to clipboard.",
+    tabBag: "Bag",
+    tabReservations: "Reservations",
+    estAlterations: "Est. Alterations",
+    tailoringTag: (amt) => `+${amt} tailoring`,
+    pickupNotesLabel: "Pickup Notes (optional)",
+    pickupNotesHint: "e.g., Picking up Friday afternoon",
+    pickupSlotLabel: "Pickup Slot (optional)",
+    pickupSlotNone: "No slot scheduled",
+    pickupSlotClear: "Clear",
+    pickupSlotSharePrefix: "Pickup Slot",
+    pickupSlotUpdatedToast: "Pickup slot updated.",
+    saveReservation: "Save Reservation",
+    reservationsEmptyTitle: "No Reservations Yet",
+    reservationsEmptyBody: "Save a reservation summary from your shopping bag to track pickup status, boutique notes, and estimated tailoring costs.",
+    statusPending: "Pending",
+    statusConfirmed: "Confirmed",
+    statusReady: "Ready for Pickup",
+    statusPickedUp: "Picked Up",
+    statusCancelled: "Cancelled",
+    savedReservationToast: (code) => `Saved boutique reservation #${code}.`,
+    deletedReservationToast: "Removed reservation from history.",
+    notesPrefix: (notes) => `Pickup notes: ${notes}`,
+    deleteBtn: "Delete",
+    fitFilterActive: (label) => `Fit Filter: ${label}`
+  },
+  ar: {
+    bag: "الحقيبة",
+    title: "حقيبة التسوق",
+    subtitle: "ملخص حجز البوتيك وحاسبة الخصم",
+    addToBag: "أضف للحقيبة",
+    inBag: (n) => `بالحقيبة (${n})`,
+    emptyTitle: "حقيبتك فارغة",
+    emptyBody: "أضف القطع المتوفرة من مخزون البوتيك لحساب الإجمالي وتطبيق أكواد الخصم وإنشاء ملخص حجز.",
+    browse: "تصفح البوتيك",
+    clear: "مسح",
+    subtotal: "المجموع الفرعي",
+    total: "الإجمالي التقديري",
+    toPlanner: "للمخطط",
+    reserve: "ملخص الحجز",
+    receiptTitle: "ملخص الحجز جاهز",
+    receiptBody: "شارك هذه القائمة مع البوتيك المحلي لحجز القطع للاستلام. لا يتم تحصيل أي مبلغ عبر الإنترنت.",
+    copy: "نسخ الملخص",
+    clearBag: "إفراغ الحقيبة",
+    promoTitle: "كود الخصم والخصومات",
+    apply: "تطبيق",
+    removedToast: "تمت إزالة القطعة من حقيبة التسوق.",
+    copiedToast: "تم نسخ ملخص الحقيبة.",
+    tabBag: "الحقيبة",
+    tabReservations: "الحجوزات",
+    estAlterations: "التعديلات التقديرية",
+    tailoringTag: (amt) => `+${amt} خياطة`,
+    pickupNotesLabel: "ملاحظات الاستلام (اختياري)",
+    pickupNotesHint: "مثال: الاستلام عصر الجمعة",
+    pickupSlotLabel: "موعد الاستلام (اختياري)",
+    pickupSlotNone: "لم يُحدد موعد",
+    pickupSlotClear: "مسح",
+    pickupSlotSharePrefix: "موعد الاستلام",
+    pickupSlotUpdatedToast: "تم تحديث موعد الاستلام.",
+    saveReservation: "حفظ الحجز",
+    reservationsEmptyTitle: "لا توجد حجوزات بعد",
+    reservationsEmptyBody: "احفظ ملخص الحجز من حقيبتك لتتبع حالة الاستلام والملاحظات وتكاليف التعديل.",
+    statusPending: "قيد الانتظار",
+    statusConfirmed: "مؤكد",
+    statusReady: "جاهز للاستلام",
+    statusPickedUp: "تم الاستلام",
+    statusCancelled: "ملغى",
+    savedReservationToast: (code) => `تم حفظ الحجز #${code}.`,
+    deletedReservationToast: "تم حذف الحجز من السجل.",
+    notesPrefix: (notes) => `ملاحظات الاستلام: ${notes}`,
+    deleteBtn: "حذف",
+    fitFilterActive: (label) => `تصفية الملاءمة: ${label}`
+  },
+  fr: {
+    bag: "Panier",
+    title: "Panier",
+    subtitle: "Réservation boutique & calcul de remise",
+    addToBag: "Ajouter",
+    inBag: (n) => `Au panier (${n})`,
+    emptyTitle: "Votre panier est vide",
+    emptyBody: "Ajoutez des pièces disponibles du stock boutique pour calculer vos totaux, appliquer un code promo et préparer votre réservation.",
+    browse: "Parcourir le stock",
+    clear: "Vider",
+    subtotal: "Sous-total",
+    total: "Total estimé",
+    toPlanner: "Planificateur",
+    reserve: "Réserver",
+    receiptTitle: "Résumé de réservation prêt",
+    receiptBody: "Partagez cette liste avec votre boutique locale pour mettre les pièces de côté. Aucun paiement en ligne.",
+    copy: "Copier",
+    clearBag: "Vider le panier",
+    promoTitle: "Code promo & remises",
+    apply: "Appliquer",
+    removedToast: "Article retiré du panier.",
+    copiedToast: "Résumé du panier copié.",
+    tabBag: "Panier",
+    tabReservations: "Réservations",
+    estAlterations: "Retouches est.",
+    tailoringTag: (amt) => `+${amt} retouche`,
+    pickupNotesLabel: "Notes de retrait (optionnel)",
+    pickupNotesHint: "ex. Retrait vendredi après-midi",
+    pickupSlotLabel: "Créneau de retrait (optionnel)",
+    pickupSlotNone: "Aucun créneau défini",
+    pickupSlotClear: "Effacer",
+    pickupSlotSharePrefix: "Créneau de retrait",
+    pickupSlotUpdatedToast: "Créneau de retrait mis à jour.",
+    saveReservation: "Enregistrer la réservation",
+    reservationsEmptyTitle: "Aucune réservation",
+    reservationsEmptyBody: "Enregistrez un résumé depuis votre panier pour suivre le statut de retrait et les frais de retouche.",
+    statusPending: "En attente",
+    statusConfirmed: "Confirmée",
+    statusReady: "Prête à retirer",
+    statusPickedUp: "Récupérée",
+    statusCancelled: "Annulée",
+    savedReservationToast: (code) => `Réservation #${code} enregistrée.`,
+    deletedReservationToast: "Réservation supprimée de l’historique.",
+    notesPrefix: (notes) => `Notes de retrait : ${notes}`,
+    deleteBtn: "Supprimer",
+    fitFilterActive: (label) => `Filtre coupe : ${label}`
+  },
+  tr: {
+    bag: "Sepet",
+    title: "Alışveriş Sepeti",
+    subtitle: "Butik rezervasyonu ve indirim hesaplayıcı",
+    addToBag: "Sepete Ekle",
+    inBag: (n) => `Sepette (${n})`,
+    emptyTitle: "Sepetiniz Boş",
+    emptyBody: "Toplam tutarı hesaplamak, promosyon kodu uygulamak ve rezervasyon özeti oluşturmak için stoktaki ürünleri ekleyin.",
+    browse: "Butiğe Göz At",
+    clear: "Temizle",
+    subtotal: "Ara Toplam",
+    total: "Tahmini Toplam",
+    toPlanner: "Planlayıcıya",
+    reserve: "Rezerve Et",
+    receiptTitle: "Rezervasyon Özeti Hazır",
+    receiptBody: "Parçaları ayırtmak için bu listeyi yerel butiğinizle paylaşın. Çevrimiçi ödeme alınmaz.",
+    copy: "Özeti Kopyala",
+    clearBag: "Sepeti Temizle",
+    promoTitle: "Promosyon Kodu ve İndirimler",
+    apply: "Uygula",
+    removedToast: "Ürün sepetten kaldırıldı.",
+    copiedToast: "Sepet özeti panoya kopyalandı.",
+    tabBag: "Sepet",
+    tabReservations: "Rezervasyonlar",
+    estAlterations: "Tahmini Tadilat",
+    tailoringTag: (amt) => `+${amt} tadilat`,
+    pickupNotesLabel: "Teslim Alma Notu (isteğe bağlı)",
+    pickupNotesHint: "örn. Cuma öğleden sonra teslim",
+    pickupSlotLabel: "Teslim Zamanı (isteğe bağlı)",
+    pickupSlotNone: "Zaman seçilmedi",
+    pickupSlotClear: "Temizle",
+    pickupSlotSharePrefix: "Teslim Zamanı",
+    pickupSlotUpdatedToast: "Teslim zamanı güncellendi.",
+    saveReservation: "Rezervasyonu Kaydet",
+    reservationsEmptyTitle: "Henüz Rezervasyon Yok",
+    reservationsEmptyBody: "Teslim durumunu ve tadilat maliyetlerini takip etmek için sepet özetini kaydedin.",
+    statusPending: "Bekliyor",
+    statusConfirmed: "Onaylandı",
+    statusReady: "Teslime Hazır",
+    statusPickedUp: "Teslim Alındı",
+    statusCancelled: "İptal Edildi",
+    savedReservationToast: (code) => `Rezervasyon #${code} kaydedildi.`,
+    deletedReservationToast: "Rezervasyon geçmişten silindi.",
+    notesPrefix: (notes) => `Teslim notu: ${notes}`,
+    deleteBtn: "Sil",
+    fitFilterActive: (label) => `Uyum Filtresi: ${label}`
+  },
+  ur: {
+    bag: "بیگ",
+    title: "شاپنگ بیگ",
+    subtitle: "بوتیک ریزرو اور پرومو کیلکولیٹر",
+    addToBag: "بیگ میں شامل کریں",
+    inBag: (n) => `بیگ میں (${n})`,
+    emptyTitle: "آپ کا بیگ خالی ہے",
+    emptyBody: "کل قیمت کا حساب لگانے، پرومو کوڈ لاگو کرنے اور ریزرویشن خلاصہ بنانے کے لیے دستیاب ملبوسات شامل کریں۔",
+    browse: "بوتیک دیکھیں",
+    clear: "صاف کریں",
+    subtotal: "ذیلی کل",
+    total: "اندازاً کل",
+    toPlanner: "پلانر میں",
+    reserve: "ریزرو خلاصہ",
+    receiptTitle: "ریزرویشن خلاصہ تیار ہے",
+    receiptBody: "ملبوسات محفوظ کرانے کے لیے یہ فہرست مقامی بوتیک سے شیئر کریں۔ آن لائن ادائیگی نہیں لی جاتی۔",
+    copy: "خلاصہ کاپی کریں",
+    clearBag: "بیگ خالی کریں",
+    promoTitle: "پرومو کوڈ اور رعایت",
+    apply: "لاگو کریں",
+    removedToast: "لباس بیگ سے ہٹا دیا گیا۔",
+    copiedToast: "بیگ خلاصہ کاپی ہو گیا۔",
+    tabBag: "بیگ",
+    tabReservations: "ریزرویشنز",
+    estAlterations: "اندازاً سلائی / ترمیم",
+    tailoringTag: (amt) => `+${amt} سلائی`,
+    pickupNotesLabel: "وصولی کے نوٹس (اختیاری)",
+    pickupNotesHint: "مثال: جمعہ سہ پہر وصولی",
+    pickupSlotLabel: "وصولی کا وقت (اختیاری)",
+    pickupSlotNone: "کوئی وقت منتخب نہیں",
+    pickupSlotClear: "صاف کریں",
+    pickupSlotSharePrefix: "وصولی کا وقت",
+    pickupSlotUpdatedToast: "وصولی کا وقت اپ ڈیٹ ہو گیا۔",
+    saveReservation: "ریزرویشن محفوظ کریں",
+    reservationsEmptyTitle: "ابھی کوئی ریزرویشن نہیں",
+    reservationsEmptyBody: "وصولی کی صورتحال اور سلائی اخراجات دیکھنے کے لیے بیگ سے ریزرویشن محفوظ کریں۔",
+    statusPending: "زیر التوا",
+    statusConfirmed: "تصدیق شدہ",
+    statusReady: "وصولی کے لیے تیار",
+    statusPickedUp: "وصول کر لیا گیا",
+    statusCancelled: "منسوخ",
+    savedReservationToast: (code) => `ریزرویشن #${code} محفوظ ہو گئی۔`,
+    deletedReservationToast: "ریزرویشن ہسٹری سے ہٹا دی گئی۔",
+    notesPrefix: (notes) => `وصولی نوٹس: ${notes}`,
+    deleteBtn: "حذف کریں",
+    fitFilterActive: (label) => `فٹ فلٹر: ${label}`
+  }
+};
+
+function getBagI18n() {
+  return SHOPPING_BAG_I18N[state.language] || SHOPPING_BAG_I18N.en;
+}
+
+function loadShoppingBag() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.shoppingBag);
+    if (!raw) return { items: [], appliedPromoCode: "" };
+    const parsed = JSON.parse(raw);
+    return {
+      items: Array.isArray(parsed.items) ? parsed.items : [],
+      appliedPromoCode: normalizePromoCodeJs(parsed.appliedPromoCode || "")
+    };
+  } catch {
+    return { items: [], appliedPromoCode: "" };
+  }
+}
+
+function saveShoppingBag(bag) {
+  try {
+    localStorage.setItem(STORAGE_KEYS.shoppingBag, JSON.stringify(bag));
+  } catch {
+    // ignore quota issues
+  }
+}
+
+function getBagQuantityForInventoryItem(itemId) {
+  const items = state.shoppingBag?.items || [];
+  return items
+    .filter((b) => b.inventoryItemId === itemId)
+    .reduce((sum, b) => sum + (Number(b.quantity) || 0), 0);
+}
+
+function addInventoryItemToBag(item) {
+  if (!item || item.inStock === false) return;
+  const bag = state.shoppingBag || { items: [], appliedPromoCode: "" };
+  const items = [...(bag.items || [])];
+  const existingIdx = items.findIndex(
+    (b) => (item.id && b.inventoryItemId === item.id) ||
+      (b.name.toLowerCase() === String(item.name || "").toLowerCase() &&
+        b.boutiqueName.toLowerCase() === String(item.boutiqueName || "").toLowerCase())
+  );
+  if (existingIdx >= 0) {
+    items[existingIdx] = {
+      ...items[existingIdx],
+      quantity: Math.min(99, (Number(items[existingIdx].quantity) || 1) + 1),
+      unitPriceUsd: Math.max(0, Number(item.priceUsd) || 0),
+      alterationCostUsd: Math.max(0, Number(item.alterationCostUsd) || 0)
+    };
+    showToast(`Updated "${item.name}" quantity in Shopping Bag.`);
+  } else {
+    items.push({
+      id: `bag_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      inventoryItemId: item.id || "",
+      name: item.name || "Boutique Garment",
+      boutiqueName: item.boutiqueName || "Local Atelier",
+      color: item.color || "",
+      sizeLabel: item.sizeRange || "",
+      category: item.category || "",
+      unitPriceUsd: Math.max(0, Number(item.priceUsd) || 0),
+      alterationCostUsd: Math.max(0, Number(item.alterationCostUsd) || 0),
+      quantity: 1
+    });
+    showToast(`Added "${item.name}" to Shopping Bag.`);
+  }
+  state.shoppingBag = { ...bag, items };
+  saveShoppingBag(state.shoppingBag);
+  renderInventory();
+  renderShoppingBag();
+}
+
+function updateBagItemQty(bagId, delta) {
+  const bag = state.shoppingBag || { items: [], appliedPromoCode: "" };
+  const nextItems = [];
+  for (const item of bag.items || []) {
+    if (item.id !== bagId) {
+      nextItems.push(item);
+      continue;
+    }
+    const nextQty = (Number(item.quantity) || 1) + delta;
+    if (nextQty > 0) {
+      nextItems.push({ ...item, quantity: Math.min(99, nextQty) });
+    }
+  }
+  state.shoppingBag = { ...bag, items: nextItems };
+  saveShoppingBag(state.shoppingBag);
+  renderInventory();
+  renderShoppingBag();
+}
+
+function removeBagItem(bagId) {
+  const bag = state.shoppingBag || { items: [], appliedPromoCode: "" };
+  state.shoppingBag = {
+    ...bag,
+    items: (bag.items || []).filter((i) => i.id !== bagId)
+  };
+  saveShoppingBag(state.shoppingBag);
+  showToast(getBagI18n().removedToast);
+  renderInventory();
+  renderShoppingBag();
+}
+
+function clearShoppingBag() {
+  state.shoppingBag = { items: [], appliedPromoCode: "" };
+  state.bagShowReceipt = false;
+  saveShoppingBag(state.shoppingBag);
+  renderInventory();
+  renderShoppingBag();
+}
+
+function openShoppingBagDrawer() {
+  state.bagDrawerOpen = true;
+  state.bagShowReceipt = false;
+  renderShoppingBag();
+}
+
+function closeShoppingBagDrawer() {
+  state.bagDrawerOpen = false;
+  renderShoppingBag();
+}
+
+function moveBagToPlanner() {
+  const bag = state.shoppingBag || { items: [], appliedPromoCode: "" };
+  if (!bag.items.length) return;
+  const planner = state.planner || { ...DEFAULT_PLANNER_STATE };
+  const nextList = [...(planner.shoppingList || [])];
+  for (const b of bag.items) {
+    const qty = Math.max(1, Number(b.quantity) || 1);
+    const label = qty > 1 ? `${b.name} (x${qty})` : b.name;
+    const lineTotal = (Number(b.unitPriceUsd) || 0) * qty;
+    const lineAltTotal = Math.max(0, Number(b.alterationCostUsd) || 0) * qty;
+    const matchIdx = nextList.findIndex(
+      (x) => (x.name.toLowerCase() === b.name.toLowerCase() || x.name.toLowerCase() === label.toLowerCase()) &&
+        (x.boutiqueName || "").toLowerCase() === (b.boutiqueName || "").toLowerCase()
+    );
+    if (matchIdx >= 0) {
+      nextList[matchIdx] = { ...nextList[matchIdx], name: label, priceUsd: lineTotal, alterationCostUsd: lineAltTotal, purchased: false };
+    } else {
+      nextList.unshift({
+        id: `shop_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: label,
+        boutiqueName: b.boutiqueName || "Local Atelier",
+        priceUsd: lineTotal,
+        alterationCostUsd: lineAltTotal,
+        sizeNote: b.sizeLabel || "",
+        purchased: false
+      });
+    }
+  }
+  state.planner = {
+    ...planner,
+    shoppingList: nextList,
+    appliedPromoCode: bag.appliedPromoCode || planner.appliedPromoCode || ""
+  };
+  savePlannerToStorage(state.planner);
+  closeShoppingBagDrawer();
+  switchView("planner");
+  renderPlanner();
+  showToast(`Moved ${bag.items.reduce((s, i) => s + (i.quantity || 1), 0)} bag item(s) to Planner.`);
+}
+
+const RESERVATION_STATUSES = ["Pending", "Confirmed", "Ready for Pickup", "Picked Up", "Cancelled"];
+
+function loadReservations() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.reservations);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.slice(0, 50) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveReservations(list) {
+  try {
+    localStorage.setItem(STORAGE_KEYS.reservations, JSON.stringify((list || []).slice(0, 50)));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function getReservationStatusLabel(status, bt) {
+  const t = bt || getBagI18n();
+  if (status === "Confirmed") return t.statusConfirmed;
+  if (status === "Ready for Pickup") return t.statusReady;
+  if (status === "Picked Up") return t.statusPickedUp;
+  if (status === "Cancelled") return t.statusCancelled;
+  return t.statusPending;
+}
+
+function getReservationStatusClass(status) {
+  if (status === "Confirmed") return "is-confirmed";
+  if (status === "Ready for Pickup") return "is-ready";
+  if (status === "Picked Up") return "is-picked-up";
+  if (status === "Cancelled") return "is-cancelled";
+  return "is-pending";
+}
+
+function combinePickupDateAndTime(dateStr, timeStr) {
+  const d = String(dateStr || "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
+  const [year, month, day] = d.split("-").map(Number);
+  const t = String(timeStr || "14:00").trim();
+  const tm = /^(\d{2}):(\d{2})/.exec(t);
+  const hour = tm ? Math.min(23, Math.max(0, Number(tm[1]))) : 14;
+  const minute = tm ? Math.min(59, Math.max(0, Number(tm[2]))) : 0;
+  const dt = new Date(year, month - 1, day, hour, minute, 0, 0);
+  const ms = dt.getTime();
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function splitPickupSlotMs(slotMs) {
+  const n = Number(slotMs);
+  if (!Number.isFinite(n) || n <= 0) return { dateStr: "", timeStr: "14:00" };
+  const dt = new Date(n);
+  const pad = (v) => String(v).padStart(2, "0");
+  return {
+    dateStr: `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`,
+    timeStr: `${pad(dt.getHours())}:${pad(dt.getMinutes())}`
+  };
+}
+
+function formatPickupSlot(slotMs) {
+  const n = Number(slotMs);
+  if (!Number.isFinite(n) || n <= 0) return "";
+  try {
+    const dt = new Date(n);
+    const datePart = dt.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+    const timePart = dt.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    return `${datePart} • ${timePart}`;
+  } catch {
+    return "";
+  }
+}
+
+function createReservationFromBag(pickupNotes, pickupSlotMs = null) {
+  const bag = state.shoppingBag || { items: [], appliedPromoCode: "" };
+  const items = bag.items || [];
+  if (!items.length) return null;
+  const subtotalUsd = items.reduce((s, i) => s + (Number(i.unitPriceUsd) || 0) * (Number(i.quantity) || 1), 0);
+  const alterationCostUsd = items.reduce((s, i) => s + Math.max(0, Number(i.alterationCostUsd) || 0) * (Number(i.quantity) || 1), 0);
+  const asChecklist = items.map((i) => ({
+    id: i.id,
+    name: i.name,
+    boutiqueName: i.boutiqueName,
+    priceUsd: (Number(i.unitPriceUsd) || 0) * (Number(i.quantity) || 1),
+    purchased: false
+  }));
+  const promoEval = evaluatePromoDiscountJs(bag.appliedPromoCode, state.promoState?.promos || [], asChecklist);
+  const boutiques = Array.from(new Set(items.map((i) => i.boutiqueName || "Local Atelier"))).slice(0, 20);
+  const validSlotMs = Number.isFinite(Number(pickupSlotMs)) && Number(pickupSlotMs) > 0 ? Number(pickupSlotMs) : null;
+  const reservation = {
+    id: `res_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    createdAtMs: Date.now(),
+    status: "Pending",
+    items: items.map((i) => ({ ...i })),
+    appliedPromoCode: promoEval.hasDiscount ? promoEval.normalizedCode : "",
+    subtotalUsd,
+    discountUsd: promoEval.hasDiscount ? promoEval.discountUsd : 0,
+    alterationCostUsd,
+    netTotalUsd: promoEval.netTotalUsd + alterationCostUsd,
+    pickupNotes: String(pickupNotes || "").trim().slice(0, 300),
+    pickupSlotMs: validSlotMs,
+    boutiques
+  };
+  state.reservations = [reservation, ...(state.reservations || [])].slice(0, 50);
+  saveReservations(state.reservations);
+  clearShoppingBag();
+  state.bagDrawerTab = "reservations";
+  renderShoppingBag();
+  showToast(getBagI18n().savedReservationToast(reservation.id.slice(-6).toUpperCase()));
+  return reservation;
+}
+
+function updateReservationStatus(reservationId, nextStatus) {
+  if (!RESERVATION_STATUSES.includes(nextStatus)) return;
+  state.reservations = (state.reservations || []).map((r) =>
+    r.id === reservationId ? { ...r, status: nextStatus } : r
+  );
+  saveReservations(state.reservations);
+  renderShoppingBag();
+}
+
+function updateReservationPickupSlot(reservationId, pickupSlotMs) {
+  const validSlotMs = Number.isFinite(Number(pickupSlotMs)) && Number(pickupSlotMs) > 0 ? Number(pickupSlotMs) : null;
+  state.reservations = (state.reservations || []).map((r) =>
+    r.id === reservationId ? { ...r, pickupSlotMs: validSlotMs } : r
+  );
+  saveReservations(state.reservations);
+  renderShoppingBag();
+  showToast(getBagI18n().pickupSlotUpdatedToast);
+}
+
+function deleteReservation(reservationId) {
+  state.reservations = (state.reservations || []).filter((r) => r.id !== reservationId);
+  saveReservations(state.reservations);
+  renderShoppingBag();
+  showToast(getBagI18n().deletedReservationToast);
+}
+
+function buildReservationShareText(res) {
+  const shortId = String(res.id || "").slice(-6).toUpperCase();
+  const dateStr = new Date(res.createdAtMs || Date.now()).toLocaleDateString();
+  const lines = [
+    `Modest Tailor — Boutique Reservation #${shortId}`,
+    `Status: ${res.status} • ${dateStr}`
+  ];
+  const slotLabel = formatPickupSlot(res.pickupSlotMs);
+  if (slotLabel) {
+    lines.push(`${getBagI18n().pickupSlotSharePrefix}: ${slotLabel}`);
+  }
+  if (Array.isArray(res.boutiques) && res.boutiques.length) {
+    lines.push(`Boutiques: ${res.boutiques.join(", ")}`);
+  }
+  lines.push("-----------------------------------");
+  (res.items || []).forEach((i) => {
+    const qty = Number(i.quantity) || 1;
+    const lineTotal = (Number(i.unitPriceUsd) || 0) * qty;
+    const altTotal = Math.max(0, Number(i.alterationCostUsd) || 0) * qty;
+    const altText = altTotal > 0 ? ` + ${formatUsd(altTotal)} est. tailoring` : "";
+    lines.push(`${qty}x ${i.name} — ${formatUsd(lineTotal)}${altText}`);
+  });
+  lines.push("-----------------------------------");
+  lines.push(`Subtotal: ${formatUsd(res.subtotalUsd || 0)}`);
+  if ((res.discountUsd || 0) > 0 && res.appliedPromoCode) {
+    lines.push(`Promo ${res.appliedPromoCode}: -${formatUsd(res.discountUsd)}`);
+  }
+  if ((res.alterationCostUsd || 0) > 0) {
+    lines.push(`Est. Alterations: +${formatUsd(res.alterationCostUsd)}`);
+  }
+  lines.push(`Estimated Total: ${formatUsd(res.netTotalUsd || 0)}`);
+  if (res.pickupNotes) {
+    lines.push(`Pickup Notes: ${res.pickupNotes}`);
+  }
+  return lines.join("\n");
+}
+
+function renderReservationsPanel() {
+  const bt = getBagI18n();
+  const list = state.reservations || [];
+  const emptyEl = document.getElementById("bag-reservations-empty");
+  const listEl = document.getElementById("bag-reservations-list");
+  if (!listEl || !emptyEl) return;
+
+  const emptyTitle = document.getElementById("reservations-empty-title");
+  const emptyBody = document.getElementById("reservations-empty-body");
+  if (emptyTitle) emptyTitle.textContent = bt.reservationsEmptyTitle;
+  if (emptyBody) emptyBody.textContent = bt.reservationsEmptyBody;
+
+  if (list.length === 0) {
+    emptyEl.classList.remove("hidden");
+    listEl.replaceChildren();
+    return;
+  }
+  emptyEl.classList.add("hidden");
+  listEl.replaceChildren(
+    ...list.map((res) => {
+      const card = el("div", "reservation-card");
+      const head = el("div", "reservation-card-head");
+      const headLeft = el("div");
+      const shortId = String(res.id || "").slice(-6).toUpperCase();
+      const dateStr = new Date(res.createdAtMs || Date.now()).toLocaleDateString();
+      headLeft.append(el("div", "reservation-id-title", `#${shortId} • ${dateStr}`));
+      if (Array.isArray(res.boutiques) && res.boutiques.length) {
+        headLeft.append(el("div", "small muted", res.boutiques.join(", ")));
+      }
+      const badge = el("span", `reservation-status-pill ${getReservationStatusClass(res.status)}`, getReservationStatusLabel(res.status, bt));
+      head.append(headLeft, badge);
+
+      const chipRow = el("div", "reservation-status-chips");
+      RESERVATION_STATUSES.forEach((st) => {
+        const chip = el("button", `filter-chip${res.status === st ? " active" : ""}`, getReservationStatusLabel(st, bt));
+        chip.type = "button";
+        chip.addEventListener("click", () => updateReservationStatus(res.id, st));
+        chipRow.append(chip);
+      });
+
+      const linesWrap = el("div", "reservation-lines");
+      (res.items || []).forEach((i) => {
+        const qty = Number(i.quantity) || 1;
+        const lineTotal = (Number(i.unitPriceUsd) || 0) * qty;
+        const altTotal = Math.max(0, Number(i.alterationCostUsd) || 0) * qty;
+        const row = el("div", "reservation-line-row");
+        row.append(el("span", "", `${qty}x ${i.name}`), el("strong", "", formatUsd(lineTotal)));
+        linesWrap.append(row);
+        if (altTotal > 0) {
+          linesWrap.append(el("span", "bag-item-alteration-tag", bt.tailoringTag(formatUsd(altTotal))));
+        }
+      });
+
+      card.append(head, chipRow, linesWrap);
+
+      if ((res.discountUsd || 0) > 0 && res.appliedPromoCode) {
+        const dr = el("div", "bag-summary-row bag-discount-row");
+        dr.append(el("span", "", res.appliedPromoCode), el("span", "", `-${formatUsd(res.discountUsd)}`));
+        card.append(dr);
+      }
+      if ((res.alterationCostUsd || 0) > 0) {
+        const ar = el("div", "bag-summary-row bag-alterations-row");
+        ar.append(el("span", "", bt.estAlterations), el("span", "", `+${formatUsd(res.alterationCostUsd)}`));
+        card.append(ar);
+      }
+      const tot = el("div", "bag-summary-row bag-total-row");
+      tot.append(el("strong", "", bt.total), el("strong", "", formatUsd(res.netTotalUsd || 0)));
+      card.append(tot);
+
+      const slotBox = el("div", "reservation-slot-box");
+      const slotHead = el("div", "reservation-slot-head");
+      const formattedSlot = formatPickupSlot(res.pickupSlotMs);
+      slotHead.append(el("strong", "", formattedSlot || bt.pickupSlotNone));
+      if (formattedSlot) {
+        const clearSlotBtn = el("button", "btn btn-ghost reservation-slot-clear", bt.pickupSlotClear);
+        clearSlotBtn.type = "button";
+        clearSlotBtn.addEventListener("click", () => updateReservationPickupSlot(res.id, null));
+        slotHead.append(clearSlotBtn);
+      }
+      const slotInputs = el("div", "reservation-slot-grid");
+      const { dateStr: initDate, timeStr: initTime } = splitPickupSlotMs(res.pickupSlotMs);
+      const dateInput = document.createElement("input");
+      dateInput.type = "date";
+      dateInput.className = "input";
+      dateInput.value = initDate;
+      dateInput.setAttribute("aria-label", bt.pickupSlotLabel);
+      const timeInput = document.createElement("input");
+      timeInput.type = "time";
+      timeInput.className = "input";
+      timeInput.value = initDate ? initTime : "";
+      timeInput.setAttribute("aria-label", bt.pickupSlotLabel);
+      const onSlotInputChange = () => {
+        if (!dateInput.value) {
+          updateReservationPickupSlot(res.id, null);
+          return;
+        }
+        const combined = combinePickupDateAndTime(dateInput.value, timeInput.value || "14:00");
+        if (combined) updateReservationPickupSlot(res.id, combined);
+      };
+      dateInput.addEventListener("change", onSlotInputChange);
+      timeInput.addEventListener("change", onSlotInputChange);
+      slotInputs.append(dateInput, timeInput);
+      slotBox.append(slotHead, slotInputs);
+      card.append(slotBox);
+
+      if (res.pickupNotes) {
+        card.append(el("div", "reservation-notes-box", bt.notesPrefix(res.pickupNotes)));
+      }
+
+      const actions = el("div", "reservation-card-actions");
+      const copyBtn = el("button", "btn btn-sm btn-outline", bt.copy);
+      copyBtn.type = "button";
+      copyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(buildReservationShareText(res));
+        } catch {
+          // ignore clipboard errors
+        }
+        showToast(bt.copiedToast);
+      });
+      const delBtn = el("button", "btn btn-sm btn-ghost", bt.deleteBtn);
+      delBtn.type = "button";
+      delBtn.addEventListener("click", () => deleteReservation(res.id));
+      actions.append(copyBtn, delBtn);
+      card.append(actions);
+      return card;
+    })
+  );
+}
+
+function buildBagSummaryText() {
+  const bag = state.shoppingBag || { items: [], appliedPromoCode: "" };
+  const subtotal = bag.items.reduce((s, i) => s + (Number(i.unitPriceUsd) || 0) * (Number(i.quantity) || 1), 0);
+  const alterationSubtotal = bag.items.reduce((s, i) => s + Math.max(0, Number(i.alterationCostUsd) || 0) * (Number(i.quantity) || 1), 0);
+  const asChecklist = bag.items.map((i) => ({
+    id: i.id,
+    name: i.name,
+    boutiqueName: i.boutiqueName,
+    priceUsd: (Number(i.unitPriceUsd) || 0) * (Number(i.quantity) || 1),
+    purchased: false
+  }));
+  const promoEval = evaluatePromoDiscountJs(bag.appliedPromoCode, state.promoState?.promos || [], asChecklist);
+  const lines = [
+    "Modest Tailor — Boutique Bag Summary",
+    "-----------------------------------",
+    ...bag.items.map((i) => {
+      const qty = Number(i.quantity) || 1;
+      const lineTotal = (Number(i.unitPriceUsd) || 0) * qty;
+      const lineAlt = Math.max(0, Number(i.alterationCostUsd) || 0) * qty;
+      const altSuffix = lineAlt > 0 ? ` + ${formatUsd(lineAlt)} est. tailoring` : "";
+      return `${qty}x ${i.name} (${i.sizeLabel || "One Size"} • ${i.boutiqueName || "Local Atelier"}) — ${formatUsd(lineTotal)}${altSuffix}`;
+    }),
+    "-----------------------------------",
+    `Subtotal: ${formatUsd(subtotal)}`
+  ];
+  if (promoEval.hasDiscount && promoEval.promo) {
+    lines.push(`Promo ${promoEval.normalizedCode} (${promoEval.promo.discountLabel}): -${formatUsd(promoEval.discountUsd)}`);
+  }
+  if (alterationSubtotal > 0) {
+    lines.push(`Est. Alterations: +${formatUsd(alterationSubtotal)}`);
+  }
+  lines.push(`Estimated Total: ${formatUsd(promoEval.netTotalUsd + alterationSubtotal)}`);
+  return lines.join("\n");
+}
+
+function renderShoppingBag() {
+  const bt = getBagI18n();
+  const bag = state.shoppingBag || { items: [], appliedPromoCode: "" };
+  const items = bag.items || [];
+  const totalQty = items.reduce((s, i) => s + (Number(i.quantity) || 1), 0);
+
+  const topLabel = document.getElementById("topbar-bag-label");
+  const topBadge = document.getElementById("topbar-bag-badge");
+  if (topLabel) topLabel.textContent = bt.bag;
+  if (topBadge) {
+    topBadge.textContent = String(totalQty);
+    topBadge.classList.toggle("hidden", totalQty === 0);
+  }
+
+  const backdrop = document.getElementById("bag-drawer-backdrop");
+  const drawer = document.getElementById("shopping-bag-drawer");
+  if (!drawer || !backdrop) return;
+  backdrop.classList.toggle("hidden", !state.bagDrawerOpen);
+  drawer.classList.toggle("hidden", !state.bagDrawerOpen);
+  if (!state.bagDrawerOpen) return;
+
+  const setText = (id, text) => {
+    const n = document.getElementById(id);
+    if (n) n.textContent = text;
+  };
+  setText("bag-drawer-title", bt.title);
+  setText("bag-drawer-subtitle", bt.subtitle);
+  setText("bag-empty-title", bt.emptyTitle);
+  setText("bag-empty-body", bt.emptyBody);
+  setText("bag-browse-boutique-btn", bt.browse);
+  setText("bag-clear-btn", bt.clear);
+  setText("bag-subtotal-label", bt.subtotal);
+  setText("bag-total-label", bt.total);
+  setText("bag-move-to-planner-btn", bt.toPlanner);
+  setText("bag-reserve-btn", bt.reserve);
+  setText("bag-promo-title", bt.promoTitle);
+  setText("bag-promo-apply-btn", bt.apply);
+  setText("bag-receipt-title", bt.receiptTitle);
+  setText("bag-receipt-subtitle", bt.receiptBody);
+  setText("bag-copy-summary-btn", bt.copy);
+  setText("bag-done-clear-btn", bt.clearBag);
+  setText("bag-alterations-label", bt.estAlterations);
+  setText("bag-pickup-slot-label", bt.pickupSlotLabel);
+  setText("bag-pickup-notes-label", bt.pickupNotesLabel);
+  setText("bag-save-reservation-btn", bt.saveReservation);
+  const notesInput = document.getElementById("bag-pickup-notes-input");
+  if (notesInput) notesInput.placeholder = bt.pickupNotesHint;
+
+  const resCount = (state.reservations || []).length;
+  const tabBagBtn = document.getElementById("bag-tab-bag");
+  const tabResBtn = document.getElementById("bag-tab-reservations");
+  if (tabBagBtn) {
+    tabBagBtn.textContent = totalQty > 0 ? `${bt.tabBag} (${totalQty})` : bt.tabBag;
+    tabBagBtn.classList.toggle("active", state.bagDrawerTab !== "reservations");
+    tabBagBtn.setAttribute("aria-selected", state.bagDrawerTab !== "reservations" ? "true" : "false");
+  }
+  if (tabResBtn) {
+    tabResBtn.textContent = resCount > 0 ? `${bt.tabReservations} (${resCount})` : bt.tabReservations;
+    tabResBtn.classList.toggle("active", state.bagDrawerTab === "reservations");
+    tabResBtn.setAttribute("aria-selected", state.bagDrawerTab === "reservations" ? "true" : "false");
+  }
+
+  const countPill = document.getElementById("bag-drawer-count-pill");
+  if (countPill) {
+    countPill.textContent = String(totalQty);
+    countPill.classList.toggle("hidden", totalQty === 0);
+  }
+  const clearBtn = document.getElementById("bag-clear-btn");
+  if (clearBtn) clearBtn.classList.toggle("hidden", state.bagDrawerTab === "reservations" || items.length === 0 || state.bagShowReceipt);
+
+  const resPanel = document.getElementById("bag-reservations-panel");
+  const emptyState = document.getElementById("bag-empty-state");
+  const bodyEl = document.getElementById("bag-drawer-body");
+  const footerEl = document.getElementById("bag-drawer-footer");
+  if (state.bagDrawerTab === "reservations") {
+    if (resPanel) resPanel.classList.remove("hidden");
+    if (emptyState) emptyState.classList.add("hidden");
+    if (bodyEl) bodyEl.classList.add("hidden");
+    if (footerEl) footerEl.classList.add("hidden");
+    renderReservationsPanel();
+    return;
+  }
+  if (resPanel) resPanel.classList.add("hidden");
+  if (items.length === 0) {
+    if (emptyState) emptyState.classList.remove("hidden");
+    if (bodyEl) bodyEl.classList.add("hidden");
+    if (footerEl) footerEl.classList.add("hidden");
+    return;
+  }
+  if (emptyState) emptyState.classList.add("hidden");
+  if (bodyEl) bodyEl.classList.remove("hidden");
+  if (footerEl) footerEl.classList.remove("hidden");
+
+  const listEl = document.getElementById("bag-items-list");
+  if (listEl) {
+    listEl.replaceChildren(
+      ...items.map((item) => {
+        const qty = Number(item.quantity) || 1;
+        const lineTotal = (Number(item.unitPriceUsd) || 0) * qty;
+        const lineAlt = Math.max(0, Number(item.alterationCostUsd) || 0) * qty;
+        const card = el("div", "bag-line-item");
+        const top = el("div", "bag-line-top");
+        const left = el("div");
+        left.append(el("div", "bag-line-title", item.name));
+        const meta = el("div", "bag-line-meta");
+        meta.append(document.createTextNode(`${item.boutiqueName || "Local Atelier"}${item.sizeLabel ? ` • ${item.sizeLabel}` : ""}`));
+        if (item.color) {
+          const dot = el("span", "inventory-card-color-dot");
+          dot.style.backgroundColor = resolveAtelierColorHex(item.color);
+          meta.append(dot, document.createTextNode(item.color));
+        }
+        left.append(meta);
+        const priceCol = el("div", "bag-line-price-col");
+        priceCol.append(el("span", "bag-line-price", formatUsd(lineTotal)));
+        if (lineAlt > 0) {
+          priceCol.append(el("span", "bag-item-alteration-tag", bt.tailoringTag(formatUsd(lineAlt))));
+        }
+        top.append(left, priceCol);
+
+        const bottom = el("div", "bag-line-bottom");
+        const stepper = el("div", "bag-qty-stepper");
+        const decBtn = el("button", "bag-qty-btn", "−");
+        decBtn.type = "button";
+        decBtn.setAttribute("aria-label", "Decrease quantity");
+        decBtn.addEventListener("click", () => updateBagItemQty(item.id, -1));
+        const incBtn = el("button", "bag-qty-btn", "+");
+        incBtn.type = "button";
+        incBtn.setAttribute("aria-label", "Increase quantity");
+        incBtn.addEventListener("click", () => updateBagItemQty(item.id, 1));
+        stepper.append(decBtn, el("span", "", String(item.quantity || 1)), incBtn);
+
+        const removeBtn = el("button", "btn btn-sm btn-ghost", "Remove");
+        removeBtn.type = "button";
+        removeBtn.addEventListener("click", () => removeBagItem(item.id));
+        bottom.append(stepper, removeBtn);
+
+        card.append(top, bottom);
+        return card;
+      })
+    );
+  }
+
+  const subtotal = items.reduce((s, i) => s + (Number(i.unitPriceUsd) || 0) * (Number(i.quantity) || 1), 0);
+  const asChecklist = items.map((i) => ({
+    id: i.id,
+    name: i.name,
+    boutiqueName: i.boutiqueName,
+    priceUsd: (Number(i.unitPriceUsd) || 0) * (Number(i.quantity) || 1),
+    purchased: false
+  }));
+  const promos = state.promoState?.promos || [];
+  const promoEval = evaluatePromoDiscountJs(bag.appliedPromoCode, promos, asChecklist);
+
+  const promoInput = document.getElementById("bag-promo-input");
+  if (promoInput && document.activeElement !== promoInput) {
+    promoInput.value = bag.appliedPromoCode || "";
+  }
+  const chipsEl = document.getElementById("bag-promo-chips");
+  if (chipsEl) {
+    chipsEl.replaceChildren(
+      ...promos.filter((p) => p.active !== false).map((p) => {
+        const btn = el("button", `filter-chip${promoEval.normalizedCode === normalizePromoCodeJs(p.code) ? " active" : ""}`, `${p.code} • ${p.discountLabel}`);
+        btn.type = "button";
+        btn.addEventListener("click", () => {
+          state.shoppingBag = { ...bag, appliedPromoCode: normalizePromoCodeJs(p.code) };
+          saveShoppingBag(state.shoppingBag);
+          renderShoppingBag();
+        });
+        return btn;
+      })
+    );
+  }
+  const statusEl = document.getElementById("bag-promo-status");
+  if (statusEl) {
+    if (!bag.appliedPromoCode) {
+      statusEl.classList.add("hidden");
+    } else {
+      statusEl.classList.remove("hidden", "is-applied", "is-warning", "is-error");
+      if (promoEval.statusKind === "APPLIED") {
+        statusEl.classList.add("is-applied");
+        statusEl.textContent = `Code ${promoEval.normalizedCode} applied — saving ${formatUsd(promoEval.discountUsd)}.`;
+      } else if (promoEval.statusKind === "MIN_SPEND_NOT_MET") {
+        statusEl.classList.add("is-warning");
+        statusEl.textContent = `Add ${formatUsd(promoEval.minSpendShortfallUsd)} more from ${promoEval.promo?.boutiqueName || "Boutique"} to unlock ${promoEval.promo?.discountLabel || "offer"}.`;
+      } else if (promoEval.statusKind === "BOUTIQUE_NO_MATCH") {
+        statusEl.classList.add("is-warning");
+        statusEl.textContent = `Add items from ${promoEval.promo?.boutiqueName || "matching boutique"} to unlock ${promoEval.promo?.discountLabel || "offer"}.`;
+      } else {
+        statusEl.classList.add("is-error");
+        statusEl.textContent = `Code ${promoEval.normalizedCode} was not found in active Studio Offers.`;
+      }
+    }
+  }
+
+  const boutiqueEl = document.getElementById("bag-boutique-subtotals");
+  if (boutiqueEl) {
+    const map = new Map();
+    items.forEach((i) => {
+      const k = i.boutiqueName || "Local Atelier";
+      const val = (Number(i.unitPriceUsd) || 0) * (Number(i.quantity) || 1);
+      map.set(k, (map.get(k) || 0) + val);
+    });
+    if (map.size > 1) {
+      boutiqueEl.replaceChildren(
+        ...Array.from(map.entries()).map(([k, v]) => {
+          const row = el("div", "bag-summary-row");
+          row.append(el("span", "", k), el("span", "", formatUsd(v)));
+          return row;
+        })
+      );
+    } else {
+      boutiqueEl.replaceChildren();
+    }
+  }
+
+  const subtotalRow = document.getElementById("bag-subtotal-value")?.parentElement;
+  if (subtotalRow) subtotalRow.classList.toggle("is-discounted", Boolean(promoEval.hasDiscount));
+  setText("bag-subtotal-value", formatUsd(subtotal));
+
+  const discountRow = document.getElementById("bag-discount-row");
+  if (discountRow) {
+    discountRow.classList.toggle("hidden", !promoEval.hasDiscount || !promoEval.promo);
+    if (promoEval.hasDiscount && promoEval.promo) {
+      setText("bag-discount-label", `Promo ${promoEval.normalizedCode} (${promoEval.promo.discountLabel})`);
+      setText("bag-discount-value", `-${formatUsd(promoEval.discountUsd)}`);
+    }
+  }
+  const alterationSubtotal = items.reduce((s, i) => s + Math.max(0, Number(i.alterationCostUsd) || 0) * (Number(i.quantity) || 1), 0);
+  const altRow = document.getElementById("bag-alterations-row");
+  if (altRow) {
+    altRow.classList.toggle("hidden", alterationSubtotal <= 0);
+    if (alterationSubtotal > 0) {
+      setText("bag-alterations-value", `+${formatUsd(alterationSubtotal)}`);
+    }
+  }
+  setText("bag-total-value", formatUsd(promoEval.netTotalUsd + alterationSubtotal));
+
+  const receiptCard = document.getElementById("bag-receipt-card");
+  if (receiptCard) {
+    receiptCard.classList.toggle("hidden", !state.bagShowReceipt);
+    const linesEl = document.getElementById("bag-receipt-lines");
+    if (state.bagShowReceipt && linesEl) {
+      const receiptNodes = items.map((i) => {
+        const qty = Number(i.quantity) || 1;
+        const row = el("div", "bag-receipt-line");
+        row.append(
+          el("span", "", `${qty}x ${i.name}`),
+          el("span", "", formatUsd((Number(i.unitPriceUsd) || 0) * qty))
+        );
+        return row;
+      });
+      if (alterationSubtotal > 0) {
+        const ar = el("div", "bag-receipt-line bag-alterations-row");
+        ar.append(el("span", "", bt.estAlterations), el("span", "", `+${formatUsd(alterationSubtotal)}`));
+        receiptNodes.push(ar);
+      }
+      linesEl.replaceChildren(...receiptNodes);
+    }
+  }
 }
 
 /* Closet Actions */
@@ -4386,6 +6334,8 @@ function openAddInventoryModal() {
   document.getElementById("inv-boutique-input").value = "Atelier Noor";
   document.getElementById("inv-size-input").value = state.profile.topSize || "M";
   document.getElementById("inv-price-input").value = "78";
+  const addAltInput = document.getElementById("inv-alteration-cost-input");
+  if (addAltInput) addAltInput.value = "0";
   document.getElementById("inv-color-input").value = state.profile.favoriteColors?.[0] || "Rosewood";
   document.getElementById("inv-coverage-input").value =
     `${state.profile.necklineRule}, ${state.profile.sleeveRule}, opaque lined drape`;
@@ -4411,6 +6361,8 @@ function openEditInventoryModal(itemId) {
   document.getElementById("edit-inv-alteration-status").value =
     CATALOG.alterationStatuses.includes(item.alterationStatus) ? item.alterationStatus : "None";
   document.getElementById("edit-inv-alteration-note").value = item.alterationNote || "";
+  const editAltInput = document.getElementById("edit-inv-alteration-cost-input");
+  if (editAltInput) editAltInput.value = String(Math.round(Number(item.alterationCostUsd) || 0));
   document.getElementById("edit-inventory-modal").classList.remove("hidden");
 }
 
@@ -5407,6 +7359,7 @@ function setAppLanguage(tag, announce = false) {
   applyLanguage();
   renderLanguageOptions();
   renderInventory();
+  renderShoppingBag();
   if (announce) {
     showToast(t("langChangedToast"));
   }
@@ -5565,6 +7518,11 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("studio-view-stock-alert-btn").addEventListener("click", () => switchView("inventory"));
   document.getElementById("studio-dismiss-stock-alert-btn").addEventListener("click", acknowledgeExactSizeStockAlerts);
   document.getElementById("inventory-dismiss-stock-alert-btn").addEventListener("click", acknowledgeExactSizeStockAlerts);
+  document.getElementById("inventory-fit-edit-charter-btn")?.addEventListener("click", openPreferencesModal);
+  document.getElementById("inventory-fit-chart-toggle-btn")?.addEventListener("click", () => {
+    state.inventoryFitChartExpanded = !state.inventoryFitChartExpanded;
+    renderInventoryFitChart(state.inventory || []);
+  });
   document.getElementById("open-add-piece-btn").addEventListener("click", openAddInventoryModal);
   document.getElementById("inventory-empty-add-btn").addEventListener("click", openAddInventoryModal);
   const invColorClearBtn = document.getElementById("inventory-color-clear-btn");
@@ -5577,11 +7535,63 @@ document.addEventListener("DOMContentLoaded", () => {
   const invEmptyClearBtn = document.getElementById("inventory-empty-clear-btn");
   if (invEmptyClearBtn) {
     invEmptyClearBtn.addEventListener("click", () => {
-      state.inventoryFilter = "All";
-      state.inventoryColors = [];
-      renderInventory();
+      state.inventoryFitFilter = null;
+      animateInventoryFilterChange("All", []);
     });
   }
+  document.getElementById("topbar-bag-btn")?.addEventListener("click", openShoppingBagDrawer);
+  document.getElementById("bag-close-btn")?.addEventListener("click", closeShoppingBagDrawer);
+  document.getElementById("bag-drawer-backdrop")?.addEventListener("click", closeShoppingBagDrawer);
+  document.getElementById("bag-tab-bag")?.addEventListener("click", () => {
+    state.bagDrawerTab = "bag";
+    renderShoppingBag();
+  });
+  document.getElementById("bag-tab-reservations")?.addEventListener("click", () => {
+    state.bagDrawerTab = "reservations";
+    state.bagShowReceipt = false;
+    renderShoppingBag();
+  });
+  document.getElementById("bag-save-reservation-btn")?.addEventListener("click", () => {
+    const notesEl = document.getElementById("bag-pickup-notes-input");
+    const dateEl = document.getElementById("bag-pickup-date-input");
+    const timeEl = document.getElementById("bag-pickup-time-input");
+    const notes = notesEl ? notesEl.value : "";
+    const slotMs = dateEl && dateEl.value ? combinePickupDateAndTime(dateEl.value, timeEl?.value || "14:00") : null;
+    createReservationFromBag(notes, slotMs);
+    if (notesEl) notesEl.value = "";
+    if (dateEl) dateEl.value = "";
+    if (timeEl) timeEl.value = "";
+  });
+  document.getElementById("bag-clear-btn")?.addEventListener("click", clearShoppingBag);
+  document.getElementById("bag-done-clear-btn")?.addEventListener("click", () => {
+    clearShoppingBag();
+    closeShoppingBagDrawer();
+  });
+  document.getElementById("bag-browse-boutique-btn")?.addEventListener("click", () => {
+    closeShoppingBagDrawer();
+    switchView("inventory");
+  });
+  document.getElementById("bag-move-to-planner-btn")?.addEventListener("click", moveBagToPlanner);
+  document.getElementById("bag-reserve-btn")?.addEventListener("click", () => {
+    state.bagShowReceipt = !state.bagShowReceipt;
+    renderShoppingBag();
+  });
+  document.getElementById("bag-copy-summary-btn")?.addEventListener("click", async () => {
+    const text = buildBagSummaryText();
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // ignore clipboard restrictions
+    }
+    showToast(getBagI18n().copiedToast);
+  });
+  document.getElementById("bag-promo-apply-btn")?.addEventListener("click", () => {
+    const code = normalizePromoCodeJs(document.getElementById("bag-promo-input")?.value || "");
+    const bag = state.shoppingBag || { items: [], appliedPromoCode: "" };
+    state.shoppingBag = { ...bag, appliedPromoCode: code };
+    saveShoppingBag(state.shoppingBag);
+    renderShoppingBag();
+  });
   document.getElementById("close-add-inv-btn").addEventListener("click", closeAddInventoryModal);
   document.getElementById("cancel-add-inv-btn").addEventListener("click", closeAddInventoryModal);
 
@@ -5593,6 +7603,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const audience = document.getElementById("inv-audience-select").value;
     const sizeRange = document.getElementById("inv-size-input").value.trim();
     const priceUsd = Math.max(1, Number(document.getElementById("inv-price-input").value) || 75);
+    const alterationCostRaw = Number(document.getElementById("inv-alteration-cost-input")?.value);
+    const alterationCostUsd = Number.isFinite(alterationCostRaw) ? Math.min(5000, Math.max(0, alterationCostRaw)) : 0;
     const color = document.getElementById("inv-color-input").value.trim() || "Rosewood";
     const trendTag = document.getElementById("inv-trend-select").value;
     const coverageSummary = document.getElementById("inv-coverage-input").value.trim();
@@ -5605,6 +7617,7 @@ document.addEventListener("DOMContentLoaded", () => {
       audience,
       boutiqueName,
       priceUsd,
+      alterationCostUsd,
       color,
       sizeRange,
       coverageSummary,
@@ -5688,6 +7701,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const rawAltStatus = document.getElementById("edit-inv-alteration-status").value;
     const alterationStatus = CATALOG.alterationStatuses.includes(rawAltStatus) ? rawAltStatus : "None";
     const alterationNote = document.getElementById("edit-inv-alteration-note").value.trim().slice(0, 180);
+    const altCostRaw = Number(document.getElementById("edit-inv-alteration-cost-input")?.value);
+    const alterationCostUsd = Number.isFinite(altCostRaw) ? Math.min(5000, Math.max(0, altCostRaw)) : 0;
 
     state.inventory = (state.inventory || []).map((item) =>
       item.id === id
@@ -5696,6 +7711,7 @@ document.addEventListener("DOMContentLoaded", () => {
             name: name || item.name,
             boutiqueName,
             priceUsd,
+            alterationCostUsd,
             color,
             sizeRange,
             desiredSizeNote,

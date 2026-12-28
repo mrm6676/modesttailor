@@ -29,6 +29,7 @@ import com.example.ui.auth.signOutUser
 import com.example.ui.viewmodel.ModestTailorViewModel
 import com.example.util.SharedPreferencesBoutiquePromoStore
 import com.example.util.SharedPreferencesPlannerStore
+import com.example.util.SharedPreferencesReservationStore
 import com.example.util.SharedPreferencesStockAlertStore
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
@@ -127,7 +128,15 @@ private fun AuthenticatedAtelierShell(
                     initialProfileDraft = guestProfileDraft,
                     stockAlertStore = SharedPreferencesStockAlertStore(app.applicationContext, currentUserId),
                     plannerStore = SharedPreferencesPlannerStore(app.applicationContext, currentUserId),
-                    promoStore = SharedPreferencesBoutiquePromoStore(app.applicationContext)
+                    promoStore = SharedPreferencesBoutiquePromoStore(app.applicationContext),
+                    shoppingBagStore = com.example.util.SharedPreferencesShoppingBagStore(
+                        app.applicationContext,
+                        currentUserId
+                    ),
+                    reservationStore = SharedPreferencesReservationStore(
+                        app.applicationContext,
+                        currentUserId
+                    )
                 )
             }
         }
@@ -149,6 +158,10 @@ private fun AuthenticatedAtelierShell(
     val sizeMatchAlertState by viewModel.sizeMatchAlertState.collectAsStateWithLifecycle()
     val plannerState by viewModel.plannerState.collectAsStateWithLifecycle()
     val plannerSynced by viewModel.plannerSynced.collectAsStateWithLifecycle()
+    val shoppingBagState by viewModel.shoppingBagState.collectAsStateWithLifecycle()
+    val bagSynced by viewModel.bagSynced.collectAsStateWithLifecycle()
+    val reservations by viewModel.reservations.collectAsStateWithLifecycle()
+    val reservationsSynced by viewModel.reservationsSynced.collectAsStateWithLifecycle()
     val promoState by viewModel.promoState.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
     val isSavingProfile by viewModel.isSavingProfile.collectAsStateWithLifecycle()
@@ -172,6 +185,12 @@ private fun AuthenticatedAtelierShell(
         sizeMatchAlertState = sizeMatchAlertState,
         plannerState = plannerState,
         plannerActions = viewModel.plannerActions,
+        shoppingBagState = shoppingBagState,
+        shoppingBagActions = viewModel.shoppingBagActions,
+        bagSynced = bagSynced,
+        reservations = reservations,
+        reservationActions = viewModel.reservationActions,
+        reservationsSynced = reservationsSynced,
         promoState = promoState,
         onUpdatePromoState = viewModel::updatePromoState,
         onResetPromosToDefaults = viewModel::resetPromosToDefaults,

@@ -385,7 +385,7 @@ private fun BudgetOverviewCard(
     onEditBudget: () -> Unit
 ) {
     val currentCurrency = LocalAppCurrency.current.currentCurrency
-    val netPlanned = promoEvaluation.netTotalUsd
+    val netPlanned = promoEvaluation.netTotalUsd + plannerState.alterationTotalUsd
     val netRemaining = plannerState.budgetCapUsd - netPlanned
     val netUtilization = if (plannerState.budgetCapUsd > 0.0) {
         (netPlanned / plannerState.budgetCapUsd).toFloat().coerceIn(0f, 1.5f)
@@ -497,7 +497,7 @@ private fun BudgetOverviewCard(
                     .clip(CircleShape)
             )
 
-            if (promoEvaluation.hasDiscount && promoEvaluation.promo != null) {
+            if ((promoEvaluation.hasDiscount && promoEvaluation.promo != null) || plannerState.alterationTotalUsd > 0.0) {
                 Surface(
                     color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
                     shape = MaterialTheme.shapes.medium,
@@ -509,40 +509,68 @@ private fun BudgetOverviewCard(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = stringResource(R.string.planner_promo_subtotal),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = AtelierPlanningHelper.formatUsd(promoEvaluation.rawSubtotalUsd, currentCurrency),
-                                style = MaterialTheme.typography.labelSmall.copy(textDecoration = TextDecoration.LineThrough),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        if (promoEvaluation.hasDiscount && promoEvaluation.promo != null) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.planner_promo_subtotal),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = AtelierPlanningHelper.formatUsd(promoEvaluation.rawSubtotalUsd, currentCurrency),
+                                    style = MaterialTheme.typography.labelSmall.copy(textDecoration = TextDecoration.LineThrough),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.planner_promo_savings_label,
+                                        promoEvaluation.normalizedCode,
+                                        promoEvaluation.promo.discountLabel
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                )
+                                Text(
+                                    text = "-${AtelierPlanningHelper.formatUsd(promoEvaluation.discountUsd, currentCurrency)}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.testTag("planner_promo_savings_amount")
+                                )
+                            }
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    R.string.planner_promo_savings_label,
-                                    promoEvaluation.normalizedCode,
-                                    promoEvaluation.promo.discountLabel
-                                ),
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.secondary
-                            )
-                            Text(
-                                text = "-${AtelierPlanningHelper.formatUsd(promoEvaluation.discountUsd, currentCurrency)}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.secondary,
-                                modifier = Modifier.testTag("planner_promo_savings_amount")
-                            )
+                        if (plannerState.alterationTotalUsd > 0.0) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("planner_alterations_row"),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.bag_est_alterations_label),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                    color = MaterialTheme.colorScheme.tertiary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                )
+                                Text(
+                                    text = "+${AtelierPlanningHelper.formatUsd(plannerState.alterationTotalUsd, currentCurrency)}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.testTag("planner_alterations_amount")
+                                )
+                            }
                         }
                     }
                 }
@@ -889,15 +917,27 @@ private fun ShoppingItemRowCard(
                 }
             }
             val currentCurrency = LocalAppCurrency.current.currentCurrency
-            Text(
-                text = if (item.priceUsd <= 0.0) {
-                    stringResource(R.string.planner_owned_label)
-                } else {
-                    AtelierPlanningHelper.formatUsd(item.priceUsd, currentCurrency)
-                },
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                color = if (item.priceUsd <= 0.0) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
-            )
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = if (item.priceUsd <= 0.0) {
+                        stringResource(R.string.planner_owned_label)
+                    } else {
+                        AtelierPlanningHelper.formatUsd(item.priceUsd, currentCurrency)
+                    },
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = if (item.priceUsd <= 0.0) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
+                )
+                if (item.alterationCostUsd > 0.0) {
+                    Text(
+                        text = stringResource(
+                            R.string.bag_item_alteration_tag,
+                            AtelierPlanningHelper.formatUsd(item.alterationCostUsd, currentCurrency)
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
+                }
+            }
             IconButton(
                 onClick = onDelete,
                 modifier = Modifier.testTag("shopping_delete_${item.id}")

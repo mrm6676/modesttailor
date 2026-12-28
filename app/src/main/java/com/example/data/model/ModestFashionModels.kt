@@ -85,6 +85,7 @@ data class InventoryItem(
     val desiredSizeNote: String = "",
     val alterationNote: String = "",
     val alterationStatus: String = "None",
+    val alterationCostUsd: Double = 0.0,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
