@@ -180,6 +180,7 @@
     <string name="cd_girls_card">Girls modest collection preview</string>
     <string name="cd_favorite_toggle">Toggle favorite ensemble</string>
     <string name="cd_delete_item">Delete item</string>
+    <string name="cd_inventory_garment_image">Garment photo for %1$s</string>
     <string name="cd_sign_out">Sign out of account</string>
     <string name="cd_outfit_design_preview">Generated modest outfit design preview</string>
     <string name="cd_scroll_up">Scroll up</string>
@@ -217,45 +218,6 @@
     <string name="detail_add_to_capsule">Add to Capsule</string>
     <string name="detail_in_capsule">In Capsule</string>
     <string name="cd_view_outfit_details">View outfit price breakdown and fabric comfort guide</string>
-
-    <!-- Virtual Try-On Studio -->
-    <string name="try_on_cta">Try On</string>
-    <string name="try_on_sheet_title">Virtual Try-On Studio</string>
-    <string name="try_on_mode_my_photo">My Photo</string>
-    <string name="try_on_mode_studio">Studio Preview</string>
-    <string name="try_on_pick_photo">Choose Your Photo</string>
-    <string name="try_on_replace_photo">Change Photo</string>
-    <string name="try_on_clear_photo">Remove</string>
-    <string name="try_on_pick_garment">Optional Garment Reference</string>
-    <string name="try_on_photo_privacy_note">Your photo is only used for this live AI fitting render and is only saved to your Try-On Gallery if you tap Save to Gallery.</string>
-    <string name="try_on_studio_hint">Preview how this exact modest ensemble looks on an editorial atelier model—no personal photo needed.</string>
-    <string name="try_on_tweak_label">Styling Tweak (Optional)</string>
-    <string name="try_on_tweak_hint">e.g. Pair with ivory chiffon hijab and neutral flats</string>
-    <string name="try_on_generate_cta">Generate Virtual Try-On</string>
-    <string name="try_on_regenerate_cta">Regenerate Look</string>
-    <string name="try_on_loading_title">Tailoring your virtual fitting…</string>
-    <string name="try_on_loading_subtitle">AI image synthesis typically takes 30–60 seconds. Preserving modest coverage and drape.</string>
-    <string name="try_on_before_tab">Original Photo</string>
-    <string name="try_on_after_tab">Try-On Result</string>
-    <string name="try_on_share_cta">Share</string>
-    <string name="try_on_save_gallery_cta">Save to Gallery</string>
-    <string name="try_on_saved_gallery_cta">Saved</string>
-    <string name="try_on_share_chooser_title">Share Virtual Try-On</string>
-    <string name="try_on_result_badge">AI Fitting Preview</string>
-    <string name="try_on_error_title">Try-On Render Failed</string>
-    <string name="closet_tab_outfits">Saved Outfits</string>
-    <string name="closet_tab_gallery">Try-On Gallery</string>
-    <string name="try_on_gallery_empty_title">Your Try-On Gallery is Empty</string>
-    <string name="try_on_gallery_empty_body">Open Virtual Try-On on any outfit or boutique piece and tap Save to Gallery to build your personal fitting archive.</string>
-    <string name="try_on_gallery_guest_note">Saved locally on this device — sign in with Google to cloud sync your gallery across devices.</string>
-    <string name="try_on_gallery_synced_note">Synced to your private cloud Try-On Gallery</string>
-    <string name="try_on_gallery_try_again">Try Again</string>
-    <string name="try_on_gallery_filter_all">All</string>
-    <string name="try_on_gallery_filter_empty_title">No Matching Saved Looks</string>
-    <string name="try_on_gallery_filter_empty_body">Adjust or clear the mode and audience filters to view your saved try-on gallery.</string>
-    <string name="cd_try_on_action">Open Virtual Try-On studio for this look</string>
-    <string name="cd_try_on_user_photo">Selected photo for virtual try-on</string>
-    <string name="cd_try_on_result_image">Generated virtual try-on preview</string>
 
     <!-- Tailoring Measurements & Alterations -->
     <string name="measurements_title">Tailoring Measurements</string>
@@ -451,4 +413,17 @@
     <string name="reservation_picker_back_date">Date</string>
     <string name="reservation_picker_confirm">Confirm</string>
     <string name="reservation_picker_cancel">Cancel</string>
+    <string name="calendar_export_button_cta">Calendar</string>
+    <string name="calendar_export_all_cta">Export all (%1$d)</string>
+    <string name="calendar_export_dialog_title">Add Fitting to Calendar</string>
+    <string name="calendar_export_duration_line">%1$s • 45 min fitting</string>
+    <string name="calendar_export_google_title">Google Calendar</string>
+    <string name="calendar_export_google_subtitle">Open a pre-filled event in Google Calendar</string>
+    <string name="calendar_export_apple_title">Apple Calendar (.ics)</string>
+    <string name="calendar_export_apple_subtitle">Share an invite with 24h &amp; 2h reminders for Apple Calendar, iCloud, or Outlook</string>
+    <string name="calendar_export_device_title">Device Calendar</string>
+    <string name="calendar_export_device_subtitle">Save directly in your default calendar app</string>
+    <string name="calendar_export_chooser_title">Export Calendar Invite (.ics)</string>
+    <string name="calendar_export_ics_ready_toast">Calendar invite (.ics) ready to save or share.</string>
+    <string name="calendar_export_unavailable_toast">No calendar app or browser available on this device.</string>
 </resources>

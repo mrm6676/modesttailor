@@ -145,7 +145,6 @@ private fun AuthenticatedAtelierShell(
     val profileState by viewModel.profileState.collectAsStateWithLifecycle()
     val inventoryState by viewModel.inventoryState.collectAsStateWithLifecycle()
     val savedOutfitsState by viewModel.savedOutfitsState.collectAsStateWithLifecycle()
-    val tryOnLooksState by viewModel.tryOnLooksState.collectAsStateWithLifecycle()
     val dailyEditState by viewModel.dailyEditState.collectAsStateWithLifecycle()
     val stylistState by viewModel.stylistState.collectAsStateWithLifecycle()
     val garmentScanState by viewModel.garmentScanState.collectAsStateWithLifecycle()
@@ -154,7 +153,6 @@ private fun AuthenticatedAtelierShell(
     val dailyFeedbackVotes by viewModel.dailyFeedbackVotes.collectAsStateWithLifecycle()
     val submittingFeedbackTitles by viewModel.submittingFeedbackTitles.collectAsStateWithLifecycle()
     val savedOutfitsCount by viewModel.savedOutfitsCount.collectAsStateWithLifecycle()
-    val tryOnLooksCount by viewModel.tryOnLooksCount.collectAsStateWithLifecycle()
     val sizeMatchAlertState by viewModel.sizeMatchAlertState.collectAsStateWithLifecycle()
     val plannerState by viewModel.plannerState.collectAsStateWithLifecycle()
     val plannerSynced by viewModel.plannerSynced.collectAsStateWithLifecycle()
@@ -172,7 +170,6 @@ private fun AuthenticatedAtelierShell(
         profileState = profileState,
         inventoryState = inventoryState,
         savedOutfitsState = savedOutfitsState,
-        tryOnLooksState = tryOnLooksState,
         dailyEditState = dailyEditState,
         stylistState = stylistState,
         garmentScanState = garmentScanState,
@@ -181,7 +178,6 @@ private fun AuthenticatedAtelierShell(
         dailyFeedbackVotes = dailyFeedbackVotes,
         submittingFeedbackTitles = submittingFeedbackTitles,
         savedOutfitsCount = savedOutfitsCount,
-        tryOnLooksCount = tryOnLooksCount,
         sizeMatchAlertState = sizeMatchAlertState,
         plannerState = plannerState,
         plannerActions = viewModel.plannerActions,
@@ -211,8 +207,6 @@ private fun AuthenticatedAtelierShell(
         onToggleInventoryWishlist = viewModel::toggleInventoryWishlist,
         onUpdateInventoryItem = viewModel::updateInventoryItemDetails,
         onDeleteInventoryItem = viewModel::deleteInventoryItem,
-        onSaveTryOnLook = viewModel::saveTryOnLook,
-        onDeleteTryOnLook = viewModel::deleteTryOnLook,
         onAnalyzeGarmentBitmap = viewModel::analyzeGarmentBitmap,
         onClearGarmentScan = viewModel::clearGarmentScan,
         onToggleOutfitFavorite = viewModel::toggleOutfitFavorite,

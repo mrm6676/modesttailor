@@ -3,6 +3,7 @@ package com.example.util
 import androidx.annotation.DrawableRes
 import com.example.R
 import com.example.data.model.AiCuratedOutfit
+import com.example.data.model.InventoryItem
 import com.example.data.model.SavedOutfit
 
 object OutfitDesignArtworkHelper {
@@ -77,6 +78,46 @@ object OutfitDesignArtworkHelper {
             ),
             secondaryKeywords = listOf("sage", "maxi", "dress", "garden", "brunch", "long-sleeve")
         ),
+        ArtworkTemplate(
+            resId = R.drawable.img_design_girls_winter_camel_1798627428948,
+            isStarterSample = false,
+            audienceTags = setOf("girls", "teens"),
+            primaryKeywords = listOf(
+                "girls", "girl", "plaid", "tartan", "winter skirt", "skirt set", "2-piece",
+                "two-piece", "cable-knit", "camel", "wool-blend", "cozy winter"
+            ),
+            secondaryKeywords = listOf("winter", "sweater", "pleated", "maxi skirt", "warm", "school", "autumn")
+        ),
+        ArtworkTemplate(
+            resId = R.drawable.img_design_girls_winter_mauve_1798627430214,
+            isStarterSample = false,
+            audienceTags = setOf("girls", "teens"),
+            primaryKeywords = listOf(
+                "girls", "girl", "corduroy", "berry", "dusty mauve", "ribbed knit",
+                "winter skirt", "skirt set", "2-piece", "two-piece", "tiered"
+            ),
+            secondaryKeywords = listOf("winter", "rosewood", "mauve", "cozy", "pullover", "maxi skirt", "warm")
+        ),
+        ArtworkTemplate(
+            resId = R.drawable.img_design_sage_velvet_abaya_v2_1798627442326,
+            isStarterSample = false,
+            audienceTags = setOf("ladies", "teens"),
+            primaryKeywords = listOf(
+                "velvet-cuff", "velvet abaya", "closed abaya", "sage olive abaya",
+                "sage abaya", "olive abaya", "winter abaya", "crepe abaya"
+            ),
+            secondaryKeywords = listOf("abaya", "sage", "olive", "velvet", "winter", "modest", "crepe", "eid")
+        ),
+        ArtworkTemplate(
+            resId = R.drawable.img_design_pearl_bisht_abaya_1798627430544,
+            isStarterSample = false,
+            audienceTags = setOf("ladies"),
+            primaryKeywords = listOf(
+                "bisht", "pearl-cuff", "pearl abaya", "beaded abaya", "taupe-espresso",
+                "evening abaya", "occasion abaya", "open bisht"
+            ),
+            secondaryKeywords = listOf("abaya", "pearl", "champagne", "taupe", "espresso", "wedding", "eid", "festive")
+        ),
 
         // Starter boutique sample artwork
         ArtworkTemplate(
@@ -149,6 +190,51 @@ object OutfitDesignArtworkHelper {
             pieces = outfit.matchedPieces,
             stylingNotes = outfit.stylingNotes,
             excludedDrawableIds = excludedDrawableIds,
+            preferBespokeNonSample = false
+        )
+    }
+
+    @DrawableRes
+    fun resolveInventoryItemImage(item: InventoryItem): Int {
+        val nameLower = item.name.lowercase().trim()
+        when {
+            nameLower.contains("rosewood") && (nameLower.contains("skirt") || nameLower.contains("satin")) ->
+                return R.drawable.img_design_rosewood_satin_1795595866206
+            nameLower.contains("silk ivory") && nameLower.contains("blouse") ->
+                return R.drawable.monochrome_ivory_1797421691478
+            nameLower.contains("sage") && nameLower.contains("trench") ->
+                return R.drawable.img_design_sage_trench_1795595866152
+            nameLower.contains("champagne") && (nameLower.contains("hijab") || nameLower.contains("shawl")) ->
+                return R.drawable.champagne_kaftan_1797421692630
+            nameLower.contains("chambray") && nameLower.contains("peter-pan") ->
+                return R.drawable.img_design_girls_garden_1795595867765
+            nameLower.contains("girls") && (nameLower.contains("cardigan") || nameLower.contains("pointelle")) ->
+                return R.drawable.girls_pastel_spring_1797421692893
+            nameLower.contains("teens") && nameLower.contains("denim") ->
+                return R.drawable.img_design_teens_denim_1795595867918
+            nameLower.contains("espresso") && nameLower.contains("abaya") && !nameLower.contains("bisht") && !nameLower.contains("pearl") ->
+                return R.drawable.img_design_espresso_abaya_1795595866796
+            nameLower.contains("girls") && nameLower.contains("plaid") ->
+                return R.drawable.img_design_girls_winter_camel_1798627428948
+            nameLower.contains("girls") && nameLower.contains("corduroy") ->
+                return R.drawable.img_design_girls_winter_mauve_1798627430214
+            nameLower.contains("sage olive") && nameLower.contains("abaya") ->
+                return R.drawable.img_design_sage_velvet_abaya_v2_1798627442326
+            nameLower.contains("bisht") && nameLower.contains("abaya") ->
+                return R.drawable.img_design_pearl_bisht_abaya_1798627430544
+        }
+
+        return resolveByAttributes(
+            title = item.name,
+            audience = item.audience,
+            occasion = item.category,
+            trendHighlight = item.trendTag,
+            pieces = listOfNotNull(
+                item.category.takeIf { it.isNotBlank() },
+                item.color.takeIf { it.isNotBlank() },
+                item.boutiqueName.takeIf { it.isNotBlank() }
+            ),
+            stylingNotes = item.coverageSummary,
             preferBespokeNonSample = false
         )
     }

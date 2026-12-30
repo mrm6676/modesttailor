@@ -6,8 +6,7 @@ const STORAGE_KEYS = {
   stockAlerts: "modest_tailor_stock_alerts_v1",
   planner: "modest_tailor_planner_v1",
   shoppingBag: "modest_tailor_shopping_bag_v1",
-  reservations: "modest_tailor_reservations_v1",
-  tryOnGallery: "modest_tailor_tryon_gallery_v1"
+  reservations: "modest_tailor_reservations_v1"
 };
 
 const CATALOG = {
@@ -221,6 +220,62 @@ const STARTER_BOUTIQUE_ITEMS = [
     trendTag: "Occasion Abaya & Kaftan",
     occasions: ["Festive & Celebration", "Work & Studio", "Everyday Chic"],
     seasons: ["Crisp Autumn Layering", "Cozy Winter Wool & Knit", "Warm Sunlit Spring"]
+  },
+  {
+    id: "inv-9",
+    name: "Girls' 2-Piece Camel Cable-Knit & Plaid Maxi Skirt Set",
+    category: "Set & Co-ord",
+    audience: "Girls",
+    boutiqueName: "Little Cedar Modest Kids",
+    priceUsd: 78,
+    color: "Warm Camel",
+    sizeRange: "Girls 6 - 14",
+    coverageSummary: "Cozy high-neck cable-knit sweater with full wrist cuffs paired with lined ankle-length wool-blend pleated plaid skirt",
+    trendTag: "Cozy Winter Knit Co-ord",
+    occasions: ["School & Campus", "Everyday Chic", "Weekend Garden Brunch"],
+    seasons: ["Cozy Winter Wool & Knit", "Crisp Autumn Layering"]
+  },
+  {
+    id: "inv-10",
+    name: "Girls' 2-Piece Dusty Mauve Ribbed Knit & Corduroy Skirt Set",
+    category: "Set & Co-ord",
+    audience: "Girls",
+    boutiqueName: "Little Cedar Modest Kids",
+    priceUsd: 72,
+    color: "Dusty Mauve",
+    sizeRange: "Girls 4 - 12",
+    coverageSummary: "Soft mock-neck ribbed knit pullover paired with a tiered ankle-length brushed rosewood corduroy maxi skirt",
+    trendTag: "Winter Velvet & Corduroy",
+    occasions: ["School & Campus", "Festive & Celebration", "Weekend Garden Brunch"],
+    seasons: ["Cozy Winter Wool & Knit", "Crisp Autumn Layering"]
+  },
+  {
+    id: "inv-11",
+    name: "Sage Olive Velvet-Cuff Crepe Closed Abaya",
+    category: "Dress & Abaya",
+    audience: "Ladies",
+    boutiqueName: "Dar Al-Harir",
+    priceUsd: 164,
+    color: "Sage Olive",
+    sizeRange: "52 - 58 Length",
+    coverageSummary: "Opaque heavyweight crepe floor-length A-line abaya with plush velvet wrist cuffs and draped champagne modal hijab",
+    trendTag: "Occasion Abaya & Kaftan",
+    occasions: ["Festive & Celebration", "Everyday Chic", "Work & Studio"],
+    seasons: ["Cozy Winter Wool & Knit", "Crisp Autumn Layering", "Warm Sunlit Spring"]
+  },
+  {
+    id: "inv-12",
+    name: "Taupe-Espresso Pearl-Cuff Open Bisht Abaya Set",
+    category: "Dress & Abaya",
+    audience: "Ladies",
+    boutiqueName: "Dar Al-Harir",
+    priceUsd: 186,
+    color: "Espresso",
+    sizeRange: "52 - 60 Length",
+    coverageSummary: "Flowing matte satin-crepe bisht abaya with delicate champagne pearl cuff beading over an opaque ivory slip dress",
+    trendTag: "Occasion Abaya & Kaftan",
+    occasions: ["Festive & Celebration", "Weekend Garden Brunch"],
+    seasons: ["Cozy Winter Wool & Knit", "Crisp Autumn Layering", "Warm Sunlit Spring"]
   }
 ];
 
@@ -336,13 +391,9 @@ const state = {
   inventoryFilterDirection: 1,
   inventoryAnimateCards: false,
   closetFilter: "All",
-  closetSubTab: "outfits",
   closetSearch: "",
   closetExactSizeOnly: false,
   closetAnalyticsExpanded: true,
-  tryOnGallery: loadTryOnGallery(),
-  tryOnModeFilter: "All",
-  tryOnAudienceFilter: "All",
   planner: loadPlanner(),
   plannerSection: "shopping",
   shoppingBag: loadShoppingBag(),
@@ -354,7 +405,6 @@ const state = {
   activeDetailOutfit: null,
   editingOutfitId: null,
   editingInventoryId: null,
-  activeTryOnLookId: null,
   draftColors: [],
   draftTrends: []
 };
@@ -493,7 +543,7 @@ function loadInventory() {
       }));
     }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed)
+    const normalized = Array.isArray(parsed)
       ? parsed.map((item) => ({
           ...item,
           inStock: item.inStock !== false,
@@ -504,6 +554,28 @@ function loadInventory() {
           alterationCostUsd: Math.min(5000, Math.max(0, Number(item.alterationCostUsd) || 0))
         }))
       : [];
+    const migrationKey = "modest_tailor_catalog_winter_abayas_v1";
+    if (!localStorage.getItem(migrationKey)) {
+      const existingIds = new Set(normalized.map((item) => item.id));
+      const additions = STARTER_BOUTIQUE_ITEMS
+        .filter((item) => ["inv-9", "inv-10", "inv-11", "inv-12"].includes(item.id) && !existingIds.has(item.id))
+        .map((item) => ({
+          ...item,
+          inStock: true,
+          wishlist: false,
+          desiredSizeNote: "",
+          alterationStatus: "None",
+          alterationNote: "",
+          alterationCostUsd: 0
+        }));
+      localStorage.setItem(migrationKey, "1");
+      if (additions.length) {
+        const merged = [...normalized, ...additions];
+        saveInventoryToStorage(merged);
+        return merged;
+      }
+    }
+    return normalized;
   } catch {
     return STARTER_BOUTIQUE_ITEMS.map((item) => ({
       ...item,
@@ -522,26 +594,6 @@ function saveInventoryToStorage(inventory) {
     localStorage.setItem(STORAGE_KEYS.inventory, JSON.stringify(inventory));
   } catch {
     // ignore storage quota errors
-  }
-}
-
-function loadTryOnGallery() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEYS.tryOnGallery);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((item) => item && item.id && item.imageDataUrl) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveTryOnGalleryToStorage(gallery) {
-  try {
-    localStorage.setItem(STORAGE_KEYS.tryOnGallery, JSON.stringify(gallery));
-    return true;
-  } catch {
-    return false;
   }
 }
 
@@ -2275,6 +2327,34 @@ const DESIGN_ARTWORK_CATALOG = [
     secondaryKeywords: ["sage", "maxi", "dress", "garden", "brunch", "long-sleeve"]
   },
   {
+    src: "/assets/design-girls-winter-camel.jpg",
+    isStarterSample: false,
+    audienceTags: ["girls", "teens"],
+    primaryKeywords: ["girls", "girl", "plaid", "tartan", "winter skirt", "skirt set", "2-piece", "two-piece", "cable-knit", "camel", "wool-blend", "cozy winter"],
+    secondaryKeywords: ["winter", "sweater", "pleated", "maxi skirt", "warm", "school", "autumn"]
+  },
+  {
+    src: "/assets/design-girls-winter-mauve.jpg",
+    isStarterSample: false,
+    audienceTags: ["girls", "teens"],
+    primaryKeywords: ["girls", "girl", "corduroy", "berry", "dusty mauve", "ribbed knit", "winter skirt", "skirt set", "2-piece", "two-piece", "tiered"],
+    secondaryKeywords: ["winter", "rosewood", "mauve", "cozy", "pullover", "maxi skirt", "warm"]
+  },
+  {
+    src: "/assets/design-sage-velvet-abaya.jpg",
+    isStarterSample: false,
+    audienceTags: ["ladies", "teens"],
+    primaryKeywords: ["velvet-cuff", "velvet abaya", "closed abaya", "sage olive abaya", "sage abaya", "olive abaya", "winter abaya", "crepe abaya"],
+    secondaryKeywords: ["abaya", "sage", "olive", "velvet", "winter", "modest", "crepe", "eid"]
+  },
+  {
+    src: "/assets/design-pearl-bisht-abaya.jpg",
+    isStarterSample: false,
+    audienceTags: ["ladies"],
+    primaryKeywords: ["bisht", "pearl-cuff", "pearl abaya", "beaded abaya", "taupe-espresso", "evening abaya", "occasion abaya", "open bisht"],
+    secondaryKeywords: ["abaya", "pearl", "champagne", "taupe", "espresso", "wedding", "eid", "festive"]
+  },
+  {
     src: "/assets/design-rosewood-satin.jpg",
     isStarterSample: true,
     audienceTags: ["ladies"],
@@ -2391,6 +2471,58 @@ function resolveOutfitDesignImagesForList(outfits, customNote = "", preferBespok
     used.add(src);
     return src;
   });
+}
+
+function resolveInventoryItemImage(item) {
+  const nameLower = String(item?.name || "").toLowerCase().trim();
+  if (nameLower.includes("rosewood") && (nameLower.includes("skirt") || nameLower.includes("satin"))) {
+    return "/assets/design-rosewood-satin.jpg";
+  }
+  if (nameLower.includes("silk ivory") && nameLower.includes("blouse")) {
+    return "/assets/design-monochrome-ivory.jpg";
+  }
+  if (nameLower.includes("sage") && nameLower.includes("trench")) {
+    return "/assets/design-sage-trench.jpg";
+  }
+  if (nameLower.includes("champagne") && (nameLower.includes("hijab") || nameLower.includes("shawl"))) {
+    return "/assets/design-champagne-kaftan.jpg";
+  }
+  if (nameLower.includes("chambray") && nameLower.includes("peter-pan")) {
+    return "/assets/design-girls-garden.jpg";
+  }
+  if (nameLower.includes("girls") && (nameLower.includes("cardigan") || nameLower.includes("pointelle"))) {
+    return "/assets/design-girls-pastel-spring.jpg";
+  }
+  if (nameLower.includes("teens") && nameLower.includes("denim")) {
+    return "/assets/design-teens-denim.jpg";
+  }
+  if (nameLower.includes("espresso") && nameLower.includes("abaya") && !nameLower.includes("bisht") && !nameLower.includes("pearl")) {
+    return "/assets/design-espresso-abaya.jpg";
+  }
+  if (nameLower.includes("girls") && nameLower.includes("plaid")) {
+    return "/assets/design-girls-winter-camel.jpg";
+  }
+  if (nameLower.includes("girls") && nameLower.includes("corduroy")) {
+    return "/assets/design-girls-winter-mauve.jpg";
+  }
+  if (nameLower.includes("sage olive") && nameLower.includes("abaya")) {
+    return "/assets/design-sage-velvet-abaya.jpg";
+  }
+  if (nameLower.includes("bisht") && nameLower.includes("abaya")) {
+    return "/assets/design-pearl-bisht-abaya.jpg";
+  }
+
+  return resolveOutfitDesignImage(
+    {
+      title: item?.name || "",
+      audience: item?.audience || "Ladies",
+      occasion: item?.category || "",
+      trendHighlight: item?.trendTag || "",
+      stylingNotes: item?.coverageSummary || "",
+      matchedPieces: [item?.category || "", item?.color || "", item?.boutiqueName || ""].filter(Boolean)
+    },
+    { preferBespokeNonSample: false }
+  );
 }
 
 /* Reusable Curated Outfit Card Builder */
@@ -2617,9 +2749,8 @@ function renderMastheadAndCharter() {
   if (progressTrack) {
     progressTrack.setAttribute("aria-valuenow", String(matchPercent));
   }
-  const galleryCount = (state.tryOnGallery || []).length;
   document.getElementById("metric-closet-count").textContent = `${savedCount} curated`;
-  document.getElementById("nav-closet-badge").textContent = String(savedCount + galleryCount);
+  document.getElementById("nav-closet-badge").textContent = String(savedCount);
   document.getElementById("qa-closet-sub").textContent = `${savedCount} saved look${savedCount === 1 ? "" : "s"}`;
 
   document.getElementById("hero-audience-pill").textContent = state.profile.audience;
@@ -2728,147 +2859,11 @@ function renderComposerResults() {
   );
 }
 
-function formatTryOnModeLabel(mode) {
-  return mode === "MY_PHOTO" ? "My Photo" : "Studio Preview";
-}
-
-function formatTryOnDateLabel(timestampMs) {
-  const num = Number(timestampMs);
-  if (!num) return "Saved look";
-  try {
-    return new Date(num).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-  } catch {
-    return "Saved look";
-  }
-}
-
-function renderTryOnGallery() {
-  const gallery = state.tryOnGallery || [];
-  const tabCountEl = document.getElementById("closet-gallery-tab-count");
-  if (tabCountEl) {
-    tabCountEl.textContent = String(gallery.length);
-  }
-  const grid = document.getElementById("try-on-gallery-grid");
-  const emptyEl = document.getElementById("try-on-gallery-empty");
-  const filteredEmptyEl = document.getElementById("tryon-gallery-filtered-empty");
-  const filtersPanel = document.getElementById("tryon-gallery-filters");
-  const modeChips = document.getElementById("tryon-filter-mode-chips");
-  const audienceChips = document.getElementById("tryon-filter-audience-chips");
-  if (!grid || !emptyEl) return;
-
-  if (gallery.length === 0) {
-    grid.replaceChildren();
-    emptyEl.classList.remove("hidden");
-    if (filteredEmptyEl) filteredEmptyEl.classList.add("hidden");
-    if (filtersPanel) filtersPanel.classList.add("hidden");
-    return;
-  }
-
-  emptyEl.classList.add("hidden");
-  if (filtersPanel) filtersPanel.classList.remove("hidden");
-
-  if (modeChips) {
-    const modeOptions = [
-      ["All", "All Modes"],
-      ["STUDIO_MODEL", "Studio Preview"],
-      ["MY_PHOTO", "My Photo"]
-    ];
-    modeChips.replaceChildren(
-      ...modeOptions.map(([key, label]) => {
-        const btn = el("button", `filter-chip ${state.tryOnModeFilter === key ? "active" : ""}`, label);
-        btn.type = "button";
-        btn.addEventListener("click", () => {
-          state.tryOnModeFilter = key;
-          renderTryOnGallery();
-        });
-        return btn;
-      })
-    );
-  }
-  if (audienceChips) {
-    const audienceOptions = ["All", "Ladies", "Girls", "Teens"];
-    audienceChips.replaceChildren(
-      ...audienceOptions.map((aud) => {
-        const btn = el("button", `filter-chip ${state.tryOnAudienceFilter === aud ? "active" : ""}`, aud);
-        btn.type = "button";
-        btn.addEventListener("click", () => {
-          state.tryOnAudienceFilter = aud;
-          renderTryOnGallery();
-        });
-        return btn;
-      })
-    );
-  }
-
-  const filtered = gallery.filter((look) => {
-    const modeOk = state.tryOnModeFilter === "All" || (look.mode || "STUDIO_MODEL") === state.tryOnModeFilter;
-    const audOk =
-      state.tryOnAudienceFilter === "All" ||
-      String(look.audience || "Ladies").toLowerCase().includes(state.tryOnAudienceFilter.toLowerCase());
-    return modeOk && audOk;
-  });
-
-  if (filtered.length === 0) {
-    grid.replaceChildren();
-    if (filteredEmptyEl) filteredEmptyEl.classList.remove("hidden");
-    return;
-  }
-  if (filteredEmptyEl) filteredEmptyEl.classList.add("hidden");
-
-  const cards = filtered.map((look) => {
-    const card = el("article", "tryon-card");
-    card.addEventListener("click", () => openTryOnDetailModal(look.id));
-
-    const media = el("div", "tryon-card-media");
-    const img = el("img", "tryon-card-img");
-    img.src = look.imageDataUrl;
-    img.alt = `${look.title || "Saved try-on look"} preview`;
-    img.loading = "lazy";
-
-    const badges = el("div", "tryon-card-badges");
-    badges.append(
-      el("span", "pill pill-sage", formatTryOnModeLabel(look.mode)),
-      el("span", "pill pill-brass", look.audience || "Ladies")
-    );
-    media.append(img, badges);
-
-    const body = el("div", "tryon-card-body");
-    body.append(
-      el("h3", "tryon-card-title serif-title", look.title || "Saved Try-On Look"),
-      el("span", "small muted", formatTryOnDateLabel(look.createdAtMs))
-    );
-    if (look.tweakNote) {
-      body.append(el("p", "small muted", look.tweakNote));
-    }
-
-    card.append(media, body);
-    return card;
-  });
-
-  grid.replaceChildren(...cards);
-}
-
 function renderCloset() {
   const outfits = state.closet;
-  const galleryCount = (state.tryOnGallery || []).length;
   const favCount = outfits.filter((o) => o.favorite).length;
   document.getElementById("closet-stats-pill").textContent =
-    `${outfits.length} Saved \u2022 ${favCount} Pinned \u2022 ${galleryCount} Try-Ons`;
-
-  const isGallery = state.closetSubTab === "gallery";
-  const tabOutfits = document.getElementById("closet-tab-outfits");
-  const tabGallery = document.getElementById("closet-tab-gallery");
-  const panelOutfits = document.getElementById("closet-outfits-panel");
-  const panelGallery = document.getElementById("try-on-gallery-panel");
-  if (tabOutfits && tabGallery && panelOutfits && panelGallery) {
-    tabOutfits.classList.toggle("active", !isGallery);
-    tabOutfits.setAttribute("aria-selected", isGallery ? "false" : "true");
-    tabGallery.classList.toggle("active", isGallery);
-    tabGallery.setAttribute("aria-selected", isGallery ? "true" : "false");
-    panelOutfits.classList.toggle("hidden", isGallery);
-    panelGallery.classList.toggle("hidden", !isGallery);
-  }
-  renderTryOnGallery();
+    `${outfits.length} Saved \u2022 ${favCount} Pinned`;
 
   renderClosetAnalytics(outfits);
 
@@ -4182,6 +4177,22 @@ function renderInventory() {
     );
     card.style.setProperty("--inv-stagger", `${Math.min(cardIdx, 6) * 28}ms`);
 
+    const mediaWrap = el("div", "inventory-card-media");
+    const img = el("img", "inventory-card-img");
+    img.src = resolveInventoryItemImage(item);
+    img.alt = `Garment photo for ${item.name || "boutique item"}`;
+    img.loading = "lazy";
+    mediaWrap.append(img);
+
+    const priceOverlay = el("span", "inventory-price-overlay", formatUsd(Number(item.priceUsd) || 0));
+    mediaWrap.append(priceOverlay);
+    if (!isInStock) {
+      mediaWrap.append(el("span", "inventory-stock-overlay pill pill-rose", "Out of Stock"));
+    }
+    card.append(mediaWrap);
+
+    const body = el("div", "inventory-card-body");
+
     const topRow = el("div", "inventory-card-top");
     const badges = el("div", "inventory-card-badges");
     if (isNewFitAlert) {
@@ -4190,8 +4201,6 @@ function renderInventory() {
     badges.append(el("span", "pill pill-sage", `${item.audience || "Ladies"} \u2022 ${item.category || "Garment"}`));
     if (isExactMatch) {
       badges.append(el("span", "pill pill-brass", "Exact Size Match"));
-    } else if (!isInStock) {
-      badges.append(el("span", "pill pill-rose", "Out of Stock"));
     }
     if (isWishlist) {
       badges.append(
@@ -4211,10 +4220,10 @@ function renderInventory() {
             : "alteration-pill-done";
       badges.append(el("span", `pill ${altClass}`, `Tailor: ${item.alterationStatus}`));
     }
-    topRow.append(badges, el("span", "inventory-price", formatUsd(Number(item.priceUsd) || 0)));
-    card.append(topRow);
+    topRow.append(badges);
+    body.append(topRow);
 
-    card.append(el("h3", "serif-title inventory-card-title", item.name));
+    body.append(el("h3", "serif-title inventory-card-title", item.name));
 
     const metaRow = el("div", "inventory-meta-row");
     const colorChip = el("span", "tag-chip inventory-card-color-chip");
@@ -4229,20 +4238,20 @@ function renderInventory() {
     if (item.trendTag) {
       metaRow.append(el("span", "tag-chip", item.trendTag));
     }
-    card.append(metaRow);
+    body.append(metaRow);
 
     if (item.coverageSummary) {
-      card.append(el("div", "coverage-pill", item.coverageSummary));
+      body.append(el("div", "coverage-pill", item.coverageSummary));
     }
     if (item.desiredSizeNote) {
-      card.append(el("div", "inventory-desired-note", `Desired size: ${item.desiredSizeNote}`));
+      body.append(el("div", "inventory-desired-note", `Desired size: ${item.desiredSizeNote}`));
     }
     const altCost = Math.max(0, Number(item.alterationCostUsd) || 0);
     if (item.alterationNote || altCost > 0) {
       const parts = [];
       if (item.alterationNote) parts.push(`Alteration: ${item.alterationNote}`);
       if (altCost > 0) parts.push(`+${formatUsd(altCost)} tailoring`);
-      card.append(el("div", "inventory-alteration-note", parts.join(" • ")));
+      body.append(el("div", "inventory-alteration-note", parts.join(" • ")));
     }
 
     const footer = el("div", "inventory-card-footer");
@@ -4293,7 +4302,8 @@ function renderInventory() {
 
     actions.append(addToBagBtn, wishBtn, editBtn, toggleBtn, delBtn);
     footer.append(statusText, actions);
-    card.append(footer);
+    body.append(footer);
+    card.append(body);
     return card;
   });
 
@@ -5086,7 +5096,12 @@ const SHOPPING_BAG_I18N = {
     deletedReservationToast: "Removed reservation from history.",
     notesPrefix: (notes) => `Pickup notes: ${notes}`,
     deleteBtn: "Delete",
-    fitFilterActive: (label) => `Fit Filter: ${label}`
+    fitFilterActive: (label) => `Fit Filter: ${label}`,
+    googleCalendarBtn: "Google Calendar",
+    appleCalendarBtn: "Apple Calendar (.ics)",
+    exportAllCalendarBtn: (n) => `Export all fittings (${n})`,
+    calendarNeedSlotToast: "Pick a pickup date and time first to add this fitting to your calendar.",
+    calendarExportedToast: "Downloaded calendar invite (.ics) with 24h & 2h reminders."
   },
   ar: {
     bag: "الحقيبة",
@@ -5133,7 +5148,12 @@ const SHOPPING_BAG_I18N = {
     deletedReservationToast: "تم حذف الحجز من السجل.",
     notesPrefix: (notes) => `ملاحظات الاستلام: ${notes}`,
     deleteBtn: "حذف",
-    fitFilterActive: (label) => `تصفية الملاءمة: ${label}`
+    fitFilterActive: (label) => `تصفية الملاءمة: ${label}`,
+    googleCalendarBtn: "تقويم Google",
+    appleCalendarBtn: "تقويم Apple (.ics)",
+    exportAllCalendarBtn: (n) => `تصدير جميع المواعيد (${n})`,
+    calendarNeedSlotToast: "اختر تاريخ ووقت الاستلام أولاً لإضافة الموعد للتقويم.",
+    calendarExportedToast: "تم تنزيل دعوة التقويم (.ics) مع تذكير قبل ٢٤ ساعة وساعتين."
   },
   fr: {
     bag: "Panier",
@@ -5180,7 +5200,12 @@ const SHOPPING_BAG_I18N = {
     deletedReservationToast: "Réservation supprimée de l’historique.",
     notesPrefix: (notes) => `Notes de retrait : ${notes}`,
     deleteBtn: "Supprimer",
-    fitFilterActive: (label) => `Filtre coupe : ${label}`
+    fitFilterActive: (label) => `Filtre coupe : ${label}`,
+    googleCalendarBtn: "Google Agenda",
+    appleCalendarBtn: "Apple Calendar (.ics)",
+    exportAllCalendarBtn: (n) => `Tout exporter (${n})`,
+    calendarNeedSlotToast: "Choisissez d’abord une date et une heure de retrait pour ajouter ce rendez-vous.",
+    calendarExportedToast: "Invitation calendrier (.ics) téléchargée avec rappels 24h et 2h."
   },
   tr: {
     bag: "Sepet",
@@ -5227,7 +5252,12 @@ const SHOPPING_BAG_I18N = {
     deletedReservationToast: "Rezervasyon geçmişten silindi.",
     notesPrefix: (notes) => `Teslim notu: ${notes}`,
     deleteBtn: "Sil",
-    fitFilterActive: (label) => `Uyum Filtresi: ${label}`
+    fitFilterActive: (label) => `Uyum Filtresi: ${label}`,
+    googleCalendarBtn: "Google Takvim",
+    appleCalendarBtn: "Apple Takvim (.ics)",
+    exportAllCalendarBtn: (n) => `Tümünü aktar (${n})`,
+    calendarNeedSlotToast: "Takvime eklemek için önce teslim tarih ve saatini seçin.",
+    calendarExportedToast: "24 sa ve 2 sa hatırlatmalı takvim daveti (.ics) indirildi."
   },
   ur: {
     bag: "بیگ",
@@ -5274,7 +5304,12 @@ const SHOPPING_BAG_I18N = {
     deletedReservationToast: "ریزرویشن ہسٹری سے ہٹا دی گئی۔",
     notesPrefix: (notes) => `وصولی نوٹس: ${notes}`,
     deleteBtn: "حذف کریں",
-    fitFilterActive: (label) => `فٹ فلٹر: ${label}`
+    fitFilterActive: (label) => `فٹ فلٹر: ${label}`,
+    googleCalendarBtn: "Google کیلنڈر",
+    appleCalendarBtn: "Apple کیلنڈر (.ics)",
+    exportAllCalendarBtn: (n) => `تمام اپائنٹمنٹس برآمد کریں (${n})`,
+    calendarNeedSlotToast: "کیلنڈر میں شامل کرنے سے پہلے وصولی کی تاریخ اور وقت منتخب کریں۔",
+    calendarExportedToast: "24 اور 2 گھنٹے پہلے یاد دہانی کے ساتھ کیلنڈر دعوت (.ics) ڈاؤن لوڈ ہو گئی۔"
   }
 };
 
@@ -5616,6 +5651,183 @@ function buildReservationShareText(res) {
   return lines.join("\n");
 }
 
+const FITTING_DURATION_MS = 45 * 60 * 1000;
+
+function sanitizeCalendarShortId(id) {
+  const cleaned = String(id || "").replace(/[^a-zA-Z0-9]/g, "").slice(-6).toUpperCase();
+  return cleaned || "FITTING";
+}
+
+function formatUtcIcsTimestamp(epochMs) {
+  const d = new Date(epochMs);
+  const pad = (n) => String(n).padStart(2, "0");
+  return (
+    d.getUTCFullYear() +
+    pad(d.getUTCMonth() + 1) +
+    pad(d.getUTCDate()) +
+    "T" +
+    pad(d.getUTCHours()) +
+    pad(d.getUTCMinutes()) +
+    pad(d.getUTCSeconds()) +
+    "Z"
+  );
+}
+
+function escapeIcsText(raw) {
+  return String(raw || "")
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
+    .replace(/\\/g, "\\\\")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,")
+    .replace(/\n/g, "\\n");
+}
+
+function foldIcsLine(line) {
+  const encoder = typeof TextEncoder !== "undefined" ? new TextEncoder() : null;
+  if (!encoder) return line;
+  if (encoder.encode(line).length <= 75) return line;
+  let out = "";
+  let bytes = 0;
+  let first = true;
+  for (const ch of line) {
+    const chBytes = encoder.encode(ch).length;
+    const limit = first ? 75 : 74;
+    if (bytes + chBytes > limit && bytes > 0) {
+      out += "\r\n ";
+      bytes = 0;
+      first = false;
+    }
+    out += ch;
+    bytes += chBytes;
+  }
+  return out;
+}
+
+function buildCalendarEventMeta(res) {
+  const shortId = sanitizeCalendarShortId(res.id);
+  const title = `Modest Tailor Fitting — #${shortId}`;
+  const location = (Array.isArray(res.boutiques) ? res.boutiques : [])
+    .map((b) => String(b || "").trim())
+    .filter(Boolean)
+    .join(", ") || "Local Modest Tailor Boutique";
+  const qty = (res.items || []).reduce((sum, i) => sum + (Number(i.quantity) || 1), 0);
+  const descLines = [
+    `Boutique garment fitting & pickup (${qty} piece(s)).`,
+    `Status: ${res.status || "Pending"}`
+  ];
+  if (Array.isArray(res.items) && res.items.length) {
+    descLines.push("", "Reserved Items:");
+    res.items.forEach((i) => {
+      const q = Number(i.quantity) || 1;
+      const lineTotal = (Number(i.unitPriceUsd) || 0) * q;
+      const altTotal = Math.max(0, Number(i.alterationCostUsd) || 0) * q;
+      const altSuffix = altTotal > 0 ? ` (+${formatUsd(altTotal)} est. tailoring)` : "";
+      descLines.push(`- ${q}x ${i.name} — ${formatUsd(lineTotal)}${altSuffix}`);
+    });
+  }
+  descLines.push("", `Estimated Total: ${formatUsd(res.netTotalUsd || 0)}`);
+  if (res.appliedPromoCode && (res.discountUsd || 0) > 0) {
+    descLines.push(`Promo Applied: ${res.appliedPromoCode} (-${formatUsd(res.discountUsd)})`);
+  }
+  if (res.pickupNotes) {
+    descLines.push(`Pickup Notes: ${res.pickupNotes}`);
+  }
+  descLines.push("", "No online payment charged — pay in person at the boutique.");
+  return { shortId, title, location, description: descLines.join("\n") };
+}
+
+function sanitizePickupSlotMs(raw) {
+  const num = Number(raw);
+  return Number.isFinite(num) && num >= 1000000000000 && num <= 4102444800000 ? num : null;
+}
+
+function buildGoogleCalendarUrl(res) {
+  const startMs = sanitizePickupSlotMs(res.pickupSlotMs);
+  if (!startMs) return null;
+  const endMs = startMs + FITTING_DURATION_MS;
+  const meta = buildCalendarEventMeta(res);
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: meta.title,
+    dates: `${formatUtcIcsTimestamp(startMs)}/${formatUtcIcsTimestamp(endMs)}`,
+    details: meta.description,
+    location: meta.location
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+function buildIcsCalendarContent(reservations, nowMs = Date.now()) {
+  const scheduled = (reservations || [])
+    .map((res) => ({ res, startMs: sanitizePickupSlotMs(res.pickupSlotMs) }))
+    .filter((entry) => entry.startMs !== null);
+  if (!scheduled.length) return null;
+
+  const dtStamp = formatUtcIcsTimestamp(nowMs);
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Modest Tailor//Boutique Fitting Export//EN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    `X-WR-CALNAME:${escapeIcsText("Modest Tailor Fittings")}`
+  ];
+
+  scheduled.forEach(({ res, startMs }) => {
+    const endMs = startMs + FITTING_DURATION_MS;
+    const meta = buildCalendarEventMeta(res);
+    const uidPart = String(res.id || meta.shortId).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80) || meta.shortId;
+    const status = String(res.status || "").toLowerCase() === "cancelled" ? "CANCELLED" : "CONFIRMED";
+    lines.push(
+      "BEGIN:VEVENT",
+      `UID:modest-tailor-${uidPart}@modesttailor.app`,
+      `DTSTAMP:${dtStamp}`,
+      `DTSTART:${formatUtcIcsTimestamp(startMs)}`,
+      `DTEND:${formatUtcIcsTimestamp(endMs)}`,
+      `SUMMARY:${escapeIcsText(meta.title)}`,
+      `LOCATION:${escapeIcsText(meta.location)}`,
+      `DESCRIPTION:${escapeIcsText(meta.description)}`,
+      `STATUS:${status}`,
+      "BEGIN:VALARM",
+      "ACTION:DISPLAY",
+      `DESCRIPTION:${escapeIcsText("Reminder: Boutique fitting tomorrow")}`,
+      "TRIGGER:-P1D",
+      "END:VALARM",
+      "BEGIN:VALARM",
+      "ACTION:DISPLAY",
+      `DESCRIPTION:${escapeIcsText("Reminder: Boutique fitting in 2 hours")}`,
+      "TRIGGER:-PT2H",
+      "END:VALARM",
+      "END:VEVENT"
+    );
+  });
+
+  lines.push("END:VCALENDAR");
+  return lines.map(foldIcsLine).join("\r\n") + "\r\n";
+}
+
+function downloadIcsFile(reservations) {
+  const ics = buildIcsCalendarContent(reservations);
+  if (!ics) {
+    showToast(getBagI18n().calendarNeedSlotToast);
+    return false;
+  }
+  const fileName = reservations.length === 1
+    ? `modest-tailor-fitting-${sanitizeCalendarShortId(reservations[0].id).toLowerCase()}.ics`
+    : `modest-tailor-fittings-${Date.now()}.ics`;
+  const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast(getBagI18n().calendarExportedToast);
+  return true;
+}
+
 function renderReservationsPanel() {
   const bt = getBagI18n();
   const list = state.reservations || [];
@@ -5634,7 +5846,18 @@ function renderReservationsPanel() {
     return;
   }
   emptyEl.classList.add("hidden");
+  const scheduledList = list.filter((r) => sanitizePickupSlotMs(r.pickupSlotMs) !== null);
+  const headerChildren = [];
+  if (scheduledList.length > 0) {
+    const toolbar = el("div", "reservation-export-toolbar");
+    const exportAllBtn = el("button", "btn btn-sm btn-outline reservation-export-all-btn", bt.exportAllCalendarBtn(scheduledList.length));
+    exportAllBtn.type = "button";
+    exportAllBtn.addEventListener("click", () => downloadIcsFile(scheduledList));
+    toolbar.append(exportAllBtn);
+    headerChildren.push(toolbar);
+  }
   listEl.replaceChildren(
+    ...headerChildren,
     ...list.map((res) => {
       const card = el("div", "reservation-card");
       const head = el("div", "reservation-card-head");
@@ -5720,6 +5943,36 @@ function renderReservationsPanel() {
       slotInputs.append(dateInput, timeInput);
       slotBox.append(slotHead, slotInputs);
       card.append(slotBox);
+
+      const calRow = el("div", "reservation-calendar-row");
+      const googleUrl = buildGoogleCalendarUrl(res);
+      if (googleUrl) {
+        const googleLink = el("a", "btn btn-sm btn-outline reservation-cal-btn", bt.googleCalendarBtn);
+        googleLink.href = googleUrl;
+        googleLink.target = "_blank";
+        googleLink.rel = "noopener noreferrer";
+        calRow.append(googleLink);
+      } else {
+        const googlePromptBtn = el("button", "btn btn-sm btn-outline reservation-cal-btn", bt.googleCalendarBtn);
+        googlePromptBtn.type = "button";
+        googlePromptBtn.addEventListener("click", () => {
+          dateInput.focus();
+          showToast(bt.calendarNeedSlotToast);
+        });
+        calRow.append(googlePromptBtn);
+      }
+      const appleBtn = el("button", "btn btn-sm btn-outline reservation-cal-btn", bt.appleCalendarBtn);
+      appleBtn.type = "button";
+      appleBtn.addEventListener("click", () => {
+        if (!googleUrl) {
+          dateInput.focus();
+          showToast(bt.calendarNeedSlotToast);
+          return;
+        }
+        downloadIcsFile([res]);
+      });
+      calRow.append(appleBtn);
+      card.append(calRow);
 
       if (res.pickupNotes) {
         card.append(el("div", "reservation-notes-box", bt.notesPrefix(res.pickupNotes)));
@@ -6369,84 +6622,6 @@ function openEditInventoryModal(itemId) {
 function closeEditInventoryModal() {
   state.editingInventoryId = null;
   document.getElementById("edit-inventory-modal").classList.add("hidden");
-}
-
-function openAddTryOnModal() {
-  document.getElementById("tryon-title-input").value = "";
-  document.getElementById("tryon-audience-select").value = "Ladies";
-  document.getElementById("tryon-mode-select").value = "STUDIO_MODEL";
-  document.getElementById("tryon-photo-input").value = "";
-  document.getElementById("tryon-note-input").value = "";
-  const errEl = document.getElementById("tryon-form-error");
-  if (errEl) {
-    errEl.textContent = "";
-    errEl.classList.add("hidden");
-  }
-  document.getElementById("add-tryon-modal").classList.remove("hidden");
-}
-
-function closeAddTryOnModal() {
-  document.getElementById("add-tryon-modal").classList.add("hidden");
-}
-
-function openTryOnDetailModal(lookId) {
-  const look = (state.tryOnGallery || []).find((l) => l.id === lookId);
-  if (!look) return;
-  state.activeTryOnLookId = lookId;
-  document.getElementById("tryon-detail-mode-pill").textContent = formatTryOnModeLabel(look.mode);
-  document.getElementById("tryon-detail-title").textContent = look.title || "Saved Try-On Look";
-  document.getElementById("tryon-detail-meta").textContent =
-    `${look.audience || "Ladies"} \u2022 ${formatTryOnDateLabel(look.createdAtMs)}`;
-  const img = document.getElementById("tryon-detail-img");
-  img.src = look.imageDataUrl;
-  img.alt = `${look.title || "Saved try-on look"} preview`;
-  const noteEl = document.getElementById("tryon-detail-note");
-  noteEl.textContent = look.tweakNote || "";
-  noteEl.classList.toggle("hidden", !look.tweakNote);
-  const dlLink = document.getElementById("tryon-detail-download-link");
-  dlLink.href = look.imageDataUrl;
-  const safeSlug = String(look.title || "look").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "look";
-  dlLink.setAttribute("download", `modest-tailor-${safeSlug}.jpg`);
-  document.getElementById("tryon-detail-modal").classList.remove("hidden");
-}
-
-function closeTryOnDetailModal() {
-  state.activeTryOnLookId = null;
-  document.getElementById("tryon-detail-modal").classList.add("hidden");
-}
-
-function resizeImageFileToDataUrl(file, maxEdge = 560, maxChars = 190000) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Could not read image file."));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error("Selected file is not a valid image."));
-      img.onload = () => {
-        const scale = Math.min(1, maxEdge / Math.max(img.width || 1, img.height || 1));
-        const width = Math.max(1, Math.round((img.width || 1) * scale));
-        const height = Math.max(1, Math.round((img.height || 1) * scale));
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          reject(new Error("Canvas image resizing is unavailable in this browser."));
-          return;
-        }
-        ctx.drawImage(img, 0, 0, width, height);
-        let quality = 0.8;
-        let dataUrl = canvas.toDataURL("image/jpeg", quality);
-        while (dataUrl.length > maxChars && quality > 0.35) {
-          quality -= 0.12;
-          dataUrl = canvas.toDataURL("image/jpeg", quality);
-        }
-        resolve(dataUrl);
-      };
-      img.src = String(reader.result || "");
-    };
-    reader.readAsDataURL(file);
-  });
 }
 
 /* Shared Deep-Link Banner */
@@ -7728,85 +7903,7 @@ document.addEventListener("DOMContentLoaded", () => {
     showToast(`Updated "${name || "boutique piece"}" (${formatUsd(priceUsd)}).`);
   });
 
-  // Closet controls & Try-On Gallery
-  document.getElementById("closet-tab-outfits").addEventListener("click", () => {
-    state.closetSubTab = "outfits";
-    renderCloset();
-  });
-  document.getElementById("closet-tab-gallery").addEventListener("click", () => {
-    state.closetSubTab = "gallery";
-    renderCloset();
-  });
-  document.getElementById("open-add-tryon-btn").addEventListener("click", openAddTryOnModal);
-  document.getElementById("tryon-empty-add-btn").addEventListener("click", openAddTryOnModal);
-  document.getElementById("close-add-tryon-btn").addEventListener("click", closeAddTryOnModal);
-  document.getElementById("cancel-add-tryon-btn").addEventListener("click", closeAddTryOnModal);
-  document.getElementById("add-tryon-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const errEl = document.getElementById("tryon-form-error");
-    const submitBtn = document.getElementById("save-tryon-submit-btn");
-    const title = document.getElementById("tryon-title-input").value.trim();
-    const audience = document.getElementById("tryon-audience-select").value || "Ladies";
-    const mode = document.getElementById("tryon-mode-select").value || "STUDIO_MODEL";
-    const tweakNote = document.getElementById("tryon-note-input").value.trim();
-    const fileInput = document.getElementById("tryon-photo-input");
-    const file = fileInput?.files?.[0] || null;
-
-    if (!title) return;
-    if (!file) {
-      errEl.textContent = "Please choose a fitting photo or studio reference image to save.";
-      errEl.classList.remove("hidden");
-      return;
-    }
-
-    errEl.classList.add("hidden");
-    submitBtn.disabled = true;
-    try {
-      const imageDataUrl = await resizeImageFileToDataUrl(file);
-      const entry = {
-        id: `tryon-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        title,
-        audience,
-        mode,
-        tweakNote,
-        imageDataUrl,
-        createdAtMs: Date.now()
-      };
-      const nextGallery = [entry, ...(state.tryOnGallery || [])];
-      if (!saveTryOnGalleryToStorage(nextGallery)) {
-        errEl.textContent = "Browser storage is full. Delete an older look before saving a new one.";
-        errEl.classList.remove("hidden");
-        return;
-      }
-      state.tryOnGallery = nextGallery;
-      state.closetSubTab = "gallery";
-      closeAddTryOnModal();
-      renderAll();
-      showToast(`Saved "${title}" to Try-On Gallery.`);
-    } catch (err) {
-      errEl.textContent = err?.message || "Could not process selected image.";
-      errEl.classList.remove("hidden");
-    } finally {
-      submitBtn.disabled = false;
-    }
-  });
-  document.getElementById("close-tryon-detail-btn").addEventListener("click", closeTryOnDetailModal);
-  document.getElementById("tryon-detail-delete-btn").addEventListener("click", () => {
-    const id = state.activeTryOnLookId;
-    if (!id) return;
-    state.tryOnGallery = (state.tryOnGallery || []).filter((l) => l.id !== id);
-    saveTryOnGalleryToStorage(state.tryOnGallery);
-    closeTryOnDetailModal();
-    renderAll();
-    showToast("Deleted look from Try-On Gallery.");
-  });
-
-  document.getElementById("tryon-clear-filters-btn").addEventListener("click", () => {
-    state.tryOnModeFilter = "All";
-    state.tryOnAudienceFilter = "All";
-    renderTryOnGallery();
-  });
-
+  // Closet controls
   document.getElementById("closet-back-studio-btn").addEventListener("click", () => switchView("studio"));
   document.getElementById("closet-empty-cta").addEventListener("click", () => switchView("studio"));
   document.getElementById("closet-search-input").addEventListener("input", (e) => {

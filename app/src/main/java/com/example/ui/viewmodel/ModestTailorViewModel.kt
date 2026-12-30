@@ -6,8 +6,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ai.DailyOutfitCache
 import com.example.data.ai.TailorAiService
-import com.example.data.ai.TryOnMode
-import com.example.data.ai.TryOnTarget
 import com.example.data.model.AiCuratedOutfit
 import com.example.data.model.AiDailyEditRecommendation
 import com.example.data.model.AiGarmentScanResult
@@ -16,12 +14,10 @@ import com.example.data.model.FeedbackVote
 import com.example.data.model.InventoryItem
 import com.example.data.model.OutfitFeedback
 import com.example.data.model.SavedOutfit
-import com.example.data.model.SavedTryOnLook
 import com.example.data.model.StyleProfile
 import com.example.data.model.outfitFeedbackDocId
 import com.example.data.model.preferenceFingerprint
 import com.example.data.repository.ModestStyleRepository
-import com.example.util.TryOnImageCodec
 import com.example.util.AtelierPlannerState
 import com.example.util.BoutiquePromo
 import com.example.util.BoutiquePromoDefaults
@@ -249,21 +245,6 @@ class ModestTailorViewModel(
             initialValue = DataUiState.Loading
         )
 
-    val tryOnLooksState: StateFlow<DataUiState<List<SavedTryOnLook>>> = repository
-        .observeTryOnLooks(currentUserId)
-        .map<List<SavedTryOnLook>, DataUiState<List<SavedTryOnLook>>> { looks ->
-            DataUiState.Success(looks)
-        }
-        .catch { error ->
-            Log.w(TAG, "Error observing saved try-on looks", error)
-            emit(DataUiState.Error(error.localizedMessage ?: "Failed to load try-on gallery"))
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            initialValue = DataUiState.Loading
-        )
-
     private val _dailyEditState = MutableStateFlow<DailyEditUiState>(DailyEditUiState.Idle)
     val dailyEditState: StateFlow<DailyEditUiState> = _dailyEditState.asStateFlow()
 
@@ -335,14 +316,6 @@ class ModestTailorViewModel(
         )
 
     val savedOutfitsCount: StateFlow<Int> = savedOutfitsState
-        .map { state -> (state as? DataUiState.Success)?.data?.size ?: 0 }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            initialValue = 0
-        )
-
-    val tryOnLooksCount: StateFlow<Int> = tryOnLooksState
         .map { state -> (state as? DataUiState.Success)?.data?.size ?: 0 }
         .stateIn(
             scope = viewModelScope,
@@ -882,59 +855,6 @@ class ModestTailorViewModel(
                 }
                 .onFailure { err ->
                     _statusMessage.value = err.localizedMessage ?: "Failed to remove garment."
-                }
-        }
-    }
-
-    fun saveTryOnLook(
-        target: TryOnTarget,
-        mode: TryOnMode,
-        bitmap: Bitmap,
-        tweakNote: String,
-        onComplete: (Boolean) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            try {
-                val base64 = withContext(Dispatchers.Default) {
-                    TryOnImageCodec.encodeBitmapToBase64(bitmap)
-                }
-                val look = SavedTryOnLook(
-                    userId = currentUserId,
-                    title = target.title,
-                    audience = target.audience,
-                    targetSubtitle = target.subtitle,
-                    mode = mode.name,
-                    coverageSummary = target.coverageSummary,
-                    tweakNote = tweakNote,
-                    pieces = target.pieces,
-                    imageBase64 = base64
-                )
-                repository.saveTryOnLook(look)
-                    .onSuccess {
-                        _statusMessage.value = "Saved \"${target.title}\" to your Try-On Gallery."
-                        onComplete(true)
-                    }
-                    .onFailure { err ->
-                        _statusMessage.value = err.localizedMessage ?: "Failed to save try-on look."
-                        onComplete(false)
-                    }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _statusMessage.value = e.localizedMessage ?: "Unable to compress try-on image."
-                onComplete(false)
-            }
-        }
-    }
-
-    fun deleteTryOnLook(lookId: String) {
-        viewModelScope.launch {
-            repository.deleteTryOnLook(lookId)
-                .onSuccess {
-                    _statusMessage.value = "Removed look from Try-On Gallery."
-                }
-                .onFailure { err ->
-                    _statusMessage.value = err.localizedMessage ?: "Failed to delete try-on look."
                 }
         }
     }

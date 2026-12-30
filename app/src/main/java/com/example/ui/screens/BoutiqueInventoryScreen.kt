@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -93,9 +94,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.LayoutDirection
+import coil.compose.AsyncImage
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -123,6 +126,7 @@ import com.example.util.ClosetAnalyticsHelper
 import com.example.util.ExactSizeStockAlertState
 import com.example.util.FitChartFilter
 import com.example.util.LocalAppCurrency
+import com.example.util.OutfitDesignArtworkHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -146,8 +150,7 @@ fun BoutiqueInventoryScreen(
     onDeleteItem: (itemId: String) -> Unit,
     onSeedStarterInventory: () -> Unit,
     onAnalyzeGarmentBitmap: (android.graphics.Bitmap) -> Unit,
-    onClearGarmentScan: () -> Unit,
-    onTryOnItem: (InventoryItem) -> Unit = {}
+    onClearGarmentScan: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -690,8 +693,7 @@ fun BoutiqueInventoryScreen(
                                     onToggleWishlist = { onToggleWishlist(item.id, !item.wishlist) },
                                     onAddToBag = { onAddToBag(item) },
                                     onEdit = { editingItem = item },
-                                    onDelete = { onDeleteItem(item.id) },
-                                    onTryOn = { onTryOnItem(item) }
+                                    onDelete = { onDeleteItem(item.id) }
                                 )
                             }
                         }
@@ -1061,8 +1063,7 @@ private fun InventoryGarmentCard(
     onToggleWishlist: () -> Unit = {},
     onAddToBag: () -> Unit = {},
     onEdit: () -> Unit = {},
-    onDelete: () -> Unit,
-    onTryOn: () -> Unit = {}
+    onDelete: () -> Unit
 ) {
     Card(
         colors = CardDefaults.cardColors(
@@ -1079,19 +1080,112 @@ private fun InventoryGarmentCard(
             .fillMaxWidth()
             .testTag("inventory_item_card_${item.id}")
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+        val garmentImageRes = remember(item.name, item.audience, item.category, item.color, item.boutiqueName, item.trendTag, item.coverageSummary) {
+            OutfitDesignArtworkHelper.resolveInventoryItemImage(item)
+        }
+        val previewPainter = if (LocalInspectionMode.current) {
+            painterResource(garmentImageRes)
+        } else {
+            null
+        }
+        val currentCurrency = LocalAppCurrency.current.currentCurrency
+        val priceLabel = if (item.priceUsd <= 0.0) {
+            stringResource(R.string.inventory_closet_piece)
+        } else {
+            AtelierPlanningHelper.formatUsd(item.priceUsd, currentCurrency)
+        }
+
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(4f / 3f)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                AsyncImage(
+                    model = garmentImageRes,
+                    contentDescription = stringResource(R.string.cd_inventory_garment_image, item.name),
+                    placeholder = previewPainter,
+                    error = previewPainter,
+                    contentScale = ContentScale.Crop,
+                    alignment = Alignment.TopCenter,
+                    alpha = if (item.inStock) 1f else 0.62f,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("inventory_item_image_${item.id}")
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(64.dp)
+                        .align(Alignment.BottomCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.45f)
+                                )
+                            )
+                        )
+                )
+                Surface(
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    shape = CircleShape,
+                    shadowElevation = 2.dp,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(10.dp)
+                ) {
+                    Text(
+                        text = priceLabel,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                    )
+                }
+                Surface(
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
+                    shape = CircleShape,
+                    shadowElevation = 2.dp,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(8.dp)
+                ) {
+                    IconButton(
+                        onClick = onToggleWishlist,
+                        modifier = Modifier.testTag("wishlist_inventory_${item.id}")
+                    ) {
+                        Icon(
+                            imageVector = if (item.wishlist) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            contentDescription = stringResource(R.string.cd_toggle_wishlist),
+                            tint = if (item.wishlist) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+                if (!item.inStock) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.95f),
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(10.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.inventory_out_of_stock),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FlowRow(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -1184,17 +1278,6 @@ private fun InventoryGarmentCard(
                         }
                     }
                 }
-                val currentCurrency = LocalAppCurrency.current.currentCurrency
-                Text(
-                    text = if (item.priceUsd <= 0.0) {
-                        stringResource(R.string.inventory_closet_piece)
-                    } else {
-                        AtelierPlanningHelper.formatUsd(item.priceUsd, currentCurrency)
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
 
             Text(
                 text = item.name,
@@ -1349,43 +1432,6 @@ private fun InventoryGarmentCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                OutlinedButton(
-                    onClick = onTryOn,
-                    shape = MaterialTheme.shapes.medium,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    modifier = Modifier
-                        .weight(0.85f)
-                        .height(48.dp)
-                        .testTag("inventory_try_on_${item.id}")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = stringResource(R.string.cd_try_on_action),
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = stringResource(R.string.try_on_cta),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = onToggleWishlist,
-                    modifier = Modifier.testTag("wishlist_inventory_${item.id}")
-                ) {
-                    Icon(
-                        imageVector = if (item.wishlist) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        contentDescription = stringResource(R.string.cd_toggle_wishlist),
-                        tint = if (item.wishlist) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
                 IconButton(
                     onClick = onEdit,
                     modifier = Modifier.testTag("edit_inventory_${item.id}")
@@ -1407,6 +1453,7 @@ private fun InventoryGarmentCard(
                     )
                 }
             }
+        }
         }
     }
 }

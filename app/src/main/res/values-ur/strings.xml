@@ -180,6 +180,7 @@
     <string name="cd_girls_card">لڑکیوں کی کلیکشن جھلک</string>
     <string name="cd_favorite_toggle">پسندیدہ تبدیل کریں</string>
     <string name="cd_delete_item">حذف کریں</string>
+    <string name="cd_inventory_garment_image">%1$s کی تصویر</string>
     <string name="cd_sign_out">سائن آؤٹ کریں</string>
     <string name="cd_outfit_design_preview">تیار کردہ جوڑے کی جھلک</string>
     <string name="cd_scroll_up">اوپر اسکرول</string>
@@ -217,45 +218,6 @@
     <string name="detail_add_to_capsule">کیپسول میں شامل</string>
     <string name="detail_in_capsule">کیپسول میں</string>
     <string name="cd_view_outfit_details">قیمتیں اور کپڑے کی تفصیل دیکھیں</string>
-
-    <!-- Virtual Try-On Studio -->
-    <string name="try_on_cta">آزمائیں</string>
-    <string name="try_on_sheet_title">ورچوئل ٹرائی آن اسٹوڈیو</string>
-    <string name="try_on_mode_my_photo">میری تصویر</string>
-    <string name="try_on_mode_studio">اسٹوڈیو جھلک</string>
-    <string name="try_on_pick_photo">تصویر منتخب کریں</string>
-    <string name="try_on_replace_photo">تصویر بدلیں</string>
-    <string name="try_on_clear_photo">ہٹائیں</string>
-    <string name="try_on_pick_garment">اختیاری کپڑے کی تصویر</string>
-    <string name="try_on_photo_privacy_note">آپ کی تصویر صرف اسی فٹنگ کے لیے استعمال ہوتی ہے اور محفوظ کرنے پر ہی گیلری میں رہتی ہے۔</string>
-    <string name="try_on_studio_hint">بغیر ذاتی تصویر کے ایڈیٹوریل ماڈل پر جوڑا دیکھیں۔</string>
-    <string name="try_on_tweak_label">اسٹائل تبدیلی (اختیاری)</string>
-    <string name="try_on_tweak_hint">مثال: آئیوری شفون حجاب کے ساتھ</string>
-    <string name="try_on_generate_cta">ورچوئل ٹرائی آن بنائیں</string>
-    <string name="try_on_regenerate_cta">دوبارہ بنائیں</string>
-    <string name="try_on_loading_title">آپ کی ورچوئل فٹنگ تیار ہو رہی ہے…</string>
-    <string name="try_on_loading_subtitle">اس میں عموماً 30 سے 60 سیکنڈ لگتے ہیں۔</string>
-    <string name="try_on_before_tab">اصل تصویر</string>
-    <string name="try_on_after_tab">نتیجہ</string>
-    <string name="try_on_share_cta">شیئر کریں</string>
-    <string name="try_on_save_gallery_cta">گیلری میں محفوظ کریں</string>
-    <string name="try_on_saved_gallery_cta">محفوظ</string>
-    <string name="try_on_share_chooser_title">ٹرائی آن شیئر کریں</string>
-    <string name="try_on_result_badge">AI فٹنگ جھلک</string>
-    <string name="try_on_error_title">فٹنگ نہیں بن سکی</string>
-    <string name="closet_tab_outfits">محفوظ جوڑے</string>
-    <string name="closet_tab_gallery">ٹرائی آن گیلری</string>
-    <string name="try_on_gallery_empty_title">گیلری خالی ہے</string>
-    <string name="try_on_gallery_empty_body">ورچوئل ٹرائی آن کھولیں اور نتائج گیلری میں محفوظ کریں۔</string>
-    <string name="try_on_gallery_guest_note">ڈیوائس پر محفوظ — کلاؤڈ ہم آہنگی کے لیے سائن ان کریں۔</string>
-    <string name="try_on_gallery_synced_note">آپ کی نجی کلاؤڈ گیلری سے ہم آہنگ</string>
-    <string name="try_on_gallery_try_again">دوبارہ آزمائیں</string>
-    <string name="try_on_gallery_filter_all">سب</string>
-    <string name="try_on_gallery_filter_empty_title">کوئی مماثل جھلک نہیں</string>
-    <string name="try_on_gallery_filter_empty_body">تمام نتائج دیکھنے کے لیے فلٹر صاف کریں۔</string>
-    <string name="cd_try_on_action">ورچوئل ٹرائی آن اسٹوڈیو کھولیں</string>
-    <string name="cd_try_on_user_photo">منتخب تصویر</string>
-    <string name="cd_try_on_result_image">ورچوئل ٹرائی آن نتیجہ</string>
 
     <!-- Tailoring Measurements & Alterations -->
     <string name="measurements_title">درزی کی پیمائشیں</string>
@@ -451,4 +413,17 @@
     <string name="reservation_picker_back_date">تاریخ</string>
     <string name="reservation_picker_confirm">تصدیق کریں</string>
     <string name="reservation_picker_cancel">منسوخ کریں</string>
+    <string name="calendar_export_button_cta">کیلنڈر</string>
+    <string name="calendar_export_all_cta">سب برآمد کریں (%1$d)</string>
+    <string name="calendar_export_dialog_title">فٹنگ کیلنڈر میں شامل کریں</string>
+    <string name="calendar_export_duration_line">%1$s • 45 منٹ فٹنگ</string>
+    <string name="calendar_export_google_title">Google کیلنڈر</string>
+    <string name="calendar_export_google_subtitle">Google کیلنڈر میں پہلے سے پُر کردہ ایونٹ کھولیں</string>
+    <string name="calendar_export_apple_title">Apple کیلنڈر (.ics)</string>
+    <string name="calendar_export_apple_subtitle">Apple کیلنڈر، iCloud یا Outlook کے لیے 24 اور 2 گھنٹے پہلے یاد دہانی کے ساتھ دعوت</string>
+    <string name="calendar_export_device_title">ڈیوائس کیلنڈر</string>
+    <string name="calendar_export_device_subtitle">براہ راست اپنی ڈیفالٹ کیلنڈر ایپ میں محفوظ کریں</string>
+    <string name="calendar_export_chooser_title">کیلنڈر دعوت برآمد کریں (.ics)</string>
+    <string name="calendar_export_ics_ready_toast">کیلنڈر دعوت (.ics) محفوظ یا شیئر کرنے کے لیے تیار ہے۔</string>
+    <string name="calendar_export_unavailable_toast">اس ڈیوائس پر کوئی کیلنڈر ایپ یا براؤزر دستیاب نہیں۔</string>
 </resources>

@@ -1,10 +1,13 @@
 package com.example.ui.components
 
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,8 +21,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Storefront
@@ -41,6 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -51,7 +57,9 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.util.AtelierPlanningHelper
 import com.example.util.BoutiqueReservation
+import com.example.util.CalendarExportHelper
 import com.example.util.LocalAppCurrency
+import com.example.util.PickupSlotHelper
 import com.example.util.ReservationActions
 import com.example.util.ReservationStatus
 import java.util.Locale
@@ -65,8 +73,16 @@ internal fun ReservationsHistoryList(
     onShareReservation: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val currentCurrency = LocalAppCurrency.current.currentCurrency
     var editingSlotReservationId by rememberSaveable { mutableStateOf<String?>(null) }
+    var calendarExportReservationId by rememberSaveable { mutableStateOf<String?>(null) }
+    var openCalendarAfterSlotPick by rememberSaveable { mutableStateOf(false) }
+
+    val errorCalendarUnavailable = stringResource(R.string.calendar_export_unavailable_toast)
+    val chooserTitle = stringResource(R.string.calendar_export_chooser_title)
+    val exportedToast = stringResource(R.string.calendar_export_ics_ready_toast)
+    val scheduledCount = reservations.count { PickupSlotHelper.sanitize(it.pickupSlotMs) != null }
 
     val editingReservation = editingSlotReservationId?.let { targetId ->
         reservations.firstOrNull { it.id == targetId }
@@ -75,10 +91,57 @@ internal fun ReservationsHistoryList(
         PickupSlotPickerDialog(
             initialSlotMs = editingReservation.pickupSlotMs,
             onConfirm = { chosenMs ->
-                reservationActions.onUpdatePickupSlot(editingReservation.id, chosenMs)
+                val targetId = editingReservation.id
+                val shouldOpenExport = openCalendarAfterSlotPick
+                reservationActions.onUpdatePickupSlot(targetId, chosenMs)
                 editingSlotReservationId = null
+                openCalendarAfterSlotPick = false
+                if (shouldOpenExport) {
+                    calendarExportReservationId = targetId
+                }
             },
-            onDismiss = { editingSlotReservationId = null }
+            onDismiss = {
+                editingSlotReservationId = null
+                openCalendarAfterSlotPick = false
+            }
+        )
+    }
+
+    val calendarReservation = calendarExportReservationId?.let { targetId ->
+        reservations.firstOrNull { it.id == targetId }
+    }
+    if (calendarReservation != null) {
+        CalendarExportDialog(
+            reservation = calendarReservation,
+            onExportGoogleCalendar = {
+                val ok = CalendarExportHelper.openGoogleCalendar(context, calendarReservation, currentCurrency)
+                if (!ok) {
+                    Toast.makeText(context, errorCalendarUnavailable, Toast.LENGTH_SHORT).show()
+                }
+                calendarExportReservationId = null
+            },
+            onExportAppleIcs = {
+                val ok = CalendarExportHelper.shareIcsFile(
+                    context = context,
+                    reservations = listOf(calendarReservation),
+                    currency = currentCurrency,
+                    chooserTitle = chooserTitle
+                )
+                Toast.makeText(
+                    context,
+                    if (ok) exportedToast else errorCalendarUnavailable,
+                    Toast.LENGTH_SHORT
+                ).show()
+                calendarExportReservationId = null
+            },
+            onOpenDeviceCalendar = {
+                val ok = CalendarExportHelper.openDeviceCalendarInsert(context, calendarReservation, currentCurrency)
+                if (!ok) {
+                    Toast.makeText(context, errorCalendarUnavailable, Toast.LENGTH_SHORT).show()
+                }
+                calendarExportReservationId = null
+            },
+            onDismiss = { calendarExportReservationId = null }
         )
     }
 
@@ -133,27 +196,79 @@ internal fun ReservationsHistoryList(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        if (isAuthenticated) {
+        if (isAuthenticated || scheduledCount > 0) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.testTag("reservations_sync_badge")
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                if (isSyncedToCloud) {
-                    Icon(
-                        imageVector = Icons.Default.CloudDone,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(14.dp)
-                    )
+                if (isAuthenticated) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.testTag("reservations_sync_badge")
+                    ) {
+                        if (isSyncedToCloud) {
+                            Icon(
+                                imageVector = Icons.Default.CloudDone,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                        Text(
+                            text = stringResource(
+                                if (isSyncedToCloud) R.string.planner_sync_synced else R.string.planner_sync_local
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    Spacer(modifier = Modifier.width(1.dp))
                 }
-                Text(
-                    text = stringResource(
-                        if (isSyncedToCloud) R.string.planner_sync_synced else R.string.planner_sync_local
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+
+                if (scheduledCount > 0) {
+                    Surface(
+                        onClick = {
+                            val scheduled = reservations.filter { PickupSlotHelper.sanitize(it.pickupSlotMs) != null }
+                            val ok = CalendarExportHelper.shareIcsFile(
+                                context = context,
+                                reservations = scheduled,
+                                currency = currentCurrency,
+                                chooserTitle = chooserTitle
+                            )
+                            Toast.makeText(
+                                context,
+                                if (ok) exportedToast else errorCalendarUnavailable,
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("reservations_export_all_calendar_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.EventAvailable,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.calendar_export_all_cta, scheduledCount),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -172,10 +287,19 @@ internal fun ReservationsHistoryList(
                         reservationActions.onUpdateStatus(reservation.id, next)
                     },
                     onPickSlot = {
+                        openCalendarAfterSlotPick = false
                         editingSlotReservationId = reservation.id
                     },
                     onClearSlot = {
                         reservationActions.onUpdatePickupSlot(reservation.id, null)
+                    },
+                    onAddToCalendar = {
+                        if (PickupSlotHelper.sanitize(reservation.pickupSlotMs) != null) {
+                            calendarExportReservationId = reservation.id
+                        } else {
+                            openCalendarAfterSlotPick = true
+                            editingSlotReservationId = reservation.id
+                        }
                     },
                     onShare = {
                         onShareReservation(reservation.buildShareableText(currentCurrency))
@@ -189,12 +313,14 @@ internal fun ReservationsHistoryList(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReservationHistoryCard(
     reservation: BoutiqueReservation,
     onUpdateStatus: (ReservationStatus) -> Unit,
     onPickSlot: () -> Unit,
     onClearSlot: () -> Unit,
+    onAddToCalendar: () -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -399,24 +525,53 @@ private fun ReservationHistoryCard(
                 }
             }
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedButton(
-                    onClick = onShare,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("reservation_share_${reservation.id}")
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Share,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.bag_share_cta))
+                    OutlinedButton(
+                        onClick = onAddToCalendar,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("reservation_calendar_export_${reservation.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CalendarMonth,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.calendar_export_button_cta),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onShare,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("reservation_share_${reservation.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.bag_share_cta),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
                 IconButton(
                     onClick = onDelete,

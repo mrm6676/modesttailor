@@ -180,6 +180,7 @@
     <string name="cd_girls_card">Aperçu collection Filles</string>
     <string name="cd_favorite_toggle">Basculer le favori</string>
     <string name="cd_delete_item">Supprimer</string>
+    <string name="cd_inventory_garment_image">Photo du vêtement %1$s</string>
     <string name="cd_sign_out">Se déconnecter</string>
     <string name="cd_outfit_design_preview">Aperçu de la tenue générée</string>
     <string name="cd_scroll_up">Défiler vers le haut</string>
@@ -217,45 +218,6 @@
     <string name="detail_add_to_capsule">Ajouter au voyage</string>
     <string name="detail_in_capsule">Dans la capsule</string>
     <string name="cd_view_outfit_details">Voir les prix et le guide tissu</string>
-
-    <!-- Virtual Try-On Studio -->
-    <string name="try_on_cta">Essayer</string>
-    <string name="try_on_sheet_title">Studio d\'essayage virtuel</string>
-    <string name="try_on_mode_my_photo">Ma photo</string>
-    <string name="try_on_mode_studio">Aperçu Studio</string>
-    <string name="try_on_pick_photo">Choisir une photo</string>
-    <string name="try_on_replace_photo">Changer</string>
-    <string name="try_on_clear_photo">Retirer</string>
-    <string name="try_on_pick_garment">Référence vêtement (optionnel)</string>
-    <string name="try_on_photo_privacy_note">Votre photo sert uniquement à ce rendu et n\'est enregistrée que si vous l\'ajoutez à la galerie.</string>
-    <string name="try_on_studio_hint">Prévisualisez cette tenue sur un mannequin éditorial — sans photo personnelle.</string>
-    <string name="try_on_tweak_label">Ajustement de style (optionnel)</string>
-    <string name="try_on_tweak_hint">ex. Avec un hijab mousseline ivoire</string>
-    <string name="try_on_generate_cta">Générer l\'essayage</string>
-    <string name="try_on_regenerate_cta">Régénérer</string>
-    <string name="try_on_loading_title">Préparation de votre essayage…</string>
-    <string name="try_on_loading_subtitle">La génération prend généralement 30 à 60 secondes.</string>
-    <string name="try_on_before_tab">Photo originale</string>
-    <string name="try_on_after_tab">Résultat</string>
-    <string name="try_on_share_cta">Partager</string>
-    <string name="try_on_save_gallery_cta">Enregistrer</string>
-    <string name="try_on_saved_gallery_cta">Enregistré</string>
-    <string name="try_on_share_chooser_title">Partager l\'essayage</string>
-    <string name="try_on_result_badge">Aperçu IA</string>
-    <string name="try_on_error_title">Échec du rendu</string>
-    <string name="closet_tab_outfits">Tenues</string>
-    <string name="closet_tab_gallery">Galerie d\'essayage</string>
-    <string name="try_on_gallery_empty_title">Galerie vide</string>
-    <string name="try_on_gallery_empty_body">Ouvrez l\'essayage virtuel et enregistrez vos rendus préférés.</string>
-    <string name="try_on_gallery_guest_note">Stocké localement — connectez-vous pour synchroniser vos essayages.</string>
-    <string name="try_on_gallery_synced_note">Synchronisé avec votre galerie privée</string>
-    <string name="try_on_gallery_try_again">Réessayer</string>
-    <string name="try_on_gallery_filter_all">Tout</string>
-    <string name="try_on_gallery_filter_empty_title">Aucun rendu correspondant</string>
-    <string name="try_on_gallery_filter_empty_body">Ajustez ou effacez les filtres de mode et de public.</string>
-    <string name="cd_try_on_action">Ouvrir l\'essayage virtuel</string>
-    <string name="cd_try_on_user_photo">Photo sélectionnée</string>
-    <string name="cd_try_on_result_image">Aperçu de l\'essayage</string>
 
     <!-- Tailoring Measurements & Alterations -->
     <string name="measurements_title">Mensurations couture</string>
@@ -451,4 +413,17 @@
     <string name="reservation_picker_back_date">Date</string>
     <string name="reservation_picker_confirm">Confirmer</string>
     <string name="reservation_picker_cancel">Annuler</string>
+    <string name="calendar_export_button_cta">Agenda</string>
+    <string name="calendar_export_all_cta">Tout exporter (%1$d)</string>
+    <string name="calendar_export_dialog_title">Ajouter l\'essayage à l\'agenda</string>
+    <string name="calendar_export_duration_line">%1$s • essayage 45 min</string>
+    <string name="calendar_export_google_title">Google Agenda</string>
+    <string name="calendar_export_google_subtitle">Ouvrir un événement pré-rempli dans Google Agenda</string>
+    <string name="calendar_export_apple_title">Calendrier Apple (.ics)</string>
+    <string name="calendar_export_apple_subtitle">Partager une invitation avec rappels 24h et 2h pour Apple Calendar, iCloud ou Outlook</string>
+    <string name="calendar_export_device_title">Agenda de l\'appareil</string>
+    <string name="calendar_export_device_subtitle">Enregistrer dans votre application d\'agenda par défaut</string>
+    <string name="calendar_export_chooser_title">Exporter l\'invitation (.ics)</string>
+    <string name="calendar_export_ics_ready_toast">Invitation calendrier (.ics) prête à enregistrer ou partager.</string>
+    <string name="calendar_export_unavailable_toast">Aucune application d\'agenda ni navigateur disponible.</string>
 </resources>

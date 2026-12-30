@@ -161,7 +161,6 @@ fun StylistStudioScreen(
     onAcknowledgeSizeMatchAlerts: () -> Unit = {},
     onSeedStarterInventory: () -> Unit,
     onAddToShopping: (String, OutfitPriceBreakdown) -> Unit = { _, _ -> },
-    onTryOnOutfit: (AiCuratedOutfit) -> Unit = {},
     onNavigateToProfile: () -> Unit,
     onNavigateToInventory: () -> Unit = {},
     onNavigateToCloset: () -> Unit = {},
@@ -371,7 +370,6 @@ fun StylistStudioScreen(
                     onInspectOutfit = { outfit, imageRes ->
                         inspectedOutfitPair = outfit to imageRes
                     },
-                    onTryOnOutfit = onTryOnOutfit,
                     onDailyOutfitFeedback = onDailyOutfitFeedback,
                     onNavigateToCloset = onNavigateToCloset
                 )
@@ -538,7 +536,6 @@ fun StylistStudioScreen(
                         onSaveToggle = { onSaveOutfit(outfit) },
                         onShare = { onShareOutfit(outfit) },
                         onInspect = { inspectedOutfitPair = outfit to resolvedImage },
-                        onTryOn = { onTryOnOutfit(outfit) },
                         onViewCloset = onNavigateToCloset
                     )
                 }
@@ -565,10 +562,6 @@ fun StylistStudioScreen(
             onSaveToggle = { onSaveOutfit(outfit) },
             onAddToShopping = { breakdown ->
                 onAddToShopping(outfit.title, breakdown)
-            },
-            onTryOn = {
-                inspectedOutfitPair = null
-                onTryOnOutfit(outfit)
             },
             onShare = { onShareOutfit(outfit) },
             onDismiss = { inspectedOutfitPair = null }
@@ -1702,7 +1695,6 @@ private fun CuratedOutfitCard(
     onSaveToggle: () -> Unit,
     onShare: () -> Unit,
     onInspect: () -> Unit = {},
-    onTryOn: () -> Unit = {},
     onViewCloset: () -> Unit
 ) {
     val stripeColor = MaterialTheme.colorScheme.tertiary
@@ -2020,21 +2012,6 @@ private fun CuratedOutfitCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                FilledTonalButton(
-                    onClick = onTryOn,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("try_on_outfit_button_$index")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = stringResource(R.string.cd_try_on_action),
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.try_on_cta))
-                }
                 OutlinedButton(
                     onClick = onInspect,
                     shape = MaterialTheme.shapes.medium,

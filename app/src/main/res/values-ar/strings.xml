@@ -180,6 +180,7 @@
     <string name="cd_girls_card">معاينة مجموعة الفتيات المحتشمة</string>
     <string name="cd_favorite_toggle">تبديل المفضلة</string>
     <string name="cd_delete_item">حذف العنصر</string>
+    <string name="cd_inventory_garment_image">صورة القطعة %1$s</string>
     <string name="cd_sign_out">تسجيل الخروج من الحساب</string>
     <string name="cd_outfit_design_preview">معاينة تصميم الإطلالة المحتشمة</string>
     <string name="cd_scroll_up">تمرير لأعلى</string>
@@ -217,45 +218,6 @@
     <string name="detail_add_to_capsule">إضافة للكبسولة</string>
     <string name="detail_in_capsule">في الكبسولة</string>
     <string name="cd_view_outfit_details">عرض تفاصيل الأسعار ودليل القماش</string>
-
-    <!-- Virtual Try-On Studio -->
-    <string name="try_on_cta">تجربة افتراضية</string>
-    <string name="try_on_sheet_title">استوديو التجربة الافتراضية</string>
-    <string name="try_on_mode_my_photo">صورتي</string>
-    <string name="try_on_mode_studio">معاينة الاستوديو</string>
-    <string name="try_on_pick_photo">اختيار صورتك</string>
-    <string name="try_on_replace_photo">تغيير الصورة</string>
-    <string name="try_on_clear_photo">إزالة</string>
-    <string name="try_on_pick_garment">مرجع قطعة اختياري</string>
-    <string name="try_on_photo_privacy_note">تُستخدم صورتك فقط لهذا القياس الفوري ولا تُحفظ إلا عند الضغط على حفظ في المعرض.</string>
-    <string name="try_on_studio_hint">عايني كيف تبدو الإطلالة على عارضة الأتيليه بدون الحاجة لصورة شخصية.</string>
-    <string name="try_on_tweak_label">تعديل تنسيقي (اختياري)</string>
-    <string name="try_on_tweak_hint">مثال: مع حجاب شيفون عاجي وحذاء مسطح</string>
-    <string name="try_on_generate_cta">إنشاء التجربة الافتراضية</string>
-    <string name="try_on_regenerate_cta">إعادة الإنشاء</string>
-    <string name="try_on_loading_title">جارٍ تجهيز قياسك الافتراضي…</string>
-    <string name="try_on_loading_subtitle">يستغرق التوليد عادة 30–60 ثانية مع الحفاظ على التغطية والانسيابية.</string>
-    <string name="try_on_before_tab">الصورة الأصلية</string>
-    <string name="try_on_after_tab">نتيجة التجربة</string>
-    <string name="try_on_share_cta">مشاركة</string>
-    <string name="try_on_save_gallery_cta">حفظ في المعرض</string>
-    <string name="try_on_saved_gallery_cta">تم الحفظ</string>
-    <string name="try_on_share_chooser_title">مشاركة التجربة الافتراضية</string>
-    <string name="try_on_result_badge">معاينة ذكاء اصطناعي</string>
-    <string name="try_on_error_title">تعذر إنشاء التجربة</string>
-    <string name="closet_tab_outfits">الإطلالات المحفوظة</string>
-    <string name="closet_tab_gallery">معرض التجارب</string>
-    <string name="try_on_gallery_empty_title">معرض التجارب فارغ</string>
-    <string name="try_on_gallery_empty_body">افتحي التجربة الافتراضية على أي إطلالة واضغطي حفظ في المعرض لبناء أرشيفك.</string>
-    <string name="try_on_gallery_guest_note">محفوظ محلياً على هذا الجهاز — سجلي الدخول عبر Google للمزامنة السحابية.</string>
-    <string name="try_on_gallery_synced_note">متزامن مع معرض التجارب الخاص بك سحابياً</string>
-    <string name="try_on_gallery_try_again">تجربة مجدداً</string>
-    <string name="try_on_gallery_filter_all">الكل</string>
-    <string name="try_on_gallery_filter_empty_title">لا توجد تجارب مطابقة</string>
-    <string name="try_on_gallery_filter_empty_body">عدّلي أو امسحي فلاتر الوضع والفئة لعرض معرض تجاربك المحفوظة.</string>
-    <string name="cd_try_on_action">فتح استوديو التجربة الافتراضية</string>
-    <string name="cd_try_on_user_photo">الصورة المختارة للتجربة الافتراضية</string>
-    <string name="cd_try_on_result_image">معاينة التجربة الافتراضية</string>
 
     <!-- Tailoring Measurements & Alterations -->
     <string name="measurements_title">مقاسات الخياطة</string>
@@ -451,4 +413,17 @@
     <string name="reservation_picker_back_date">التاريخ</string>
     <string name="reservation_picker_confirm">تأكيد</string>
     <string name="reservation_picker_cancel">إلغاء</string>
+    <string name="calendar_export_button_cta">التقويم</string>
+    <string name="calendar_export_all_cta">تصدير الكل (%1$d)</string>
+    <string name="calendar_export_dialog_title">إضافة الموعد للتقويم</string>
+    <string name="calendar_export_duration_line">%1$s • قياس ٤٥ دقيقة</string>
+    <string name="calendar_export_google_title">تقويم Google</string>
+    <string name="calendar_export_google_subtitle">افتح حدثاً جاهزاً في تقويم Google</string>
+    <string name="calendar_export_apple_title">تقويم Apple (.ics)</string>
+    <string name="calendar_export_apple_subtitle">مشاركة دعوة مع تذكير قبل ٢٤ ساعة وساعتين لتقويم Apple وiCloud وOutlook</string>
+    <string name="calendar_export_device_title">تقويم الجهاز</string>
+    <string name="calendar_export_device_subtitle">حفظ مباشرة في تطبيق التقويم الافتراضي</string>
+    <string name="calendar_export_chooser_title">تصدير دعوة التقويم (.ics)</string>
+    <string name="calendar_export_ics_ready_toast">دعوة التقويم (.ics) جاهزة للحفظ أو المشاركة.</string>
+    <string name="calendar_export_unavailable_toast">لا يتوفر تطبيق تقويم أو متصفح على هذا الجهاز.</string>
 </resources>

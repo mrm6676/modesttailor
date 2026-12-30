@@ -180,6 +180,7 @@
     <string name="cd_girls_card">Kız koleksiyonu önizlemesi</string>
     <string name="cd_favorite_toggle">Favoriyi değiştir</string>
     <string name="cd_delete_item">Öğeyi sil</string>
+    <string name="cd_inventory_garment_image">%1$s ürün fotoğrafı</string>
     <string name="cd_sign_out">Hesaptan çıkış yap</string>
     <string name="cd_outfit_design_preview">Oluşturulan kombin önizlemesi</string>
     <string name="cd_scroll_up">Yukarı kaydır</string>
@@ -217,45 +218,6 @@
     <string name="detail_add_to_capsule">Kapsüle Ekle</string>
     <string name="detail_in_capsule">Kapsülde</string>
     <string name="cd_view_outfit_details">Fiyat ve kumaş detaylarını gör</string>
-
-    <!-- Virtual Try-On Studio -->
-    <string name="try_on_cta">Üzerinde Dene</string>
-    <string name="try_on_sheet_title">Sanal Deneme Stüdyosu</string>
-    <string name="try_on_mode_my_photo">Fotoğrafım</string>
-    <string name="try_on_mode_studio">Stüdyo Önizleme</string>
-    <string name="try_on_pick_photo">Fotoğraf Seç</string>
-    <string name="try_on_replace_photo">Değiştir</string>
-    <string name="try_on_clear_photo">Kaldır</string>
-    <string name="try_on_pick_garment">İsteğe bağlı parça referansı</string>
-    <string name="try_on_photo_privacy_note">Fotoğrafınız yalnızca bu deneme için kullanılır ve siz kaydetmedikçe saklanmaz.</string>
-    <string name="try_on_studio_hint">Kişisel fotoğraf olmadan kombini editoryal model üzerinde görün.</string>
-    <string name="try_on_tweak_label">Stil Dokunuşu (İsteğe bağlı)</string>
-    <string name="try_on_tweak_hint">ör. Fildişi şifon şal ile kombinle</string>
-    <string name="try_on_generate_cta">Sanal Deneme Oluştur</string>
-    <string name="try_on_regenerate_cta">Yeniden Oluştur</string>
-    <string name="try_on_loading_title">Sanal denemeniz hazırlanıyor…</string>
-    <string name="try_on_loading_subtitle">Oluşturma genelde 30–60 saniye sürer.</string>
-    <string name="try_on_before_tab">Orijinal Fotoğraf</string>
-    <string name="try_on_after_tab">Sonuç</string>
-    <string name="try_on_share_cta">Paylaş</string>
-    <string name="try_on_save_gallery_cta">Galeriye Kaydet</string>
-    <string name="try_on_saved_gallery_cta">Kaydedildi</string>
-    <string name="try_on_share_chooser_title">Sanal Denemeyi Paylaş</string>
-    <string name="try_on_result_badge">YZ Önizleme</string>
-    <string name="try_on_error_title">Deneme Oluşturulamadı</string>
-    <string name="closet_tab_outfits">Kayıtlı Kombinler</string>
-    <string name="closet_tab_gallery">Deneme Galerisi</string>
-    <string name="try_on_gallery_empty_title">Deneme Galeriniz Boş</string>
-    <string name="try_on_gallery_empty_body">Sanal Deneme\'yi açıp beğendiğiniz sonuçları Galeriye Kaydet ile saklayın.</string>
-    <string name="try_on_gallery_guest_note">Cihazınızda yerel saklanır — senkronize etmek için Google ile giriş yapın.</string>
-    <string name="try_on_gallery_synced_note">Özel bulut galerinize senkronize edildi</string>
-    <string name="try_on_gallery_try_again">Tekrar Dene</string>
-    <string name="try_on_gallery_filter_all">Tümü</string>
-    <string name="try_on_gallery_filter_empty_title">Eşleşen Deneme Yok</string>
-    <string name="try_on_gallery_filter_empty_body">Galeriyi görmek için mod ve kitle filtrelerini temizleyin.</string>
-    <string name="cd_try_on_action">Sanal Deneme Stüdyosu\'nu aç</string>
-    <string name="cd_try_on_user_photo">Seçilen fotoğraf</string>
-    <string name="cd_try_on_result_image">Sanal deneme önizlemesi</string>
 
     <!-- Tailoring Measurements & Alterations -->
     <string name="measurements_title">Terzi Ölçüleri</string>
@@ -451,4 +413,17 @@
     <string name="reservation_picker_back_date">Tarih</string>
     <string name="reservation_picker_confirm">Onayla</string>
     <string name="reservation_picker_cancel">İptal</string>
+    <string name="calendar_export_button_cta">Takvim</string>
+    <string name="calendar_export_all_cta">Tümünü aktar (%1$d)</string>
+    <string name="calendar_export_dialog_title">Provayı Takvime Ekle</string>
+    <string name="calendar_export_duration_line">%1$s • 45 dk prova</string>
+    <string name="calendar_export_google_title">Google Takvim</string>
+    <string name="calendar_export_google_subtitle">Google Takvim\'de önceden doldurulmuş etkinlik aç</string>
+    <string name="calendar_export_apple_title">Apple Takvim (.ics)</string>
+    <string name="calendar_export_apple_subtitle">Apple Takvim, iCloud veya Outlook için 24 sa ve 2 sa hatırlatmalı davet paylaş</string>
+    <string name="calendar_export_device_title">Cihaz Takvimi</string>
+    <string name="calendar_export_device_subtitle">Varsayılan takvim uygulamanıza doğrudan kaydedin</string>
+    <string name="calendar_export_chooser_title">Takvim Davetini Dışa Aktar (.ics)</string>
+    <string name="calendar_export_ics_ready_toast">Takvim daveti (.ics) kaydetmeye veya paylaşmaya hazır.</string>
+    <string name="calendar_export_unavailable_toast">Bu cihazda kullanılabilir takvim veya tarayıcı bulunamadı.</string>
 </resources>

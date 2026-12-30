@@ -1794,10 +1794,9 @@ body {
   background: var(--surface);
   border: 1px solid var(--outline);
   border-radius: var(--radius-lg);
-  padding: 16px 18px;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 10px;
   box-shadow: 0 6px 18px rgba(31, 26, 27, 0.04);
   transform: translateZ(0);
   transition:
@@ -1813,14 +1812,85 @@ body {
   border-color: rgba(110, 59, 73, 0.32);
 }
 
+.inventory-card-media {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: var(--surface-alt);
+  overflow: hidden;
+}
+
+.inventory-card-media::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 58px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(20, 14, 16, 0.48) 100%);
+  pointer-events: none;
+}
+
+.inventory-card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+  transition: transform 0.44s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.inventory-card:hover .inventory-card-img,
+.inventory-card:focus-within .inventory-card-img {
+  transform: scale(1.045);
+}
+
+.inventory-price-overlay {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  z-index: 2;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 250, 246, 0.94);
+  color: var(--rosewood);
+  font-size: 0.9rem;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(20, 14, 16, 0.18);
+}
+
+[dir="rtl"] .inventory-price-overlay {
+  right: auto;
+  left: 12px;
+}
+
+.inventory-stock-overlay {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+}
+
+[dir="rtl"] .inventory-stock-overlay {
+  right: auto;
+  left: 10px;
+}
+
+.inventory-card-body {
+  padding: 14px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+}
+
 .inventory-card.is-new-fit {
   border-color: var(--error);
   background: linear-gradient(180deg, rgba(255, 218, 214, 0.28) 0%, var(--surface) 48%);
   box-shadow: 0 10px 24px rgba(186, 26, 26, 0.12);
 }
 
-.inventory-card.is-out-of-stock {
-  opacity: 0.72;
+.inventory-card.is-out-of-stock .inventory-card-img {
+  opacity: 0.62;
+  filter: grayscale(0.28);
 }
 
 .inventory-card-top {
@@ -2174,139 +2244,12 @@ body {
   margin: 0;
 }
 
-/* Closet Sub-Tabs & Try-On Gallery */
-.closet-segment-row {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
-}
-
-.tab-inline-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  margin-left: 6px;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  background: rgba(110, 59, 73, 0.14);
-  color: inherit;
-}
-
-.filter-chip.active .tab-inline-count {
-  background: rgba(255, 255, 255, 0.25);
-  color: #fff;
-}
+/* Closet Sub-Panel */
 
 .closet-sub-panel {
   display: flex;
   flex-direction: column;
   gap: 16px;
-}
-
-.tryon-gallery-header-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-
-.tryon-gallery-header-copy {
-  flex: 1;
-  min-width: 220px;
-}
-
-.tryon-gallery-heading {
-  font-size: 1rem;
-  color: var(--ink);
-}
-
-.tryon-gallery-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.tryon-card {
-  background: var(--surface);
-  border: 1px solid var(--outline);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  box-shadow: var(--shadow-sm);
-  cursor: pointer;
-  transform: translateZ(0);
-  transition:
-    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.25s ease;
-  will-change: transform, box-shadow;
-}
-
-.tryon-card:hover,
-.tryon-card:focus-within {
-  transform: translateY(-4px) scale(1.016);
-  box-shadow: 0 18px 34px rgba(110, 59, 73, 0.15), 0 4px 10px rgba(31, 26, 27, 0.07);
-  border-color: rgba(110, 59, 73, 0.4);
-}
-
-.tryon-card-media {
-  position: relative;
-  aspect-ratio: 3 / 4;
-  background: var(--surface-alt);
-  overflow: hidden;
-}
-
-.tryon-card-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-  transition: transform 0.44s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
-}
-
-.tryon-card:hover .tryon-card-img,
-.tryon-card:focus-within .tryon-card-img {
-  transform: scale(1.045);
-}
-
-.tryon-card-badges {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  right: 10px;
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.tryon-card-body {
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.tryon-card-title {
-  margin: 0;
-  font-size: 1.15rem;
-  line-height: 1.2;
-  color: var(--ink);
-}
-
-.tryon-detail-preview {
-  width: 100%;
-  max-height: 440px;
-  object-fit: contain;
-  border-radius: var(--radius-md);
-  background: var(--surface-alt);
 }
 
 .wishlist-pill-ready {
@@ -2335,13 +2278,6 @@ body {
   margin: 2px 0 0;
   font-size: 0.8rem;
   color: var(--ink-muted);
-}
-
-.tryon-gallery-filters {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
 }
 
 .alteration-pill-needed {
@@ -2391,8 +2327,7 @@ body {
 @media (max-width: 900px) {
   .daily-outfits-grid,
   .closet-grid,
-  .recharts-closet-grid,
-  .tryon-gallery-grid {
+  .recharts-closet-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -2411,7 +2346,6 @@ body {
   .composer-outfits-list,
   .closet-grid,
   .inventory-grid,
-  .tryon-gallery-grid,
   .form-grid-2,
   .chart-body-split {
     grid-template-columns: 1fr;
@@ -3761,6 +3695,38 @@ html[dir="rtl"] .bag-drawer {
   .reservation-slot-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.reservation-export-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.reservation-export-all-btn {
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.reservation-calendar-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.reservation-cal-btn {
+  flex: 1 1 140px;
+  justify-content: center;
+  text-decoration: none;
+  font-size: 0.78rem;
+  font-weight: 600;
+  min-height: 36px;
+}
+
+[dir="rtl"] .reservation-export-toolbar {
+  justify-content: flex-start;
 }
 
 

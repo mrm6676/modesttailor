@@ -93,7 +93,6 @@ internal fun DailyPersonalizedEditSection(
     onSaveOutfit: (AiCuratedOutfit) -> Unit,
     onShareOutfit: (AiCuratedOutfit) -> Unit = {},
     onInspectOutfit: (AiCuratedOutfit, Int) -> Unit = { _, _ -> },
-    onTryOnOutfit: (AiCuratedOutfit) -> Unit = {},
     onDailyOutfitFeedback: (AiCuratedOutfit, FeedbackVote, String) -> Unit = { _, _, _ -> },
     onNavigateToCloset: () -> Unit
 ) {
@@ -319,7 +318,6 @@ internal fun DailyPersonalizedEditSection(
                                 onSaveOutfit = { onSaveOutfit(outfit) },
                                 onShareOutfit = { onShareOutfit(outfit) },
                                 onInspect = { onInspectOutfit(outfit, resolvedImage) },
-                                onTryOn = { onTryOnOutfit(outfit) },
                                 onFeedback = { vote ->
                                     onDailyOutfitFeedback(outfit, vote, rec.dateKey)
                                 },
@@ -378,7 +376,6 @@ private fun DailyLookbookPagerCard(
     onSaveOutfit: () -> Unit,
     onShareOutfit: () -> Unit,
     onInspect: () -> Unit = {},
-    onTryOn: () -> Unit = {},
     onFeedback: (FeedbackVote) -> Unit,
     onNavigateToCloset: () -> Unit
 ) {
@@ -741,21 +738,6 @@ private fun DailyLookbookPagerCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                FilledTonalButton(
-                    onClick = onTryOn,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("try_on_daily_outfit_button_$index")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = stringResource(R.string.cd_try_on_action),
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.try_on_cta))
-                }
                 OutlinedButton(
                     onClick = onInspect,
                     shape = MaterialTheme.shapes.medium,

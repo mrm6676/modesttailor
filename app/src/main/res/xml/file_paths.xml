@@ -3,4 +3,7 @@
     <cache-path
         name="shared_outfits"
         path="shared_outfits/" />
+    <cache-path
+        name="calendar_exports"
+        path="calendar_exports/" />
 </paths>

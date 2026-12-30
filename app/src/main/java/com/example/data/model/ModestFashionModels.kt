@@ -109,23 +109,6 @@ data class SavedOutfit(
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
 
-@Keep
-@IgnoreExtraProperties
-data class SavedTryOnLook(
-    @DocumentId val id: String = "",
-    val userId: String = "",
-    val title: String = "",
-    val audience: String = "Ladies",
-    val targetSubtitle: String = "",
-    val mode: String = "STUDIO_MODEL",
-    val coverageSummary: String = "",
-    val tweakNote: String = "",
-    val pieces: List<String> = emptyList(),
-    val imageBase64: String = "",
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null
-)
-
 enum class FeedbackVote {
     UP,
     DOWN;
@@ -269,7 +252,9 @@ object FashionCatalogConstants {
         "Monochrome Minimal",
         "Soft Pastel Co-ords",
         "Occasion Abaya & Kaftan",
-        "Modest Campus Denim"
+        "Modest Campus Denim",
+        "Cozy Winter Knit Co-ord",
+        "Winter Velvet & Corduroy"
     )
     val COLOR_PALETTE = listOf(
         "Rosewood",
@@ -435,6 +420,62 @@ object FashionCatalogConstants {
                 color = "Espresso",
                 sizeRange = "52 - 58 Length",
                 coverageSummary = "Floor-skimming opaque crepe inner dress paired with flowing kimono-sleeve outer abaya",
+                trendTag = "Occasion Abaya & Kaftan",
+                inStock = true
+            ),
+            InventoryItem(
+                userId = userId,
+                name = "Girls' 2-Piece Camel Cable-Knit & Plaid Maxi Skirt Set",
+                category = "Set & Co-ord",
+                audience = "Girls",
+                boutiqueName = "Little Cedar Modest Kids",
+                neighborhood = area,
+                priceUsd = 78.0,
+                color = "Warm Camel",
+                sizeRange = "Girls 6 - 14",
+                coverageSummary = "Cozy high-neck cable-knit sweater with full wrist cuffs paired with lined ankle-length wool-blend pleated plaid skirt",
+                trendTag = "Cozy Winter Knit Co-ord",
+                inStock = true
+            ),
+            InventoryItem(
+                userId = userId,
+                name = "Girls' 2-Piece Dusty Mauve Ribbed Knit & Corduroy Skirt Set",
+                category = "Set & Co-ord",
+                audience = "Girls",
+                boutiqueName = "Little Cedar Modest Kids",
+                neighborhood = area,
+                priceUsd = 72.0,
+                color = "Dusty Mauve",
+                sizeRange = "Girls 4 - 12",
+                coverageSummary = "Soft mock-neck ribbed knit pullover paired with a tiered ankle-length brushed rosewood corduroy maxi skirt",
+                trendTag = "Winter Velvet & Corduroy",
+                inStock = true
+            ),
+            InventoryItem(
+                userId = userId,
+                name = "Sage Olive Velvet-Cuff Crepe Closed Abaya",
+                category = "Dress & Abaya",
+                audience = "Ladies",
+                boutiqueName = "Dar Al-Harir",
+                neighborhood = area,
+                priceUsd = 164.0,
+                color = "Sage Olive",
+                sizeRange = "52 - 58 Length",
+                coverageSummary = "Opaque heavyweight crepe floor-length A-line abaya with plush velvet wrist cuffs and draped champagne modal hijab",
+                trendTag = "Occasion Abaya & Kaftan",
+                inStock = true
+            ),
+            InventoryItem(
+                userId = userId,
+                name = "Taupe-Espresso Pearl-Cuff Open Bisht Abaya Set",
+                category = "Dress & Abaya",
+                audience = "Ladies",
+                boutiqueName = "Dar Al-Harir",
+                neighborhood = area,
+                priceUsd = 186.0,
+                color = "Espresso",
+                sizeRange = "52 - 60 Length",
+                coverageSummary = "Flowing matte satin-crepe bisht abaya with delicate champagne pearl cuff beading over an opaque ivory slip dress",
                 trendTag = "Occasion Abaya & Kaftan",
                 inStock = true
             )

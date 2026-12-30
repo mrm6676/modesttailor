@@ -105,7 +105,6 @@ internal fun ClosetOutfitDetailDialog(
     onToggleCapsule: () -> Unit = {},
     onLogWear: () -> Unit = {},
     onAdjustWear: (Int) -> Unit = {},
-    onTryOn: () -> Unit = {},
     onDismiss: () -> Unit,
     onToggleFavorite: () -> Unit,
     onShare: () -> Unit = {},
@@ -226,22 +225,6 @@ internal fun ClosetOutfitDetailDialog(
                     onLogWear = onLogWear,
                     onAdjustWear = onAdjustWear
                 )
-
-                Button(
-                    onClick = onTryOn,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("detail_try_on_${outfit.id}")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = stringResource(R.string.cd_try_on_action),
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.try_on_cta))
-                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -429,7 +412,6 @@ internal fun CuratedOutfitDetailDialog(
     alreadySaved: Boolean,
     onSaveToggle: () -> Unit,
     onAddToShopping: (OutfitPriceBreakdown) -> Unit,
-    onTryOn: () -> Unit = {},
     onShare: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -521,22 +503,6 @@ internal fun CuratedOutfitDetailDialog(
                 }
 
                 OutfitPricingAndComfortSection(breakdown = breakdown)
-
-                Button(
-                    onClick = onTryOn,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("curated_detail_try_on_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = stringResource(R.string.cd_try_on_action),
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.try_on_cta))
-                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),

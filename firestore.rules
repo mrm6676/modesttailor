@@ -137,24 +137,7 @@ service cloud.firestore {
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
-    // 5. SavedTryOnLook Validation (/users/{userId}/try_on_looks/{lookId})
-    function isValidTryOnLook(data, pathUserId) {
-      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
-             data.userId == request.auth.uid &&
-             data.userId == pathUserId &&
-             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
-             data.audience is string && data.audience in ['Ladies', 'Girls', 'Teens', 'Ladies & Girls'] &&
-             data.targetSubtitle is string && data.targetSubtitle.size() <= 100 &&
-             data.mode is string && data.mode in ['MY_PHOTO', 'STUDIO_MODEL'] &&
-             data.coverageSummary is string && data.coverageSummary.size() <= 400 &&
-             data.tweakNote is string && data.tweakNote.size() <= 300 &&
-             isBoundedStringList(data.pieces, 12) &&
-             data.imageBase64 is string && data.imageBase64.size() >= 1 && data.imageBase64.size() <= 350000 &&
-             data.createdAt is timestamp && data.createdAt <= request.time &&
-             data.updatedAt is timestamp && data.updatedAt <= request.time;
-    }
-
-    // 6. PlannerState Validation (/users/{userId}/planner/{docId})
+    // 5. PlannerState Validation (/users/{userId}/planner/{docId})
     function isValidPlannerDoc(data, pathUserId) {
       return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
              data.userId == request.auth.uid &&
@@ -411,42 +394,6 @@ service cloud.firestore {
                          request.auth.uid == userId &&
                          isValidId(userId) &&
                          isValidId(feedbackId);
-      }
-
-      match /try_on_looks/{lookId} {
-        allow get: if isSignedIn() &&
-                      request.auth.uid == userId &&
-                      isValidId(userId) &&
-                      isValidId(lookId) &&
-                      existing().userId == request.auth.uid;
-
-        allow list: if isSignedIn() &&
-                       request.auth.uid == userId &&
-                       isValidId(userId) &&
-                       existing().userId == request.auth.uid;
-
-        allow create: if isSignedIn() &&
-                         request.auth.uid == userId &&
-                         isValidId(userId) &&
-                         isValidId(lookId) &&
-                         incoming().keys().hasAll([
-                           'userId', 'title', 'audience', 'targetSubtitle', 'mode',
-                           'coverageSummary', 'tweakNote', 'pieces', 'imageBase64',
-                           'createdAt', 'updatedAt'
-                         ]) &&
-                         incoming().keys().hasOnly([
-                           'userId', 'title', 'audience', 'targetSubtitle', 'mode',
-                           'coverageSummary', 'tweakNote', 'pieces', 'imageBase64',
-                           'createdAt', 'updatedAt'
-                         ]) &&
-                         isValidTryOnLook(incoming(), userId);
-
-        allow update: if false;
-
-        allow delete: if isSignedIn() &&
-                         request.auth.uid == userId &&
-                         isValidId(userId) &&
-                         isValidId(lookId);
       }
 
       match /planner/{docId} {

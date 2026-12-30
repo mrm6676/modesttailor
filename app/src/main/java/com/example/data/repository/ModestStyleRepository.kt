@@ -7,7 +7,6 @@ import com.example.data.model.FeedbackVote
 import com.example.data.model.InventoryItem
 import com.example.data.model.OutfitFeedback
 import com.example.data.model.SavedOutfit
-import com.example.data.model.SavedTryOnLook
 import com.example.data.model.StyleProfile
 import com.example.data.model.outfitFeedbackDocId
 import com.example.util.AtelierPlannerState
@@ -644,83 +643,7 @@ class ModestStyleRepository(
         }
     }
 
-    // --- 5. SavedTryOnLook (/users/{userId}/try_on_looks/{lookId}) ---
-
-    fun observeTryOnLooks(userId: String): Flow<List<SavedTryOnLook>> {
-        val collectionPath = "users/$userId/try_on_looks"
-        return db.collection("users")
-            .document(userId)
-            .collection("try_on_looks")
-            .whereEqualTo("userId", userId)
-            .snapshots()
-            .map { snapshot ->
-                snapshot.toObjects(
-                    SavedTryOnLook::class.java,
-                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                ).sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
-            }
-            .catch { error ->
-                if (error is Exception) {
-                    handleFirestoreError(error, OperationType.LIST, collectionPath)
-                }
-                throw error
-            }
-    }
-
-    suspend fun saveTryOnLook(look: SavedTryOnLook): Result<String> = runCatching {
-        val uid = requireUserId()
-        val collectionRef = db.collection("users").document(uid).collection("try_on_looks")
-        val docRef = collectionRef.document()
-        try {
-            val safeAudience = if (look.audience in FashionCatalogConstants.AUDIENCE_PROFILE_OPTIONS) {
-                look.audience
-            } else {
-                "Ladies"
-            }
-            val safeMode = if (look.mode == "MY_PHOTO" || look.mode == "STUDIO_MODEL") {
-                look.mode
-            } else {
-                "STUDIO_MODEL"
-            }
-            val safeBase64 = look.imageBase64.take(350_000)
-            require(safeBase64.isNotBlank()) { "Try-on image payload cannot be empty." }
-            val payload = mapOf(
-                "userId" to uid,
-                "title" to look.title.trim().ifBlank { "Saved Try-On Look" }.take(120),
-                "audience" to safeAudience,
-                "targetSubtitle" to look.targetSubtitle.trim().take(100),
-                "mode" to safeMode,
-                "coverageSummary" to look.coverageSummary.trim().take(400),
-                "tweakNote" to look.tweakNote.trim().take(300),
-                "pieces" to look.pieces.map { it.trim().take(160) }.filter { it.isNotEmpty() }.take(12),
-                "imageBase64" to safeBase64,
-                "createdAt" to FieldValue.serverTimestamp(),
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            docRef.set(payload).await()
-            docRef.id
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.CREATE, docRef.path)
-            throw e
-        }
-    }
-
-    suspend fun deleteTryOnLook(lookId: String): Result<Unit> = runCatching {
-        val uid = requireUserId()
-        val docRef = db.collection("users").document(uid).collection("try_on_looks").document(lookId)
-        try {
-            docRef.delete().await()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.DELETE, docRef.path)
-            throw e
-        }
-    }
-
-    // --- 6. PlannerState (/users/{userId}/planner/default) ---
+    // --- 5. PlannerState (/users/{userId}/planner/default) ---
 
     fun observePlannerState(userId: String): Flow<AtelierPlannerState?> {
         val docRef = db.collection("users")

@@ -17,18 +17,12 @@ import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.ai.TailorAiService
-import com.example.data.ai.TryOnGenerator
-import com.example.data.ai.TryOnMode
-import com.example.data.ai.TryOnTarget
-import com.example.data.ai.VirtualTryOnPromptBuilder
-import com.example.data.ai.toTryOnTarget
 import com.example.data.model.AiCuratedOutfit
 import com.example.data.model.FashionCatalogConstants
 import com.example.data.model.FeedbackVote
 import com.example.data.model.InventoryItem
 import com.example.data.model.OutfitFeedback
 import com.example.data.model.SavedOutfit
-import com.example.data.model.SavedTryOnLook
 import com.example.data.model.StyleProfile
 import com.example.data.model.TailoringMeasurements
 import com.example.data.model.formattedSummary
@@ -36,20 +30,15 @@ import com.example.data.model.hasAnyValue
 import com.example.data.model.outfitFeedbackDocId
 import com.example.data.model.preferenceFingerprint
 import com.example.ui.screens.BoutiqueInventoryScreen
-import com.example.ui.screens.ClosetSubTab
 import com.example.ui.screens.ModestyProfileScreen
 import com.example.ui.screens.MyClosetScreen
 import com.example.ui.screens.PlannerScreen
 import com.example.ui.screens.StylistStudioScreen
-import com.example.ui.screens.VirtualTryOnSheetContent
 import com.example.ui.screens.formatCostPerWear
 import com.example.ui.theme.ModestTailorTheme
 import com.example.ui.viewmodel.DataUiState
 import com.example.ui.viewmodel.GarmentScanUiState
 import com.example.ui.viewmodel.StylistUiState
-import com.example.ui.viewmodel.TryOnRenderState
-import com.example.ui.viewmodel.VirtualTryOnSessionState
-import com.example.ui.viewmodel.VirtualTryOnViewModel
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.example.util.AppCurrency
@@ -75,9 +64,11 @@ import com.example.util.PlannerActions
 import com.example.util.PlannerStateController
 import com.example.util.PromoDiscountHelper
 import com.example.util.PromoStatusKind
+import com.example.ui.components.ReservationsHistoryList
 import com.example.ui.components.ShoppingBagSheetContent
 import com.example.util.BoutiqueFitChartHelper
 import com.example.util.BoutiqueReservation
+import com.example.util.CalendarExportHelper
 import com.example.util.FitChartFilter
 import com.example.util.FitShareBucket
 import com.example.util.InMemoryReservationStore
@@ -89,7 +80,6 @@ import com.example.util.ReservationStatus
 import com.example.util.SharedPreferencesPlannerStore
 import com.example.util.SharedPreferencesReservationStore
 import com.example.util.SharedPreferencesShoppingBagStore
-import com.example.util.SharedPreferencesTryOnGalleryStore
 import com.example.util.ShoppingBagActions
 import com.example.util.ShoppingBagController
 import com.example.util.ShoppingBagItem
@@ -98,7 +88,6 @@ import com.example.util.ShoppingChecklistItem
 import com.example.util.SizeMatchingHelper
 import com.example.util.SizeMatchingHelper.matchesExactSizes
 import com.example.util.TravelCapsuleState
-import com.example.util.TryOnImageCodec
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -1205,225 +1194,6 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `virtual try on prompt builder includes modesty charter hijab rule and custom tweak`() {
-    val outfit = AiCuratedOutfit(
-      title = "Sage Linen Trench & Ivory Pleats",
-      audience = "Ladies",
-      occasion = "Work & Studio",
-      trendHighlight = "Quiet Luxury Linen",
-      coverageVerification = "High collar, wrist sleeves, ankle length",
-      matchedPieces = listOf("Sage Linen Trench", "Ivory Pleated Skirt"),
-      boutiqueSources = listOf("Atelier Noor"),
-      stylingNotes = "Keep trench belted loosely over crisp pleats."
-    )
-    val profile = StyleProfile(
-      userId = "u1",
-      necklineRule = "Mock Neck",
-      sleeveRule = "Full Wrist-Length",
-      hemlineRule = "Maxi / Floor-Length",
-      fitRule = "Relaxed Loose Drape",
-      hijabFriendly = true
-    )
-
-    val myPhotoPrompt = VirtualTryOnPromptBuilder.buildTryOnPrompt(
-      target = outfit.toTryOnTarget(),
-      mode = TryOnMode.MY_PHOTO,
-      hasGarmentReference = true,
-      profile = profile,
-      customTweakNote = "Pair with neutral loafers"
-    )
-    assertTrue(myPhotoPrompt.contains("Preserve the exact person"))
-    assertTrue(myPhotoPrompt.contains("second reference photo"))
-    assertTrue(myPhotoPrompt.contains("Mock Neck"))
-    assertTrue(myPhotoPrompt.contains("opaque matching hijab"))
-    assertTrue(myPhotoPrompt.contains("Pair with neutral loafers"))
-
-    val girlsTarget = outfit.copy(audience = "Girls").toTryOnTarget()
-    val studioPrompt = VirtualTryOnPromptBuilder.buildTryOnPrompt(
-      target = girlsTarget,
-      mode = TryOnMode.STUDIO_MODEL,
-      hasGarmentReference = false,
-      profile = profile,
-      customTweakNote = ""
-    )
-    assertTrue(studioPrompt.contains("young girl wearing age-appropriate modest fashion"))
-    assertFalse(studioPrompt.contains("opaque matching hijab"))
-  }
-
-  @Test
-  fun `virtual try on view model transitions success error and enforces photo requirement`() = runTest {
-    val sampleBitmap = android.graphics.Bitmap.createBitmap(16, 16, android.graphics.Bitmap.Config.ARGB_8888)
-    var shouldFail = false
-    val fakeGenerator = object : TryOnGenerator {
-      override suspend fun generateTryOn(
-        target: TryOnTarget,
-        mode: TryOnMode,
-        userPhoto: android.graphics.Bitmap?,
-        garmentReferencePhoto: android.graphics.Bitmap?,
-        profile: StyleProfile?,
-        customTweakNote: String
-      ): android.graphics.Bitmap {
-        if (shouldFail) throw IllegalStateException("Blaze billing required")
-        return sampleBitmap
-      }
-    }
-
-    val vm = VirtualTryOnViewModel(fakeGenerator)
-    val item = InventoryItem(
-      id = "inv_try_1",
-      userId = "u1",
-      name = "Rosewood Satin Abaya",
-      category = "Dress & Abaya",
-      audience = "Ladies"
-    )
-    vm.openTryOn(item.toTryOnTarget())
-    assertTrue(vm.uiState.value.isSheetOpen)
-    assertEquals(TryOnMode.STUDIO_MODEL, vm.uiState.value.mode)
-    assertTrue(vm.uiState.value.canGenerate)
-
-    vm.setMode(TryOnMode.MY_PHOTO)
-    assertFalse(vm.uiState.value.canGenerate)
-
-    vm.applyQuickTweak("Add ivory chiffon hijab")
-    assertEquals("Add ivory chiffon hijab", vm.uiState.value.customTweakNote)
-
-    vm.setMode(TryOnMode.STUDIO_MODEL)
-    assertTrue(vm.uiState.value.canGenerate)
-
-    vm.generate(StyleProfile(userId = "u1"))
-    composeTestRule.waitForIdle()
-    val successState = vm.uiState.value.renderState
-    assertTrue(successState is TryOnRenderState.Success)
-    assertEquals("Rosewood Satin Abaya", (successState as TryOnRenderState.Success).targetTitle)
-    assertFalse(vm.uiState.value.savedCurrentRender)
-    vm.markCurrentRenderSaved()
-    assertTrue(vm.uiState.value.savedCurrentRender)
-
-    shouldFail = true
-    vm.generate(StyleProfile(userId = "u1"))
-    composeTestRule.waitForIdle()
-    val errorState = vm.uiState.value.renderState
-    assertTrue(errorState is TryOnRenderState.Error)
-    assertTrue((errorState as TryOnRenderState.Error).message.contains("Blaze billing required"))
-
-    vm.closeTryOn()
-    assertFalse(vm.uiState.value.isSheetOpen)
-  }
-
-  @Test
-  fun `virtual try on sheet enables studio preview and renders before after result toggle`() {
-    val photo = android.graphics.Bitmap.createBitmap(24, 24, android.graphics.Bitmap.Config.ARGB_8888)
-    val rendered = android.graphics.Bitmap.createBitmap(24, 24, android.graphics.Bitmap.Config.ARGB_8888)
-    val target = InventoryItem(
-      id = "inv_ui_try",
-      userId = "u1",
-      name = "Sage Linen Trench",
-      category = "Outerwear",
-      audience = "Ladies",
-      boutiqueName = "Atelier Noor"
-    ).toTryOnTarget()
-
-    val stateWithResult = VirtualTryOnSessionState(
-      isSheetOpen = true,
-      target = target,
-      mode = TryOnMode.MY_PHOTO,
-      userPhoto = photo,
-      renderState = TryOnRenderState.Success(
-        bitmap = rendered,
-        targetTitle = target.title,
-        mode = TryOnMode.MY_PHOTO
-      )
-    )
-
-    composeTestRule.setContent {
-      ModestTailorTheme {
-        VirtualTryOnSheetContent(
-          state = stateWithResult,
-          styleProfile = StyleProfile(userId = "u1"),
-          onDismiss = {},
-          onModeChange = {},
-          onUserPhotoSelected = {},
-          onGarmentPhotoSelected = {},
-          onTweakNoteChange = {},
-          onApplyQuickTweak = {},
-          onGenerate = {},
-          onCancelGeneration = {},
-          onShareResult = { _, _ -> }
-        )
-      }
-    }
-
-    composeTestRule.onNodeWithTag("try_on_target_card").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("try_on_result_card").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag("try_on_after_tab").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag("try_on_before_tab").performScrollTo().performClick()
-    composeTestRule.onNodeWithTag("try_on_share_button").performScrollTo().assertIsDisplayed()
-  }
-
-  @Test
-  fun `inventory card exposes try on button and triggers callback`() {
-    val sample = InventoryItem(
-      id = "inv_btn_try",
-      userId = "u1",
-      name = "Espresso Open Abaya",
-      category = "Dress & Abaya",
-      audience = "Ladies",
-      boutiqueName = "Atelier Noor",
-      sizeRange = "52 - 58",
-      inStock = true
-    )
-    var triedOn: InventoryItem? = null
-    composeTestRule.setContent {
-      ModestTailorTheme {
-        BoutiqueInventoryScreen(
-          inventoryState = DataUiState.Success(listOf(sample)),
-          garmentScanState = GarmentScanUiState.Idle,
-          defaultDistrict = "Oakbrook",
-          onAddItem = {},
-          onToggleStock = { _, _ -> },
-          onDeleteItem = {},
-          onSeedStarterInventory = {},
-          onAnalyzeGarmentBitmap = {},
-          onClearGarmentScan = {},
-          onTryOnItem = { triedOn = it }
-        )
-      }
-    }
-
-    composeTestRule.onNodeWithTag("inventory_lazy_list").performScrollToKey("inv_btn_try")
-    composeTestRule.onNodeWithTag("inventory_try_on_inv_btn_try").performClick()
-    assertEquals("Espresso Open Abaya", triedOn?.name)
-  }
-
-  @Test
-  fun `try on image codec and shared prefs gallery store round trip`() {
-    val context = ApplicationProvider.getApplicationContext<Context>()
-    val bmp = android.graphics.Bitmap.createBitmap(32, 48, android.graphics.Bitmap.Config.ARGB_8888)
-    bmp.eraseColor(android.graphics.Color.rgb(110, 59, 73))
-    val encoded = TryOnImageCodec.encodeBitmapToBase64(bmp)
-    assertTrue(encoded.isNotBlank())
-    val decoded = TryOnImageCodec.decodeBase64ToBitmap(encoded)
-    assertNotNull(decoded)
-
-    val store = SharedPreferencesTryOnGalleryStore(context, "test_gallery_roundtrip")
-    val look = SavedTryOnLook(
-      id = "look_1",
-      userId = "guest",
-      title = "Rosewood Satin Studio Look",
-      audience = "Ladies",
-      mode = TryOnMode.STUDIO_MODEL.name,
-      tweakNote = "Pair with champagne modal hijab",
-      imageBase64 = encoded,
-      createdAt = com.google.firebase.Timestamp(java.util.Date(1700000000000L))
-    )
-    store.save(listOf(look))
-    val loaded = store.load()
-    assertEquals(1, loaded.size)
-    assertEquals("Rosewood Satin Studio Look", loaded.first().title)
-    assertEquals(TryOnMode.STUDIO_MODEL.name, loaded.first().mode)
-  }
-
-  @Test
   fun `inventory screen toggles wishlist filters wishlist and updates edited price`() {
     val items = listOf(
       InventoryItem(
@@ -1476,94 +1246,15 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("inventory_filter_wishlist").performScrollTo().performClick()
     composeTestRule.onNodeWithTag("inventory_lazy_list").performScrollToKey("inv_wish_1")
     composeTestRule.onNodeWithTag("wishlist_badge_inv_wish_1").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("wishlist_inventory_inv_wish_1").performClick()
+    composeTestRule.onNodeWithTag("wishlist_inventory_inv_wish_1").performScrollTo().performClick()
     assertEquals("inv_wish_1" to false, toggledWishlist)
 
-    composeTestRule.onNodeWithTag("edit_inventory_inv_wish_1").performClick()
+    composeTestRule.onNodeWithTag("edit_inventory_inv_wish_1").performScrollTo().performClick()
     composeTestRule.onNodeWithTag("edit_garment_price_input").assertIsDisplayed()
     composeTestRule.onNodeWithTag("confirm_edit_garment_button").performClick()
     assertEquals("inv_wish_1", updatedItem?.id)
     assertEquals(135.0, updatedItem?.priceUsd ?: 0.0, 0.01)
     assertEquals("M / 54 in", updatedItem?.desiredSizeNote)
-  }
-
-  @Test
-  fun `my closet screen switches to try on gallery and renders saved look`() {
-    val bmp = android.graphics.Bitmap.createBitmap(16, 16, android.graphics.Bitmap.Config.ARGB_8888)
-    val encoded = TryOnImageCodec.encodeBitmapToBase64(bmp)
-    val look = SavedTryOnLook(
-      id = "look_saved_1",
-      userId = "guest",
-      title = "Champagne Abaya Preview",
-      audience = "Ladies",
-      mode = TryOnMode.STUDIO_MODEL.name,
-      imageBase64 = encoded,
-      createdAt = com.google.firebase.Timestamp(java.util.Date(1700000000000L))
-    )
-
-    composeTestRule.setContent {
-      ModestTailorTheme {
-        MyClosetScreen(
-          savedOutfitsState = DataUiState.Success(emptyList()),
-          tryOnLooksState = DataUiState.Success(listOf(look)),
-          styleProfile = StyleProfile(userId = "guest"),
-          initialTab = ClosetSubTab.OUTFITS,
-          onToggleFavorite = { _, _ -> },
-          onUpdateOutfitNotes = { _, _, _, _ -> },
-          onDeleteOutfit = {},
-          onShareOutfit = {},
-          onNavigateToStylist = {}
-        )
-      }
-    }
-
-    composeTestRule.onNodeWithTag("closet_tab_gallery").performClick()
-    composeTestRule.onNodeWithTag("try_on_gallery_grid").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("try_on_look_card_look_saved_1").assertIsDisplayed()
-  }
-
-  @Test
-  fun `virtual try on sheet displays save to gallery button and triggers callback`() {
-    val rendered = android.graphics.Bitmap.createBitmap(24, 24, android.graphics.Bitmap.Config.ARGB_8888)
-    val target = InventoryItem(
-      id = "inv_save_try",
-      userId = "u1",
-      name = "Sage Satin Abaya",
-      category = "Dress & Abaya",
-      audience = "Ladies"
-    ).toTryOnTarget()
-
-    var saveClicks = 0
-    composeTestRule.setContent {
-      ModestTailorTheme {
-        VirtualTryOnSheetContent(
-          state = VirtualTryOnSessionState(
-            isSheetOpen = true,
-            target = target,
-            mode = TryOnMode.STUDIO_MODEL,
-            renderState = TryOnRenderState.Success(
-              bitmap = rendered,
-              targetTitle = target.title,
-              mode = TryOnMode.STUDIO_MODEL
-            )
-          ),
-          styleProfile = StyleProfile(userId = "u1"),
-          onDismiss = {},
-          onModeChange = {},
-          onUserPhotoSelected = {},
-          onGarmentPhotoSelected = {},
-          onTweakNoteChange = {},
-          onApplyQuickTweak = {},
-          onGenerate = {},
-          onCancelGeneration = {},
-          onShareResult = { _, _ -> },
-          onSaveToGallery = { _ -> saveClicks += 1 }
-        )
-      }
-    }
-
-    composeTestRule.onNodeWithTag("try_on_save_gallery_button").performScrollTo().performClick()
-    assertEquals(1, saveClicks)
   }
 
   @Test
@@ -1721,60 +1412,6 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("outfit_wear_pill_cpw_outfit_1", useUnmergedTree = true).assertExists()
     composeTestRule.onNodeWithTag("log_wear_button_cpw_outfit_1").performScrollTo().performClick()
     assertEquals("cpw_outfit_1", loggedOutfitId)
-  }
-
-  @Test
-  fun `try on gallery filters by mode and audience and resets via clear filters`() {
-    val bmp = android.graphics.Bitmap.createBitmap(12, 12, android.graphics.Bitmap.Config.ARGB_8888)
-    val encoded = TryOnImageCodec.encodeBitmapToBase64(bmp)
-    val studioLadies = SavedTryOnLook(
-      id = "look_studio_ladies",
-      userId = "guest",
-      title = "Champagne Abaya Studio",
-      audience = "Ladies",
-      mode = TryOnMode.STUDIO_MODEL.name,
-      imageBase64 = encoded
-    )
-    val photoLadies = SavedTryOnLook(
-      id = "look_photo_ladies",
-      userId = "guest",
-      title = "Silk Trench My Photo",
-      audience = "Ladies",
-      mode = TryOnMode.MY_PHOTO.name,
-      imageBase64 = encoded
-    )
-
-    composeTestRule.setContent {
-      ModestTailorTheme {
-        MyClosetScreen(
-          savedOutfitsState = DataUiState.Success(emptyList()),
-          tryOnLooksState = DataUiState.Success(listOf(studioLadies, photoLadies)),
-          styleProfile = StyleProfile(userId = "guest"),
-          initialTab = ClosetSubTab.TRY_ON_GALLERY,
-          onToggleFavorite = { _, _ -> },
-          onUpdateOutfitNotes = { _, _, _, _ -> },
-          onDeleteOutfit = {}
-        )
-      }
-    }
-
-    composeTestRule.onNodeWithTag("try_on_look_card_look_studio_ladies").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("try_on_look_card_look_photo_ladies").assertIsDisplayed()
-
-    composeTestRule.onNodeWithTag("gallery_filter_mode_my_photo").performScrollTo().performClick()
-    composeTestRule.onNodeWithTag("try_on_look_card_look_photo_ladies").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("try_on_look_card_look_studio_ladies").assertDoesNotExist()
-
-    composeTestRule.onNodeWithTag("gallery_filter_audience_girls").performScrollTo().performClick()
-    composeTestRule.onNodeWithTag("try_on_gallery_filtered_empty").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("gallery_clear_filters_button").performScrollTo().performClick()
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag("try_on_gallery_filtered_empty").assertDoesNotExist()
-
-    composeTestRule.onNodeWithTag("try_on_gallery_grid").performScrollToKey("look_studio_ladies")
-    composeTestRule.onNodeWithTag("try_on_look_card_look_studio_ladies").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("try_on_gallery_grid").performScrollToKey("look_photo_ladies")
-    composeTestRule.onNodeWithTag("try_on_look_card_look_photo_ladies").assertIsDisplayed()
   }
 
   @Test
@@ -2729,6 +2366,168 @@ class ExampleRobolectricTest {
     controller.updatePickupSlot(created.id, null)
     assertNull(controller.reservations.value.first().pickupSlotMs)
     assertEquals(3, upserts.size)
+  }
+
+  @Test
+  fun `inventory starter items map to distinct garment images and render image node`() {
+    val starter = FashionCatalogConstants.starterBoutiqueItems("u1", "Oakbrook")
+    assertEquals(12, starter.size)
+    val imageIds = starter.map { OutfitDesignArtworkHelper.resolveInventoryItemImage(it) }
+    assertEquals(12, imageIds.toSet().size)
+    assertTrue(imageIds.all { it != 0 })
+
+    val first = starter.first()
+    composeTestRule.setContent {
+      ModestTailorTheme {
+        BoutiqueInventoryScreen(
+          inventoryState = DataUiState.Success(listOf(first)),
+          garmentScanState = GarmentScanUiState.Idle,
+          defaultDistrict = "Oakbrook",
+          onAddItem = {},
+          onToggleStock = { _, _ -> },
+          onDeleteItem = {},
+          onSeedStarterInventory = {},
+          onAnalyzeGarmentBitmap = {},
+          onClearGarmentScan = {}
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag("inventory_lazy_list").performScrollToKey(first.id)
+    composeTestRule.onNodeWithTag("inventory_item_image_${first.id}", useUnmergedTree = true).assertIsDisplayed()
+  }
+
+  @Test
+  fun `calendar export helper generates valid RFC 5545 ics and google calendar url`() {
+    val startMs = 1_798_729_200_000L // fixed UTC timestamp
+    val expectedStart = CalendarExportHelper.formatUtcIcsTimestamp(startMs)
+    val expectedEnd = CalendarExportHelper.formatUtcIcsTimestamp(startMs + CalendarExportHelper.DEFAULT_FITTING_DURATION_MS)
+
+    val scheduled = BoutiqueReservation(
+      id = "res_cal_001",
+      createdAtMs = startMs - 86_400_000L,
+      status = ReservationStatus.CONFIRMED,
+      items = listOf(
+        ShoppingBagItem(
+          id = "bag_cal_1",
+          inventoryItemId = "inv_1",
+          name = "Satin Abaya, Ivory; Tall",
+          boutiqueName = "Atelier Noor",
+          color = "Ivory",
+          sizeLabel = "M",
+          unitPriceUsd = 140.0,
+          quantity = 1,
+          alterationCostUsd = 20.0,
+          inStock = true
+        )
+      ),
+      appliedPromoCode = "NOOR10",
+      subtotalUsd = 140.0,
+      discountUsd = 14.0,
+      alterationCostUsd = 20.0,
+      netTotalUsd = 146.0,
+      pickupNotes = "Hem 1.5in\r\nSTATUS:FAKE\nCall on arrival",
+      pickupSlotMs = startMs,
+      boutiques = listOf("Atelier Noor", "Olive & Loom")
+    )
+    val unscheduled = BoutiqueReservation(
+      id = "res_cal_unsched",
+      createdAtMs = startMs,
+      status = ReservationStatus.PENDING,
+      pickupSlotMs = null
+    )
+    val cancelled = scheduled.copy(
+      id = "res_cal_cancel",
+      status = ReservationStatus.CANCELLED,
+      pickupSlotMs = startMs + 86_400_000L
+    )
+
+    assertNull(CalendarExportHelper.buildGoogleCalendarUrl(unscheduled))
+    assertNull(CalendarExportHelper.buildIcsContent(listOf(unscheduled)))
+
+    val googleUrl = CalendarExportHelper.buildGoogleCalendarUrl(scheduled)
+    assertNotNull(googleUrl)
+    requireNotNull(googleUrl)
+    assertTrue(googleUrl.startsWith("https://calendar.google.com/calendar/render?action=TEMPLATE"))
+    assertTrue(googleUrl.contains("dates=$expectedStart/$expectedEnd"))
+    assertTrue(googleUrl.contains("Atelier%20Noor"))
+    assertTrue(googleUrl.contains("CAL001"))
+
+    val ics = CalendarExportHelper.buildIcsContent(listOf(scheduled, unscheduled, cancelled), nowMs = startMs)
+    assertNotNull(ics)
+    requireNotNull(ics)
+    assertTrue(ics.contains("BEGIN:VCALENDAR\r\n"))
+    assertTrue(ics.contains("VERSION:2.0\r\n"))
+    assertTrue(ics.contains("DTSTART:$expectedStart\r\n"))
+    assertTrue(ics.contains("DTEND:$expectedEnd\r\n"))
+    assertTrue(ics.contains("TRIGGER:-P1D\r\n"))
+    assertTrue(ics.contains("TRIGGER:-PT2H\r\n"))
+    assertTrue(ics.contains("STATUS:CANCELLED\r\n"))
+    assertEquals(2, Regex("BEGIN:VEVENT").findAll(ics).count())
+    // Escaped delimiters and no injected standalone STATUS:FAKE line
+    val unfolded = ics.replace("\r\n ", "")
+    assertTrue(unfolded.contains("Satin Abaya\\, Ivory\\; Tall"))
+    assertTrue(unfolded.contains("Hem 1.5in\\nSTATUS:FAKE\\nCall on arrival"))
+    assertFalse(ics.split("\r\n").any { it == "STATUS:FAKE" })
+    // Every folded line obeys RFC 5545 75-octet limit
+    assertTrue(ics.split("\r\n").filter { it.isNotEmpty() }.all { it.toByteArray(Charsets.UTF_8).size <= 75 })
+
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val cachedUri = CalendarExportHelper.writeIcsToCache(context, listOf(scheduled))
+    assertNotNull(cachedUri)
+    assertEquals("content", cachedUri!!.scheme)
+    assertTrue(cachedUri.toString().contains("modest_tailor_fitting_cal001.ics"))
+  }
+
+  @Test
+  fun `reservations list opens calendar export dialog for scheduled and slot picker for unscheduled`() {
+    val tomorrowMs = System.currentTimeMillis() + 86_400_000L
+    val scheduled = BoutiqueReservation(
+      id = "res_ui_sched",
+      status = ReservationStatus.CONFIRMED,
+      items = listOf(
+        ShoppingBagItem(
+          id = "bag_ui_1",
+          inventoryItemId = "inv_1",
+          name = "Pleated Maxi Skirt",
+          boutiqueName = "Atelier Noor",
+          color = "Rosewood",
+          sizeLabel = "M",
+          unitPriceUsd = 98.0,
+          quantity = 1,
+          inStock = true
+        )
+      ),
+      netTotalUsd = 98.0,
+      pickupSlotMs = tomorrowMs,
+      boutiques = listOf("Atelier Noor")
+    )
+    val unscheduled = scheduled.copy(id = "res_ui_noslot", pickupSlotMs = null)
+
+    composeTestRule.setContent {
+      ModestTailorTheme {
+        ReservationsHistoryList(
+          reservations = listOf(scheduled, unscheduled),
+          isAuthenticated = false,
+          isSyncedToCloud = false,
+          reservationActions = ReservationActions(),
+          onShareReservation = {}
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag("reservations_export_all_calendar_button").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("reservations_history_list").performScrollToKey("res_ui_sched")
+    composeTestRule.onNodeWithTag("reservation_calendar_export_res_ui_sched").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("calendar_export_dialog").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("calendar_export_google_option").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("calendar_export_apple_option").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("calendar_export_device_option").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("calendar_export_close_button").performClick()
+
+    composeTestRule.onNodeWithTag("reservations_history_list").performScrollToKey("res_ui_noslot")
+    composeTestRule.onNodeWithTag("reservation_calendar_export_res_ui_noslot").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("pickup_slot_date_dialog").assertIsDisplayed()
   }
 }
 
