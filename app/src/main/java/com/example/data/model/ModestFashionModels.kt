@@ -478,6 +478,20 @@ object FashionCatalogConstants {
                 coverageSummary = "Flowing matte satin-crepe bisht abaya with delicate champagne pearl cuff beading over an opaque ivory slip dress",
                 trendTag = "Occasion Abaya & Kaftan",
                 inStock = true
+            ),
+            InventoryItem(
+                userId = userId,
+                name = "Dusty Mauve Satin Bishop Blouse & Pleated Maxi Set",
+                category = "Set & Co-ord",
+                audience = "Ladies",
+                boutiqueName = "Atelier Noor",
+                neighborhood = area,
+                priceUsd = 142.0,
+                color = "Dusty Mauve",
+                sizeRange = "XS - XXL",
+                coverageSummary = "Gathered high-neck satin blouse with buttoned bishop cuffs paired with opaque accordion-pleated maxi skirt and matching chiffon hijab",
+                trendTag = "Pleated Satin Movement",
+                inStock = true
             )
         )
     }

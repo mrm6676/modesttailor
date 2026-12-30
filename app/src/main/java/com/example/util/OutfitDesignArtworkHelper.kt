@@ -118,6 +118,16 @@ object OutfitDesignArtworkHelper {
             ),
             secondaryKeywords = listOf("abaya", "pearl", "champagne", "taupe", "espresso", "wedding", "eid", "festive")
         ),
+        ArtworkTemplate(
+            resId = R.drawable.img_design_mauve_pleated_set,
+            isStarterSample = false,
+            audienceTags = setOf("ladies", "teens"),
+            primaryKeywords = listOf(
+                "dusty mauve satin", "bishop blouse", "pleated maxi set", "accordion-pleated",
+                "mauve set", "mauve satin"
+            ),
+            secondaryKeywords = listOf("mauve", "rosewood", "pleated", "satin", "blouse", "skirt", "hijab", "studio")
+        ),
 
         // Starter boutique sample artwork
         ArtworkTemplate(
@@ -222,6 +232,8 @@ object OutfitDesignArtworkHelper {
                 return R.drawable.img_design_sage_velvet_abaya_v2_1798627442326
             nameLower.contains("bisht") && nameLower.contains("abaya") ->
                 return R.drawable.img_design_pearl_bisht_abaya_1798627430544
+            nameLower.contains("dusty mauve") && nameLower.contains("bishop") ->
+                return R.drawable.img_design_mauve_pleated_set
         }
 
         return resolveByAttributes(

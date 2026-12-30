@@ -2371,9 +2371,9 @@ class ExampleRobolectricTest {
   @Test
   fun `inventory starter items map to distinct garment images and render image node`() {
     val starter = FashionCatalogConstants.starterBoutiqueItems("u1", "Oakbrook")
-    assertEquals(12, starter.size)
+    assertEquals(13, starter.size)
     val imageIds = starter.map { OutfitDesignArtworkHelper.resolveInventoryItemImage(it) }
-    assertEquals(12, imageIds.toSet().size)
+    assertEquals(13, imageIds.toSet().size)
     assertTrue(imageIds.all { it != 0 })
 
     val first = starter.first()

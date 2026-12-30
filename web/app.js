@@ -276,6 +276,20 @@ const STARTER_BOUTIQUE_ITEMS = [
     trendTag: "Occasion Abaya & Kaftan",
     occasions: ["Festive & Celebration", "Weekend Garden Brunch"],
     seasons: ["Cozy Winter Wool & Knit", "Crisp Autumn Layering", "Warm Sunlit Spring"]
+  },
+  {
+    id: "inv-13",
+    name: "Dusty Mauve Satin Bishop Blouse & Pleated Maxi Set",
+    category: "Set & Co-ord",
+    audience: "Ladies",
+    boutiqueName: "Atelier Noor",
+    priceUsd: 142,
+    color: "Dusty Mauve",
+    sizeRange: "XS - XXL",
+    coverageSummary: "Gathered high-neck satin blouse with buttoned bishop cuffs paired with opaque accordion-pleated maxi skirt and matching chiffon hijab",
+    trendTag: "Pleated Satin Movement",
+    occasions: ["Work & Studio", "Festive & Celebration", "Weekend Garden Brunch"],
+    seasons: ["Crisp Autumn Layering", "Warm Sunlit Spring", "Cozy Winter Wool & Knit"]
   }
 ];
 
@@ -554,11 +568,11 @@ function loadInventory() {
           alterationCostUsd: Math.min(5000, Math.max(0, Number(item.alterationCostUsd) || 0))
         }))
       : [];
-    const migrationKey = "modest_tailor_catalog_winter_abayas_v1";
+    const migrationKey = "modest_tailor_catalog_mauve_set_v2";
     if (!localStorage.getItem(migrationKey)) {
       const existingIds = new Set(normalized.map((item) => item.id));
       const additions = STARTER_BOUTIQUE_ITEMS
-        .filter((item) => ["inv-9", "inv-10", "inv-11", "inv-12"].includes(item.id) && !existingIds.has(item.id))
+        .filter((item) => ["inv-9", "inv-10", "inv-11", "inv-12", "inv-13"].includes(item.id) && !existingIds.has(item.id))
         .map((item) => ({
           ...item,
           inStock: true,
@@ -2355,6 +2369,13 @@ const DESIGN_ARTWORK_CATALOG = [
     secondaryKeywords: ["abaya", "pearl", "champagne", "taupe", "espresso", "wedding", "eid", "festive"]
   },
   {
+    src: "/assets/design-mauve-pleated-set.png",
+    isStarterSample: false,
+    audienceTags: ["ladies", "teens"],
+    primaryKeywords: ["dusty mauve satin", "bishop blouse", "pleated maxi set", "accordion-pleated", "mauve set", "mauve satin"],
+    secondaryKeywords: ["mauve", "rosewood", "pleated", "satin", "blouse", "skirt", "hijab", "studio"]
+  },
+  {
     src: "/assets/design-rosewood-satin.jpg",
     isStarterSample: true,
     audienceTags: ["ladies"],
@@ -2510,6 +2531,9 @@ function resolveInventoryItemImage(item) {
   }
   if (nameLower.includes("bisht") && nameLower.includes("abaya")) {
     return "/assets/design-pearl-bisht-abaya.jpg";
+  }
+  if (nameLower.includes("dusty mauve") && nameLower.includes("bishop")) {
+    return "/assets/design-mauve-pleated-set.png";
   }
 
   return resolveOutfitDesignImage(
